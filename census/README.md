@@ -66,8 +66,9 @@ database or one without fields.
   stratified by publisher and year from Europe PMC's search, and never overwrites one that exists.
 - **The inventory:** `run` reads each article's newest version as of one daily inventory of the
   [PMC Open Access Subset on AWS](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/). The date is pinned
-  in `snapshots/<name>.inventory` and in the database; `--inventory latest` reads a newer one into
-  a new database.
+  in `snapshots/<name>.inventory` and in the database. A pinned snapshot refuses any other date, so
+  `--inventory latest` works only for a snapshot without that file, read into a new database (or
+  with `--fresh`). Its first run that does not stop writes the file.
 - **The parser:** the database records a hash of the parsing code (`roles.py`, `statement.py`,
   `jats.py` and `rows.py`, without comments and docstrings, so rewording them keeps the database
   valid) and a schema version derived from the table definitions. A run refuses a
