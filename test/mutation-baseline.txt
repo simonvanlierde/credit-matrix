@@ -1,6 +1,6 @@
 # Mutants that no test kills, from `pnpm mutation` on src/core.
 # Each line: file status mutator -> replacement | original line, and why it is kept, for one left on purpose.
-# Score 92.91%: 4628 killed, 289 survived, 64 without coverage, 353 kept with a reason.
+# Score 92.87%: 4626 killed, 291 survived, 64 without coverage, 355 kept with a reason.
 src/core/export/crossref.ts Survived BlockStatement -> {} | } catch {  # kept: equivalent: falling through on a rejected organization finds no person name fields in a Crossref organization
 src/core/export/crossref.ts Survived ConditionalExpression -> false | if (end < 0) return false;  # kept: equivalent: after slice(1) or slice(2) the text starts with ? or -, so the root test fails the same way
 src/core/export/crossref.ts Survived ConditionalExpression -> false | if (end < 0) return false;  # kept: equivalent: after slice(1) or slice(2) the text starts with ? or -, so the root test fails the same way
@@ -253,6 +253,8 @@ src/core/statement.ts Survived CallExpression -> ; | markedCache.set(authors, ma
 src/core/statement.ts Survived CallExpression -> ; | partsCache.set(author, parts);  # kept: the cache only saves recomputing nameParts, which is pure
 src/core/statement.ts Survived ConditionalExpression -> false | if (before === "" || isLowerWord(before) || ")]".includes(before)) ends.push(m.index);  # kept: differs only for a statement that opens with a full stop
 src/core/statement.ts Survived ConditionalExpression -> false | if (chunks.length === 0) return [];  # kept: equivalent: no author has an empty name, so no-chunk tokens match no one either way
+src/core/statement.ts Survived ConditionalExpression -> false | if (folded.every((chunk, i) => chunk === chunks[i]) && !anyMarked(authors)) return [];  # kept: equivalent: the extra pass repeats an unsuccessful initials lookup with identical chunks and name parts
+src/core/statement.ts Survived ConditionalExpression -> false | if (folded.every((chunk, i) => chunk === chunks[i]) && !anyMarked(authors)) return [];  # kept: equivalent: the extra pass repeats an unsuccessful initials lookup with identical chunks and name parts
 src/core/statement.ts Survived ConditionalExpression -> false | if (i >= ordered.length || (starts[i] as number) >= pos) return false;  # kept: equivalent: boundary of the mention scan, which no statement tells apart (no mention starts at a full stop, semicolon or clause end; with none left the function returns false either way)
 src/core/statement.ts Survived ConditionalExpression -> false | if (i >= ordered.length || (starts[i] as number) >= stop) return false;  # kept: equivalent: boundary of the mention scan, which no statement tells apart (no mention starts at a full stop, semicolon or clause end; with none left the function returns false either way)
 src/core/statement.ts Survived ConditionalExpression -> false | if (lowered.length === text.length) return lowered;  # kept: equivalent: the per-character path gives the same result when the lengths agree
