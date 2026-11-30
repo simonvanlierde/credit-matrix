@@ -20,7 +20,7 @@ declare global {
   }
 }
 
-// Stand-in for `navigator.modelContext`: keeps registered tools as a browser agent sees them,
+// Stand-in for `document.modelContext`: keeps registered tools as a browser agent sees them,
 // refuses duplicate names and aborted signals, and unregisters on abort.
 async function withModelContext(page: Page) {
   await page.addInitScript(() => {
@@ -38,7 +38,7 @@ async function withModelContext(page: Page) {
         return Promise.resolve();
       },
     };
-    Object.defineProperty(Navigator.prototype, "modelContext", { get: () => modelContext, configurable: true });
+    Object.defineProperty(Document.prototype, "modelContext", { get: () => modelContext, configurable: true });
   });
 }
 
@@ -126,6 +126,7 @@ test("agent lists roles, imports contributors, sets roles with Undo, and reads m
   expect(statement.ok.statement).toBe("CRediT: GBH: Software; AL: Conceptualization (Equal)");
 
   // Validation errors leave the workspace unchanged.
+  const unchanged = await call(page, "get_matrix");
   expect((await call(page, "set_role", { author: "Nobody", role: "Software", level: "lead" })).error).toContain(
     "No contributor",
   );
@@ -133,6 +134,10 @@ test("agent lists roles, imports contributors, sets roles with Undo, and reads m
     "Unknown CRediT role",
   );
   expect((await call(page, "get_statement", { format: "nope" })).error).toContain("Unknown statement format");
+  expect((await call(page, "import_contributors", { text: "Alan Turing", mode: "replace" })).error).toContain(
+    "Import dialog",
+  );
+  expect(await call(page, "get_matrix")).toEqual(unchanged);
 });
 
 test("non-workspace routes register no tools and returning to / registers all five cleanly", async ({ page }) => {
@@ -147,7 +152,7 @@ test("non-workspace routes register no tools and returning to / registers all fi
   expect(await page.evaluate(() => window.__refused)).toEqual([]);
 });
 
-test("without navigator.modelContext, the webmcp chunk is never requested", async ({ page }) => {
+test("without a model context, the webmcp chunk is never requested", async ({ page }) => {
   const webmcpRequests: string[] = [];
   page.on("request", (req) => {
     if (req.url().includes("webmcp")) webmcpRequests.push(req.url());

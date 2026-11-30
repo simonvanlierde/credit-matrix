@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { useTranslations } from "@/lib/translations";
 
 /**
- * Registers the workspace's WebMCP tools when `navigator.modelContext` is present,
+ * Registers the workspace's WebMCP tools when the page has a model context (`document.modelContext`,
+ * or Chrome's origin-trial `navigator.modelContext`),
  * lazy-loading the tool definitions so browsers without WebMCP pay nothing.
  * Renders nothing.
  */
@@ -14,7 +15,7 @@ export function WebMcpRegistrar() {
   });
 
   useEffect(() => {
-    if (!navigator.modelContext?.registerTool) return;
+    if (!(document.modelContext ?? navigator.modelContext)?.registerTool) return;
     const off = new AbortController();
     import("@/lib/webmcp")
       .then(({ registerWebMcpTools }) => {

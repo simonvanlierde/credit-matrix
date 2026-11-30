@@ -1,7 +1,6 @@
 import { Check, ChevronDown, CircleAlert, FileUp, LoaderCircle, Plus, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  type Ask,
   type Contributor,
   CREDIT_ROLES,
   type CreditRoleName,
@@ -9,7 +8,6 @@ import {
   type DetectedFormat,
   detectFormat,
   ExportOnlyError,
-  importAny,
   MAX_STATEMENT_LENGTH,
   NewerVersionError,
   namesCredit,
@@ -17,18 +15,16 @@ import {
   RepeatedIdError,
   ScoreCellError,
   statementAuthor,
-  type Toolchain,
   XmlParseError,
 } from "@/core";
-import { recheckSignIns } from "@/core/ask";
 import { MAX_AUTHORS, MAX_IMPORT_BYTES, scoreToLevel } from "@/core/author";
 import { UNKNOWN_TOOLCHAIN_WARNING } from "@/core/export/json";
 import type { DoiLookupResult } from "@/core/lookup";
 import { DOI_INPUT_REGEX, lookupDoiWork, normalizeDoi } from "@/core/lookup";
 import { newContributors } from "@/core/merge-row";
-import { fetchOrcidKeys } from "@/core/orcid-proof";
 import { announce } from "@/lib/announce";
-import { ConverterUnavailableError, convertCitation } from "@/lib/citation-import";
+import { type ImportMode, type ImportWrite, readImport } from "@/lib/apply-import";
+import { ConverterUnavailableError } from "@/lib/citation-import";
 import { closeOnBackdrop, useModalDialog } from "@/lib/dialog";
 import { type AuthorReading, combine, MODEL_BYTES, type ReaderResult, type ReadRole } from "@/lib/statement-reader";
 import { useFormatter, useTranslations } from "@/lib/translations";
@@ -227,19 +223,9 @@ function withStatementRoles(authors: Contributor[], review: StatementReview, sco
 /** The picker value for an ambiguous token left out; Radix reserves the empty string. */
 const LEAVE_OUT = "leave-out";
 
-export type ImportMode = "add" | "replace";
-
 /** What a resolved import is waiting to write, once any replace is confirmed. */
-export interface PendingImport {
-  authors: Contributor[];
+export interface PendingImport extends ImportWrite {
   doiNotice?: "doiRolesImported" | "doiNoRoles";
-  /** Set only by the DOI path; the other importers give no title. */
-  title?: string;
-  /** Co-author asks and answers, from a JSON export that has them. */
-  asks?: Record<string, Ask>;
-  /** The contributor who made a JSON export, under the file's own id. */
-  selfId?: string;
-  toolchain?: Toolchain;
   /** The file named a writing tool this build does not know, so it was left out. */
   toolchainDropped?: boolean;
 }
@@ -519,9 +505,7 @@ export function ImportModal({
         setReviewed({ statement, picks: {}, accepted: [] });
         return;
       }
-      const parsed = await importAny(text, {
-        convertCitation: (input, kind) => convertCitation(input, kind, controller.signal),
-      });
+      const parsed = await readImport(text, controller.signal);
       if (!current()) return;
       const { authors } = parsed;
       if (authors.length === 0) {
@@ -532,9 +516,6 @@ export function ImportModal({
         showError(t("errTooManyContributors", { limit: MAX_AUTHORS }));
         return;
       }
-      // A file's ORCID sign-ins are only claims until checked against ORCID's keys.
-      if (parsed.asks) parsed.asks = await recheckSignIns(parsed.asks, () => fetchOrcidKeys());
-      if (!current()) return;
       stageImport({ ...parsed, toolchainDropped: parsed.warnings?.includes(UNKNOWN_TOOLCHAIN_WARNING) });
     } catch (failure) {
       if (!current()) return;
