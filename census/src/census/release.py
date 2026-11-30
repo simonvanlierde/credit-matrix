@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import re
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -51,11 +52,24 @@ def release(
     `cache` holds the bulk files. `work` holds the fetch log, receipts and raw output copies. Raises
     ValueError for a unit whose file is missing from `cache`, or whose hash no longer matches the database.
     """
-    if out.exists() and (not out.is_dir() or any(out.iterdir())):
-        raise FileExistsError(f"{out} already exists; a release goes into a new folder")
     work.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix="build-", dir=work) as build:
-        return _release(con, out, name, cache, work, Path(build), partial)
+    # SourceLedger locks individual writes. Hold a separate lock across the shared raw writes and build.
+    with (work / ".release.lock").open("a+b") as lock:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError) as error:
+            raise BlockingIOError(f"another census release is already running in {work}") from error
+        if out.exists() and (not out.is_dir() or any(out.iterdir())):
+            raise FileExistsError(f"{out} already exists; a release goes into a new folder")
+        with TemporaryDirectory(prefix="build-", dir=work) as build:
+            return _release(con, out, name, cache, work, Path(build), partial)
 
 
 def _release(

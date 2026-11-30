@@ -195,7 +195,7 @@ def cmd_export(args: argparse.Namespace) -> None:
 def cmd_release(args: argparse.Namespace) -> None:
     try:
         _release(args)
-    except (FileExistsError, FileNotFoundError, ImportError, ValueError) as error:  # ValueError: ReleaseError too
+    except (BlockingIOError, FileExistsError, FileNotFoundError, ImportError, ValueError) as error:
         raise Failure(str(error)) from error
 
 

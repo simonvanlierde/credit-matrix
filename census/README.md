@@ -187,9 +187,10 @@ SHA-256 hashes in `datapackage.json` and writes only the export files to the rel
 stable until the release finishes. Statement text stays limited to CC BY and CC0 articles.
 
 Install the release dependencies with `uv sync --group release`. Use a new `--out` for each release.
-`--work` holds SourceLedger's log, receipts and export workspace. Upload only `--out`. A killed run
-can leave a `.<snapshot>.part` folder next to the output or a `build-*` folder in `--work`, which
-you can remove once the run has stopped.
+`--work` holds SourceLedger's log, receipts and export workspace. It accepts one release at a time.
+If another release holds the workspace, rerun after it finishes or use a different `--work`.
+Upload only `--out`. A killed run can leave a `.<snapshot>.part` folder next to the output or a
+`build-*` folder in `--work`, which you can remove once the run has stopped.
 
 `census release --verify` checks the shipped files and the bulk files in `--cache`. It exits 1 when
 a file differs from its recorded checksum. For older releases, it reads bulk hashes from `inputs.csv`.

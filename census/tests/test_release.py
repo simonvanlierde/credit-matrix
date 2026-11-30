@@ -104,6 +104,29 @@ def test_release_refuses_a_bulk_file_that_is_not_the_one_read(setup):
         release.release(con, tmp / "release", "t", cache, tmp / "ledger", partial=True)
 
 
+def test_release_holds_the_work_lock_through_build(setup, monkeypatch):
+    con, cache, tmp = setup
+    work = tmp / "ledger"
+    out = tmp / "release"
+    other = tmp / "other-release"
+    sl = release._sourceledger()
+    build = sl.build
+
+    def try_second_build(*args, **kwargs):
+        with monkeypatch.context() as patch:
+            patch.setattr(sl, "build", build)
+            with pytest.raises(BlockingIOError, match="another census release"):
+                release.release(con, other, "t", cache, work, partial=True)
+        return build(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sl, "build", try_second_build)
+        release.release(con, out, "t", cache, work, partial=True)
+    assert not other.exists()
+    release.release(con, other, "t", cache, work, partial=True)
+    assert release.verify(out, cache) == release.verify(other, cache) == []
+
+
 def test_verify_still_accepts_a_release_without_excluded_fingerprints(setup):
     con, cache, tmp = setup
     out = tmp / "release"
