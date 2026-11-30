@@ -60,7 +60,8 @@ def use_roles(con: duckdb.DuckDBPyConnection) -> None:
     )
     if not fetched:
         con.execute(
-            "CREATE OR REPLACE TEMP TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)"
+            "CREATE OR REPLACE TEMP TABLE openalex_assignments"
+            " (pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER)"
         )
     con.execute(
         f"""

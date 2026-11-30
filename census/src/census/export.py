@@ -158,14 +158,20 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
         )
     field = "f.field, f.domain" if fielded else "CAST(NULL AS VARCHAR) AS field, CAST(NULL AS VARCHAR) AS domain"
     join = "LEFT JOIN article_fields f USING (pmcid)" if fielded else ""
+    # Only OpenAlex rows of exported articles whose author count matches the database's.
+    con.execute(
+        """CREATE OR REPLACE TEMP VIEW oa_rows AS
+        SELECT o.pmcid, o.author_position, o.role FROM openalex_assignments o JOIN census_articles a USING (pmcid)
+        WHERE a.style NOT IN ('error', 'missing', 'retry') AND o.n_authors = a.n_authors"""
+    )
     queries = {
         "articles": f"""
             WITH differs AS (
                 SELECT DISTINCT coalesce(c.pmcid, o.pmcid) AS pmcid
-                FROM census_roles c FULL JOIN openalex_assignments o
+                FROM census_roles c FULL JOIN oa_rows o
                   ON c.pmcid = o.pmcid AND c.author_position = o.author_position AND c.role = o.role
                 WHERE c.pmcid IS NULL OR o.pmcid IS NULL
-            ), answered AS (SELECT DISTINCT pmcid FROM openalex_assignments)
+            ), answered AS (SELECT DISTINCT pmcid FROM oa_rows)
             SELECT a.pmcid, a.doi, a.year, a.publisher, a.journal, {field}, a.article_type, a.style, a.reader,
                    a.n_authors, a.n_authors_with_roles, a.license, a.source_unit, a.version, a.xml_sha256,
                    CASE WHEN o.pmcid IS NULL THEN NULL ELSE d.pmcid IS NULL END AS openalex_agrees
@@ -175,8 +181,7 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
             SELECT s.pmcid, s.author_position, s.role, a.orcids[s.author_position] AS orcid
             FROM census_roles s JOIN articles a USING (pmcid) ORDER BY ALL""",
         "openalex_assignments": """
-            SELECT pmcid, author_position, role FROM openalex_assignments
-            WHERE pmcid IN (SELECT pmcid FROM articles) ORDER BY ALL""",
+            SELECT pmcid, author_position, role FROM oa_rows ORDER BY ALL""",
         "statements": f"""
             SELECT pmcid, license, style, statement FROM articles
             WHERE statement IS NOT NULL AND regexp_matches(coalesce(license, ''), '{OPEN_LICENCE}')

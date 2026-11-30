@@ -238,7 +238,7 @@ def test_write_maps_by_position_and_keeps_the_schema_pin(api, tmp_path):
         counts = openalex.write(con, articles | {"P5": (None, 1), "P6": ("10.1/y", 1)}, cache)
         rows = con.execute("SELECT * FROM openalex_assignments ORDER BY ALL").fetchall()
         meta = dict(con.execute("SELECT * FROM meta").fetchall())
-    assert rows == [("P1", 1, "software"), ("P1", 2, "writing-review-editing")]
+    assert rows == [("P1", 1, "software", 2), ("P1", 2, "writing-review-editing", 2)]
     assert counts == {
         "with roles": 1,
         "no roles": 1,
@@ -255,14 +255,14 @@ def test_write_maps_by_position_and_keeps_the_schema_pin(api, tmp_path):
     cache.unlink()
     openalex.fetch(["10.1/a", "10.1/x"], cache)
     with store.connect(db) as con:  # a second write replaces the rows of the articles it is given
-        con.execute("INSERT INTO openalex_assignments VALUES ('P9', 1, 'resources')")
+        con.execute("INSERT INTO openalex_assignments VALUES ('P9', 1, 'resources', NULL)")
         openalex.write(con, {"P1": ("10.1/a", 2), "P4": ("10.1/x", 1)}, cache)
         rows = con.execute("SELECT * FROM openalex_assignments ORDER BY ALL").fetchall()
     assert rows == [
-        ("P1", 1, "software"),
-        ("P1", 2, "writing-review-editing"),
-        ("P4", 1, "software"),
-        ("P9", 1, "resources"),
+        ("P1", 1, "software", 2),
+        ("P1", 2, "writing-review-editing", 2),
+        ("P4", 1, "software", 1),
+        ("P9", 1, "resources", None),
     ]
 
 

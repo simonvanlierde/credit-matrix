@@ -21,6 +21,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import duckdb
+import pyarrow as pa
 
 from census import net, store
 from census.roles import ROLE_PATTERNS
@@ -173,7 +174,13 @@ def fetch(dois: Iterable[str], cache: Path, key: str | None = None, pause: float
     return sent
 
 
-TABLE = "CREATE TABLE IF NOT EXISTS openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)"
+# `n_authors` is OpenAlex's author count for the work: the export ships a row only where it equals the
+# database's `articles.n_authors`, since the default run checks the count against a label sheet instead.
+TABLE = (
+    "CREATE TABLE IF NOT EXISTS openalex_assignments"
+    " (pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER)"
+)
+_SCHEMA = pa.schema([*store._ROLE_SCHEMA, ("n_authors", pa.int32())])
 
 
 def write(con: duckdb.DuckDBPyConnection, articles: dict[str, tuple[str | None, int]], cache: Path) -> Counter[str]:
@@ -205,14 +212,15 @@ def write(con: duckdb.DuckDBPyConnection, articles: dict[str, tuple[str | None, 
             counts["with roles"] += 1
             for position, slug in work[1]:
                 if slug in ROLE_PATTERNS:
-                    rows.append((pmcid, position, slug))
+                    rows.append((pmcid, position, slug, work[0]))
                 else:
                     counts["pairs with a non-CRediT role (left out)"] += 1
     con.begin()
     try:
         con.execute(TABLE)
+        con.execute("ALTER TABLE openalex_assignments ADD COLUMN IF NOT EXISTS n_authors INTEGER")
         con.execute("DELETE FROM openalex_assignments WHERE pmcid IN (SELECT unnest(?))", [list(articles)])
-        store._insert(con, "openalex_assignments", store._ROLE_SCHEMA, rows)
+        store._insert(con, "openalex_assignments", _SCHEMA, rows)
         if dates:
             con.execute("INSERT OR REPLACE INTO meta VALUES ('openalex_roles_fetched', ?)", [min(dates)])
             con.execute("INSERT OR REPLACE INTO meta VALUES ('openalex_roles_requests', ?)", [str(len(lines))])
