@@ -405,6 +405,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [check]
+    # actions: read lets a pull request download main's bundle sizes.
+    permissions:
+      contents: read
+      actions: read
     if: ${{ !cancelled() && needs.check.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -441,9 +445,36 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # The app's JavaScript stays under the gzip budget in scripts/check-bundle-size.mjs.
+      # The sizes of main's latest build, so a pull request that grows a bundle by more than the
+      # growth check allows fails here. Labels are read live: a re-run after adding bundle-growth
+      # would otherwise see the labels of the event that started the run.
+      - name: Fetch main's bundle sizes
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -e push -L 5 --json databaseId -q '.[].databaseId'); do
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n bundle-sizes -D "$RUNNER_TEMP/base" && break
+          done
+          if [[ -f $RUNNER_TEMP/base/.bundle-sizes.json ]]; then cp "$RUNNER_TEMP/base/.bundle-sizes.json" .bundle-sizes.base.json; fi
+          if gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels -q '.labels[].name' | grep -qx bundle-growth; then
+            echo "BUNDLE_GROWTH_OK=1" >> "$GITHUB_ENV"
+          fi
+
+      # Ceilings and per-change growth: scripts/check-bundle-size.mjs.
       - name: Check bundle size
         run: pnpm check:bundle
+
+      - name: Upload bundle sizes
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bundle-sizes
+          path: .bundle-sizes.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
 
       # The deploy job ships this exact out/, so a bad route or assets path in
       # wrangler.jsonc is caught here first. The dry run needs no credentials.
