@@ -166,8 +166,13 @@ at the `v<version>` tag, since Typst Universe shows only the package folder.
   and `statement.ts`). It changes the code one small edit at a time and runs the `core` tests
   against each change, to find code the tests run but do not check. The header of
   `test/mutation-baseline.txt` keeps the current score. It takes about 4 minutes with its 8
-  workers, so pull requests do not run it; the Mutation workflow runs it weekly, and from the
-  Actions tab with "Run workflow". It fails on a survivor the list does not have, and only warns
+  workers, so pull requests do not run it in full; the Mutation workflow runs it weekly, and from the
+  Actions tab with "Run workflow". `pnpm mutation:diff` mutates only the lines you changed since the
+  merge base with `origin/main` (set `MUTATION_BASE` for another base), in a minute or two, and lists
+  the survivors the baseline lacks. The Mutation diff workflow runs it on ready pull requests that
+  touch that code; it is advisory, not a required check. It cannot see survivors in code you did
+  not change, and a line you edit that carries a kept survivor shows up as new until you re-run
+  `pnpm mutation` and commit the list. The full run fails on a survivor the list does not have, and only warns
   when the runner kills a listed one (it times out on some mutants a local run lets live). Run it on
   the Node version in `.node-version`: another version moves the score by about half a point. It
   writes an HTML report to `reports/mutation/` and the mutants no test kills to

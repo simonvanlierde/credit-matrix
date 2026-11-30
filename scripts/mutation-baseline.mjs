@@ -1,5 +1,7 @@
 // Writes the surviving mutants from reports/mutation/mutation.json to test/mutation-baseline.txt.
 // The list is sorted and has no run times, so a diff of it shows only mutants that changed.
+// With --check (the diff run of scripts/mutation-diff.mjs) it writes nothing: a partial report would
+// drop every file it did not mutate. It prints the survivors the list lacks and exits 1 if any.
 // biome-ignore-all lint/correctness/noNodejsModules: Node script, not client code.
 // biome-ignore-all lint/suspicious/noConsole: console is the script's summary output.
 
@@ -45,6 +47,24 @@ for (const [file, { source, mutants }] of Object.entries(report.files)) {
   }
 }
 lines.sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+
+if (process.argv.includes("--check")) {
+  // Count rows, not just look them up: the list repeats a row for each identical mutant.
+  const known = new Map();
+  for (const row of existsSync(BASELINE) ? readFileSync(BASELINE, "utf8").split("\n") : []) {
+    const at = row.lastIndexOf(REASON);
+    const key = at > 0 ? row.slice(0, at) : row;
+    known.set(key, (known.get(key) ?? 0) + 1);
+  }
+  const added = lines.filter((row) => {
+    const left = known.get(row) ?? 0;
+    known.set(row, left - 1);
+    return left <= 0;
+  });
+  console.log(`${added.length} survivor(s) not in ${BASELINE}${added.length ? ":" : "."}`);
+  for (const row of added) console.log(`+ ${row}`);
+  process.exit(added.length > 0 ? 1 : 0);
+}
 const annotated = lines.map((row) => row + (reasons.get(row) ?? ""));
 const kept = annotated.filter((row) => row.includes(REASON)).length;
 
