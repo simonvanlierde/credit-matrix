@@ -22,7 +22,7 @@ the user sees each change and can take it back in one step.
 | `get_matrix` | read-only, untrusted content | none | the open draft as the app's JSON export, version 2, without co-author answers |
 | `import_contributors` | consequential, untrusted content | `text` (any import format, at most 2 MB), `mode` (`add`, the default, or `replace`) | the detected format, the mode, how many contributors were added (add) or are now held (replace), the total, and any warnings |
 | `set_role` | consequential | `author` (id or name), `role` (CRediT role name), `level` (`none`, `supporting`, `equal`, `lead`) | the contributor id, the role, the level and its score |
-| `get_statement` | read-only, untrusted content | `format`, `showLevels`, `separateAcknowledgements`, all optional | the statement as the page shows it: the format (by default `by-author`, or `by-author-short` when the draft uses initials), the output language and the text |
+| `get_statement` | read-only, untrusted content | `format`, `showLevels`, `separateAcknowledgements`, all optional | the statement in the page's default grouping (a grouping picked on the page is not seen): the format (by default `by-author`, or `by-author-short` when the draft uses initials), the output language and the text |
 
 The tools refuse what the page would refuse or confirm first:
 

@@ -260,7 +260,7 @@ export function buildWebMcpTools(t: Translate): ModelContextTool[] {
     {
       name: "get_statement",
       title: "Generate the CRediT author statement",
-      description: `Generate the CRediT statement from the open draft in the draft's output language, as the page shows it. Formats: ${STATEMENT_FORMATS.join(", ")}; the default is the page's own, by-author, or by-author-short when the draft uses initials. showLevels and separateAcknowledgements default to the draft's settings. Returns the format, the language code and the statement.`,
+      description: `Generate the CRediT statement from the open draft in the draft's output language and the page's default grouping. Formats: ${STATEMENT_FORMATS.join(", ")}; the default is by-author, or by-author-short when the draft uses initials. showLevels and separateAcknowledgements default to the draft's settings. Returns the format, the language code and the statement.`,
       inputSchema: {
         type: "object",
         properties: {
