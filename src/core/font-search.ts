@@ -57,6 +57,7 @@ function view(bytes: Uint8Array): DataView {
 /**
  * Name ID 16 (typographic family) where the face has one, else name ID 1, in every language it lists:
  * Windows US English first, then other Windows and Unicode records, then Mac Roman, whatever the table order.
+ * A face whose ID 16 is only localized leads with its US English ID 1, so the embedded name stays English.
  */
 function familyNames(name: Uint8Array): string[] {
   const data = view(name);
@@ -66,7 +67,7 @@ function familyNames(name: Uint8Array): string[] {
   for (let index = 0; index < count; index++) {
     const record = 6 + index * 12;
     if (record + 12 > name.length) break;
-    const [platform, encoding, language, id = 1] = [0, 2, 4, 6].map((at) => data.getUint16(record + at));
+    const [platform, encoding, language, id] = [0, 2, 4, 6].map((at) => data.getUint16(record + at));
     if (id !== 1 && id !== 16) continue;
     const start = strings + data.getUint16(record + 10);
     const raw = name.subarray(start, start + data.getUint16(record + 8));
@@ -78,7 +79,10 @@ function familyNames(name: Uint8Array): string[] {
     else continue;
     names.set(id, [...(names.get(id) ?? []), { order, value }]);
   }
-  return (names.get(16) ?? names.get(1) ?? []).sort((a, b) => a.order - b.order).map(({ value }) => value);
+  const family = (names.get(16) ?? names.get(1) ?? []).sort((a, b) => a.order - b.order);
+  const english = names.get(1)?.find(({ order }) => order === 0);
+  if (english && family[0]?.order !== 0) family.unshift(english);
+  return family.map(({ value }) => value);
 }
 
 /** The fvar axes by tag, as [minimum, maximum]; throws when the table's axis records leave it. */

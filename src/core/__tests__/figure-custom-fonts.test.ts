@@ -364,6 +364,12 @@ describe("figures in a font family the caller names", () => {
     expect((await inspectFigureFont(taiwan)).family).toBe("Cafe Sans");
     // Mac Roman only: decoded as Mac Roman, not Latin-1.
     expect((await inspectFigureFont(withNames(regular, [[1, 0, 1, "Café Sans"]]))).family).toBe("Café Sans");
+    // A typographic family only in Traditional Chinese: the US English family name leads.
+    const localized = withNames(regular, [
+      [3, 0x404, 16, "咖啡黑體"],
+      [3, 0x409, 1, "Cafe Sans"],
+    ]);
+    expect((await inspectFigureFont(localized)).family).toBe("Cafe Sans");
   });
 
   it("refuses a heavy or malformed variable font when the file is checked, before any figure", async () => {
