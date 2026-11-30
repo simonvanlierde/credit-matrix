@@ -39,6 +39,4 @@ CRediT Matrix's parser misses 8 of the 470 family names, and a test lists them b
 - "Vo Van Thanh", where the Vietnamese middle name "Van" reads as the Dutch particle;
 - "ML Rocha", where the publisher put the initials in the family name.
 
-To have a name removed or corrected, open an issue; the next version of the file drops or fixes it.
-
 When a case changes, review its expected values and update all three copies and hash pins.
