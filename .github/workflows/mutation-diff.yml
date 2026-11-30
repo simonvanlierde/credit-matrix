@@ -1,9 +1,9 @@
 name: Mutation diff
 
 # A ready pull request that changes the mutated src/core code (stryker.config.mjs) gets Stryker on
-# the lines it changed, in minutes, and the job lists the survivors that test/mutation-baseline.txt
+# the files it changed, and the job lists the survivors that test/mutation-baseline.txt
 # does not have. It is advisory, not a required check: it never blocks a merge, and it cannot see
-# survivors in code the pull request left alone. The weekly Mutation workflow is the full gate.
+# survivors in files the pull request left alone. The weekly Mutation workflow is the full gate.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -25,10 +25,10 @@ concurrency:
 
 jobs:
   diff:
-    name: Mutation (changed lines)
+    name: Mutation (changed files)
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -51,7 +51,7 @@ jobs:
         run: pnpm i18n:compile
 
       # Same worker count and timeout as the weekly run, for the same reasons.
-      - name: Run Stryker on the changed lines
+      - name: Run Stryker on the changed files
         run: pnpm mutation:diff --concurrency 4 --timeoutMS 30000
         env:
           MUTATION_BASE: origin/${{ github.base_ref }}
