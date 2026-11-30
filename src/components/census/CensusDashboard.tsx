@@ -9,7 +9,12 @@ import { useFormatter, useTranslations } from "@/lib/translations";
 import { useCreditTranslators } from "@/lib/use-credit-translators";
 import type censusJson from "../../../public/data/census.json";
 
-type CensusData = typeof censusJson;
+type CensusJson = typeof censusJson;
+type CensusYear = Omit<CensusJson["years"][number], "with_openalex"> & { with_openalex?: number };
+type CensusData = Omit<CensusJson, "years" | "openalex_roles_fetched"> & {
+  years: CensusYear[];
+  openalex_roles_fetched?: string | null;
+};
 
 // The shipped encoder's (census/model.json) pair F1 on the untouched test200b set; see census/MODEL_CARD.md.
 const CHECKED = { articles: 200, worded: 0.971, narrative: 0.964 };
@@ -78,7 +83,10 @@ export function CensusDashboard({ data }: { data: CensusData }) {
   const yearLabel = (year: number) => (year > partialAfter ? `${year} ${t("censusPartial")}` : year);
   const focus = years.find((y) => y.year === focusYear);
   const adoption = years.map((y) => ({ x: y.year, y: y.with_roles / y.articles }));
-  const openalex = years.map((y) => ({ x: y.year, y: y.with_openalex / y.articles }));
+  const openalexYears = years.filter(
+    (year): year is CensusYear & { with_openalex: number } => year.with_openalex !== undefined,
+  );
+  const openalex = openalexYears.map((y) => ({ x: y.year, y: y.with_openalex / y.articles }));
   const perAuthor = years.flatMap((y) => (y.roles_per_author === null ? [] : [{ x: y.year, y: y.roles_per_author }]));
   const total = new Map(years.map((y) => [y.year, y.articles]));
   const styleSeries = Object.fromEntries(
@@ -212,52 +220,54 @@ export function CensusDashboard({ data }: { data: CensusData }) {
           />
         </Section>
 
-        <Section
-          title={t("censusCompareTitle")}
-          caption={t("censusCompareCaption", { date: data.openalex_roles_fetched ?? "" })}
-        >
-          <p className="mb-2 flex gap-x-5 text-xs text-on-surface-variant">
-            <span className="inline-flex items-center gap-1.5">
-              <svg aria-hidden="true" width="18" height="4">
-                <line x1="0" x2="18" y1="2" y2="2" className="stroke-primary" strokeWidth={2} />
-              </svg>
-              {t("censusSeriesCensus")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <svg aria-hidden="true" width="18" height="4">
-                <line
-                  x1="0"
-                  x2="18"
-                  y1="2"
-                  y2="2"
-                  className="stroke-on-surface-variant"
-                  strokeWidth={1.5}
-                  strokeDasharray="2 3"
-                />
-              </svg>
-              {t("censusSeriesOpenAlex")}
-            </span>
-          </p>
-          <LineChart
-            points={adoption}
-            compare={openalex}
-            yMax={Math.max(...adoption.map((p) => p.y), ...openalex.map((p) => p.y))}
-            formatY={pct}
-            label={t("censusCompareTitle")}
-            description={`${t("censusSeriesCensus")}: ${trend(adoption, pct)} ${t("censusSeriesOpenAlex")}: ${trend(openalex, pct)}`}
-            partialAfter={partialAfter}
-          />
-          <TableToggle
-            summary={t("censusShowTable")}
-            label={t("censusTableLabel", { chart: t("censusCompareTitle") })}
-            columns={[t("censusYear"), t("censusSeriesCensus"), t("censusSeriesOpenAlex")]}
-            rows={years.map((y) => [
-              yearLabel(y.year),
-              pct(y.with_roles / y.articles, 1),
-              pct(y.with_openalex / y.articles, 1),
-            ])}
-          />
-        </Section>
+        {data.openalex_roles_fetched && openalex.length > 0 && openalex.length === years.length && (
+          <Section
+            title={t("censusCompareTitle")}
+            caption={t("censusCompareCaption", { date: data.openalex_roles_fetched })}
+          >
+            <p className="mb-2 flex gap-x-5 text-xs text-on-surface-variant">
+              <span className="inline-flex items-center gap-1.5">
+                <svg aria-hidden="true" width="18" height="4">
+                  <line x1="0" x2="18" y1="2" y2="2" className="stroke-primary" strokeWidth={2} />
+                </svg>
+                {t("censusSeriesCensus")}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <svg aria-hidden="true" width="18" height="4">
+                  <line
+                    x1="0"
+                    x2="18"
+                    y1="2"
+                    y2="2"
+                    className="stroke-on-surface-variant"
+                    strokeWidth={1.5}
+                    strokeDasharray="2 3"
+                  />
+                </svg>
+                {t("censusSeriesOpenAlex")}
+              </span>
+            </p>
+            <LineChart
+              points={adoption}
+              compare={openalex}
+              yMax={Math.max(...adoption.map((p) => p.y), ...openalex.map((p) => p.y))}
+              formatY={pct}
+              label={t("censusCompareTitle")}
+              description={`${t("censusSeriesCensus")}: ${trend(adoption, pct)} ${t("censusSeriesOpenAlex")}: ${trend(openalex, pct)}`}
+              partialAfter={partialAfter}
+            />
+            <TableToggle
+              summary={t("censusShowTable")}
+              label={t("censusTableLabel", { chart: t("censusCompareTitle") })}
+              columns={[t("censusYear"), t("censusSeriesCensus"), t("censusSeriesOpenAlex")]}
+              rows={openalexYears.map((y) => [
+                yearLabel(y.year),
+                pct(y.with_roles / y.articles, 1),
+                pct(y.with_openalex / y.articles, 1),
+              ])}
+            />
+          </Section>
+        )}
 
         <Section title={t("censusStylesTitle")} caption={t("censusStylesCaption", { year: partialYear ?? "" })}>
           <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
