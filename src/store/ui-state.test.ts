@@ -25,6 +25,15 @@ describe("workspace view state", () => {
     expect(store().selfId).toBe("a1");
   });
 
+  it("opens the inspector sheet on a tab change only below md, where the inspector is a sheet", () => {
+    store().setInspectorTab("team");
+    expect(store().inspectorOpen).toBe(false);
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(width < 48rem)" }));
+    store().openReview("a1");
+    expect(store().inspectorOpen).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
   it("opens the Review tab on one contributor", () => {
     store().openReview("a1");
     expect(store().inspectorTab).toBe("review");

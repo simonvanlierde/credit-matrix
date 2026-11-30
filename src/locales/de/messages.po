@@ -1057,6 +1057,9 @@ msgstr "{format} herunterladen"
 msgid "a11yInspector"
 msgstr "Erklärung, Team, Abgleich und Publikationspraxis"
 
+msgid "a11yInspectorToggle"
+msgstr "Bereich ein- oder ausblenden"
+
 msgid "tabTeam"
 msgstr "Team"
 

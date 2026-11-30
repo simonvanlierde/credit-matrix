@@ -333,6 +333,9 @@ const ROLE_NAMES = CREDIT_ROLES.map((role) => role.name);
  *  that a pasted document cannot bloat the persisted draft. */
 const MAX_TITLE_LENGTH = 500;
 
+/** Below Tailwind's md the inspector is a bottom sheet; from md up it is always in view, so it has nothing to open. */
+const belowMd = () => globalThis.matchMedia?.("(width < 48rem)").matches === true;
+
 /**
  * A small, realistic dataset for the first-run "Load sample" action.
  *
@@ -1325,7 +1328,7 @@ export const useContributionStore = create<ContributionState>()(
       openReview: (contributorId) =>
         set((state) => {
           state.inspectorTab = "review";
-          state.inspectorOpen = true;
+          state.inspectorOpen = belowMd();
           state.reviewFocus = contributorId;
         }),
 
@@ -1603,7 +1606,7 @@ export const useContributionStore = create<ContributionState>()(
       setInspectorTab: (tab) =>
         set((state) => {
           state.inspectorTab = tab;
-          state.inspectorOpen = true;
+          state.inspectorOpen = belowMd();
         }),
 
       setInspectorOpen: (open) =>

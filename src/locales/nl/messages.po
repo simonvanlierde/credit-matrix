@@ -1057,6 +1057,9 @@ msgstr "{format} downloaden"
 msgid "a11yInspector"
 msgstr "Verklaring, team, controle en publicatiepraktijk"
 
+msgid "a11yInspectorToggle"
+msgstr "Paneel tonen of verbergen"
+
 msgid "tabTeam"
 msgstr "Team"
 

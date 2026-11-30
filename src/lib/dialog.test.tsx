@@ -48,6 +48,20 @@ describe("useModalDialog", () => {
     dialog.remove();
   });
 
+  it("focuses the title instead when the marked control sits below the fold", () => {
+    const dialog = fakeDialog();
+    dialog.setAttribute("aria-labelledby", "fold-title");
+    dialog.innerHTML = '<h2 id="fold-title">Welcome</h2><button type="button" data-autofocus>Start</button>';
+    const target = dialog.querySelector<HTMLElement>("[data-autofocus]");
+    if (!target) throw new Error("Expected autofocus control");
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ height: 500 }));
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ y: 520, height: 40 }));
+    document.body.append(dialog);
+    renderHook(() => useModalDialog(dialog as unknown as HTMLDialogElement, true));
+    expect(document.activeElement?.id).toBe("fold-title");
+    dialog.remove();
+  });
+
   it("does nothing before the dialog element exists", () => {
     expect(() => renderHook(() => useModalDialog(null, true))).not.toThrow();
   });

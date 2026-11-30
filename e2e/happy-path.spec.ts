@@ -1030,7 +1030,7 @@ test.describe("Happy path UI flows", () => {
     expect(welcome).toEqual({ scrollTop: 0, clipped: false });
 
     await page.getByRole("button", { name: "Load sample data" }).click();
-    const toggle = page.getByRole("button", { name: "Statement, team, review and published practice" });
+    const toggle = page.getByRole("button", { name: "Show or hide the panel" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("tabpanel", { name: "Statement" })).toBeHidden();
 

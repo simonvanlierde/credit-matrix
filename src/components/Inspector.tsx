@@ -8,6 +8,8 @@ import { useTranslations } from "@/lib/translations";
 import { type InspectorTab, useAskSummary, useContributionStore } from "@/store/contribution-store";
 
 const TABS: InspectorTab[] = ["statement", "team", "review", "norms"];
+/** Layers drawn over the page: Escape and focus inside them belong to them, not the sheet. */
+const LAYERS = "dialog[open], [data-radix-popper-content-wrapper]";
 
 /**
  * The workspace's right-hand pane: the statement, the team's ask status,
@@ -17,6 +19,10 @@ const TABS: InspectorTab[] = ["statement", "team", "review", "norms"];
  *
  * Inactive panels stay mounted and hidden, so statement options survive a
  * look at the Team tab.
+ *
+ * Below md it is a non-modal bottom sheet: the toggle or a tab opens it, and
+ * Escape, the toggle or focus moving to the page closes it, since the open sheet
+ * covers most of a phone screen and would hide what focus lands on.
  */
 export function Inspector() {
   const t = useTranslations();
@@ -25,6 +31,8 @@ export function Inspector() {
   const sheetOpen = useContributionStore((s) => s.inspectorOpen);
   const setSheetOpen = useContributionStore((s) => s.setInspectorOpen);
   const listRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const openCount = useAskSummary().open;
   // The APG tabs pattern makes a panel a tab stop only when nothing in it is
   // focusable; otherwise it is an extra stop before its own first control.
@@ -83,21 +91,40 @@ export function Inspector() {
 
   useEffect(() => {
     if (!sheetOpen) return;
+    const root = rootRef.current;
+    const toggle = toggleRef.current;
+    // The sheet exists only where its toggle shows; from md up the pane sits in the layout.
+    const isSheet = () => toggle !== null && getComputedStyle(toggle).display !== "none";
     const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || !isSheet() || document.querySelector(LAYERS)) return;
+      const { target } = event;
+      // A field on the page uses Escape to revert its edit, so that Escape is not the sheet's.
       if (
-        event.key === "Escape" &&
-        !event.defaultPrevented &&
-        !document.querySelector("dialog[open], [data-radix-popper-content-wrapper]")
+        target instanceof HTMLElement &&
+        !root?.contains(target) &&
+        (target.isContentEditable || target.matches("input, textarea, select"))
       ) {
-        setSheetOpen(false);
+        return;
       }
+      // Hiding the panel that holds focus would drop focus to <body>; the toggle stays in view.
+      if (root?.contains(document.activeElement)) toggle?.focus();
+      setSheetOpen(false);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const { target } = event;
+      if (!(target instanceof Element) || root?.contains(target) || target.closest(LAYERS) || !isSheet()) return;
+      setSheetOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocusIn);
+    };
   }, [sheetOpen, setSheetOpen]);
 
   return (
-    <div className="flex flex-col desk:h-full desk:min-h-0">
+    <div ref={rootRef} className="flex flex-col desk:h-full desk:min-h-0">
       <div className="flex shrink-0 items-center border-b border-outline-variant/40">
         <div
           ref={listRef}
@@ -136,11 +163,18 @@ export function Inspector() {
           })}
         </div>
         <button
+          ref={toggleRef}
           type="button"
           aria-expanded={sheetOpen}
           aria-controls={`inspector-panel-${tab}`}
-          aria-label={t("a11yInspector")}
-          onClick={() => setSheetOpen(!sheetOpen)}
+          aria-label={t("a11yInspectorToggle")}
+          // The guide's Copy step rings the toggle while the sheet hides Copy statement.
+          data-guide-target={sheetOpen ? undefined : "copy"}
+          onClick={(event) => {
+            // Safari does not focus a clicked button, so focus could stay in the panel this hides.
+            event.currentTarget.focus();
+            setSheetOpen(!sheetOpen);
+          }}
           className="flex h-11 w-11 shrink-0 items-center justify-center text-on-surface-variant transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary md:hidden"
         >
           {sheetOpen ? (
@@ -159,7 +193,7 @@ export function Inspector() {
           hidden={id !== tab}
           tabIndex={panelIsStop[id] ? 0 : undefined}
           className={`p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary md:p-4 desk:min-h-0 desk:flex-1 desk:overflow-y-auto ${
-            sheetOpen ? "max-md:max-h-[65dvh] max-md:overflow-y-auto" : "max-md:hidden"
+            sheetOpen ? "max-md:max-h-[65dvh] max-md:overflow-y-auto max-md:landscape:max-h-[40dvh]" : "max-md:hidden"
           }`}
         >
           {panels[id]}
