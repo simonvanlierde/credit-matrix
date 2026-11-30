@@ -4,13 +4,15 @@ Research articles only, as in `census report`: corrections, editorials and the l
 """
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import duckdb
 
-from census import readers, store
+from census import openalex, readers, store
 from census.export import DATASET_VERSION, commit
 from census.fields import has_fields
+from census.roles import ROLE_PATTERNS
 
 # The counts are facts derived from the CC0 role-fact files, so the same dedication applies to them.
 LICENSE = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -19,21 +21,15 @@ MIN_ARTICLES = 1000
 series also starts at the first year with this many articles with tagged or CRediT-worded roles, which keeps
 out the years before CRediT existed: narrative statements, which the encoder reads into roles, go back further."""
 TOP_PUBLISHERS = 20
-NO_OPENALEX = "(SELECT NULL::VARCHAR AS pmcid WHERE false)"
-"""Stands in for `openalex_assignments` in a database without it: the years then carry no `with_openalex`."""
 
 _RESEARCH = "a.article_type = 'research-article' AND a.style NOT IN ('error', 'missing', 'retry')"
 
 QUERIES = {
-    # OpenAlex roles count only for articles whose author count matches the census: `census openalex` writes
-    # no other rows. with_openalex is a subset of with_roles: overlap with the census, never a check of either.
     "years": f"""
         SELECT a.year, count(*) AS articles, count(*) FILTER (a.n_authors_with_roles > 0) AS with_roles,
-               count(*) FILTER (a.n_authors_with_roles > 0 AND o.pmcid IS NOT NULL) AS with_openalex,
                count(*) FILTER (a.n_authors_with_roles > 0 AND a.style <> 'none') AS with_credit,
                round(sum(r.n) / nullif(sum(a.n_authors_with_roles), 0), 2) AS roles_per_author
         FROM census_articles a LEFT JOIN (SELECT pmcid, count(*) AS n FROM census_roles GROUP BY pmcid) r USING (pmcid)
-             LEFT JOIN (SELECT DISTINCT pmcid FROM {{openalex}}) o USING (pmcid)
         WHERE {_RESEARCH} AND a.year IS NOT NULL GROUP BY a.year HAVING count(*) >= $min ORDER BY a.year""",
     "styles": f"""
         SELECT a.year, a.style, count(*) AS articles FROM census_articles a
@@ -74,8 +70,50 @@ QUERIES = {
 }
 
 
+def _compare_openalex(
+    con: duckdb.DuckDBPyConnection, years: list[dict], cache: Path
+) -> tuple[str | None, dict[str, int]]:
+    # Label runs can overwrite the local roles table. Use the same cached responses for both the
+    # coverage gate and the overlap, including requests that returned no work or no roles.
+    known = openalex.cached(cache)
+    cohort = con.execute(
+        f"SELECT a.year, a.doi, a.n_authors FROM census_articles a WHERE {_RESEARCH}"
+        " AND a.n_authors_with_roles > 0 AND a.doi IS NOT NULL AND a.year IN (SELECT unnest(?))",
+        [[row["year"] for row in years]],
+    )
+    overlap: Counter[int] = Counter()
+    eligible = queried = 0
+    oldest = None
+    while batch := cohort.fetchmany(100_000):
+        for year, doi, n_authors in batch:
+            doi = openalex.normal(doi)
+            if not openalex.askable(doi):
+                continue
+            eligible += 1
+            answer = known.get(doi)
+            if answer is None:
+                continue
+            queried += 1
+            _, fetched, work = answer
+            oldest = min(oldest, fetched) if oldest else fetched
+            if work and work[0] == n_authors and any(role in ROLE_PATTERNS for _, role in work[1]):
+                overlap[year] += 1
+
+    if oldest and queried == eligible:
+        for row in years:
+            row["with_openalex"] = overlap[row["year"]]
+        return oldest, {"eligible": eligible, "queried": queried}
+    return None, {"eligible": eligible, "queried": queried}
+
+
 def aggregate(
-    con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool = False, min_articles: int = MIN_ARTICLES
+    con: duckdb.DuckDBPyConnection,
+    out: Path,
+    name: str,
+    partial: bool = False,
+    min_articles: int = MIN_ARTICLES,
+    *,
+    openalex_cache: Path | None = None,
 ) -> int:
     """Write the page's counts to `out` as JSON and return its size in bytes.
 
@@ -91,8 +129,6 @@ def aggregate(
             " finish the run and `census fields`, or aggregate with --partial"
         )
     meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
-    # Only `census openalex` writes this key; `openalex_assignments` can exist empty without a fetch.
-    has_openalex = "openalex_roles_fetched" in meta
     # The newest year is still being published, so per-field and per-publisher shares use the one before.
     # Newest by volume, not max(year): a few articles dated ahead must not move it.
     (newest,) = store.one(
@@ -107,34 +143,36 @@ def aggregate(
         if key == "fields" and not fielded:
             return []
         params = {k: v for k, v in {"year": year, "min": min_articles}.items() if f"${k}" in QUERIES[key]}
-        sql = QUERIES[key].replace("{openalex}", "openalex_assignments" if has_openalex else NO_OPENALEX)
-        rel = con.execute(sql, params)
+        rel = con.execute(QUERIES[key], params)
         columns = [d[0] for d in rel.description]
         return [dict(zip(columns, row, strict=True)) for row in rel.fetchall()]
 
     parsed = "SELECT count(*) FROM articles WHERE style NOT IN ('error', 'missing', 'retry')"
     (articles,) = store.one(con, parsed) or (0,)
+    year_rows = rows("years")
+    first = min((row["year"] for row in year_rows if row.pop("with_credit") >= min_articles), default=None)
+    year_rows = [row for row in year_rows if first is not None and row["year"] >= first]
+    openalex_fetched, lookups = None, None
+    if complete and year_rows and openalex_cache is not None and openalex_cache.is_file():
+        openalex_fetched, lookups = _compare_openalex(con, year_rows, openalex_cache)
+    years = {row["year"] for row in year_rows}
     data = {
         "snapshot": name,
         "dataset_version": DATASET_VERSION,
         "license": LICENSE,
         "code_commit": commit(),
         "openalex_sources": meta.get("openalex_sources"),
-        "openalex_roles_fetched": meta.get("openalex_roles_fetched"),
+        "openalex_roles_fetched": openalex_fetched,
+        "openalex_lookups": lookups,
         "parser": meta.get("parser"),
         "encoder": meta.get("encoder"),
         "complete": complete,
         "articles": articles,
         "focus_year": year,
-        **{key: rows(key) for key in QUERIES},
+        "years": year_rows,
+        "styles": [row for row in rows("styles") if row["year"] in years],
+        **{key: rows(key) for key in ("fields", "publishers", "roles")},
     }
-    if not has_openalex:
-        for row in data["years"]:
-            del row["with_openalex"]
-    first = min((row["year"] for row in data["years"] if row.pop("with_credit") >= min_articles), default=None)
-    data["years"] = [row for row in data["years"] if first is not None and row["year"] >= first]
-    years = {row["year"] for row in data["years"]}
-    data["styles"] = [row for row in data["styles"] if row["year"] in years]
     out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n"
     out.write_text(text, encoding="utf-8")

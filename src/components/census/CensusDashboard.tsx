@@ -11,9 +11,10 @@ import type censusJson from "../../../public/data/census.json";
 
 type CensusJson = typeof censusJson;
 type CensusYear = Omit<CensusJson["years"][number], "with_openalex"> & { with_openalex?: number };
-type CensusData = Omit<CensusJson, "years" | "openalex_roles_fetched"> & {
+type CensusData = Omit<CensusJson, "years" | "openalex_roles_fetched" | "openalex_lookups"> & {
   years: CensusYear[];
   openalex_roles_fetched?: string | null;
+  openalex_lookups?: { eligible: number; queried: number } | null;
 };
 
 // The shipped encoder's (census/model.json) pair F1 on the untouched test200b set; see census/MODEL_CARD.md.
@@ -87,6 +88,15 @@ export function CensusDashboard({ data }: { data: CensusData }) {
     (year): year is CensusYear & { with_openalex: number } => year.with_openalex !== undefined,
   );
   const openalex = openalexYears.map((y) => ({ x: y.year, y: y.with_openalex / y.articles }));
+  const lookups = data.openalex_lookups;
+  const openalexDate = data.openalex_roles_fetched;
+  const showOpenAlex =
+    lookups &&
+    lookups.eligible > 0 &&
+    lookups.queried === lookups.eligible &&
+    openalexDate &&
+    openalex.length > 0 &&
+    openalex.length === years.length;
   const perAuthor = years.flatMap((y) => (y.roles_per_author === null ? [] : [{ x: y.year, y: y.roles_per_author }]));
   const total = new Map(years.map((y) => [y.year, y.articles]));
   const styleSeries = Object.fromEntries(
@@ -220,20 +230,24 @@ export function CensusDashboard({ data }: { data: CensusData }) {
           />
         </Section>
 
-        {data.openalex_roles_fetched && openalex.length > 0 && openalex.length === years.length && (
+        {showOpenAlex && (
           <Section
             title={t("censusCompareTitle")}
-            caption={t("censusCompareCaption", { date: data.openalex_roles_fetched })}
+            caption={t("censusCompareCaption", {
+              date: openalexDate,
+              queried: count(lookups.queried),
+              eligible: count(lookups.eligible),
+            })}
           >
-            <p className="mb-2 flex gap-x-5 text-xs text-on-surface-variant">
+            <p className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-on-surface-variant">
               <span className="inline-flex items-center gap-1.5">
-                <svg aria-hidden="true" width="18" height="4">
+                <svg aria-hidden="true" className="shrink-0" width="18" height="4">
                   <line x1="0" x2="18" y1="2" y2="2" className="stroke-primary" strokeWidth={2} />
                 </svg>
                 {t("censusSeriesCensus")}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <svg aria-hidden="true" width="18" height="4">
+                <svg aria-hidden="true" className="shrink-0" width="18" height="4">
                   <line
                     x1="0"
                     x2="18"

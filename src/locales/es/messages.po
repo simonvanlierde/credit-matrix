@@ -1442,13 +1442,13 @@ msgid "censusCompareTitle"
 msgstr "OpenAlex junto al censo"
 
 msgid "censusCompareCaption"
-msgstr "Proporción de artículos de investigación con roles para al menos un autor, en el censo y en OpenAlex, por año de publicación. Es solapamiento, no exactitud: ninguna fuente comprueba a la otra. OpenAlex solo cuenta cuando su número de autores coincide con el del censo, así que la diferencia son declaraciones que el censo lee y para las que OpenAlex no tiene roles utilizables. Datos de OpenAlex (CC0), obtenidos desde el {date}."
+msgstr "Proporción de todos los artículos de investigación con roles CRediT, por año de publicación. La segunda línea cuenta los artículos con roles en ambas fuentes y el mismo número de autores. Consultamos en OpenAlex {queried} de {eligible} artículos elegibles. Son elegibles los artículos con roles en el censo y un DOI que se pueda consultar. Datos de OpenAlex (CC0), obtenidos desde el {date}."
 
 msgid "censusSeriesCensus"
 msgstr "Censo"
 
 msgid "censusSeriesOpenAlex"
-msgstr "OpenAlex"
+msgstr "Roles registrados en el censo y en OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Roles por autor"

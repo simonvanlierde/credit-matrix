@@ -1442,13 +1442,13 @@ msgid "censusCompareTitle"
 msgstr "OpenAlex ao lado do censo"
 
 msgid "censusCompareCaption"
-msgstr "Proporção de artigos de investigação com funções para pelo menos um autor, no censo e no OpenAlex, por ano de publicação. É sobreposição, não exatidão: nenhuma fonte verifica a outra. O OpenAlex só conta quando o seu número de autores coincide com o do censo, pelo que a diferença são declarações que o censo lê e para as quais o OpenAlex não tem funções utilizáveis. Dados do OpenAlex (CC0), obtidos a partir de {date}."
+msgstr "Proporção de todos os artigos de investigação com funções CRediT, por ano de publicação. A segunda linha conta os artigos com funções em ambas as fontes e o mesmo número de autores. Consultámos no OpenAlex {queried} dos {eligible} artigos elegíveis. São elegíveis os artigos com funções no censo e um DOI que possa ser consultado. Dados do OpenAlex (CC0), obtidos a partir de {date}."
 
 msgid "censusSeriesCensus"
 msgstr "Censo"
 
 msgid "censusSeriesOpenAlex"
-msgstr "OpenAlex"
+msgstr "Funções registadas no censo e no OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Funções por autor"

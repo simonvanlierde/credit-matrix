@@ -1442,13 +1442,13 @@ msgid "censusCompareTitle"
 msgstr "センサスと OpenAlex の比較"
 
 msgid "censusCompareCaption"
-msgstr "少なくとも 1 人の著者に役割がある研究論文の割合を、センサスと OpenAlex について出版年別に示します。これは重なりであり、正確さではありません。どちらの情報源も他方を検証していません。OpenAlex は著者数がセンサスと一致する場合のみ数えるため、差は、センサスが読み取れる一方で OpenAlex に使える役割がない記述です。OpenAlex のデータ（CC0）、取得は {date} 以降。"
+msgstr "CRediT の役割が記載された論文が全研究論文に占める割合を、出版年別に示します。2 本目の線は、両方の情報源に役割があり、著者数が一致する論文を数えます。対象の {eligible} 件のうち {queried} 件を OpenAlex で照会しました。対象は、センサスに役割の記録があり、照会可能な DOI を持つ論文です。OpenAlex のデータ（CC0）は {date} 以降に取得しました。"
 
 msgid "censusSeriesCensus"
 msgstr "センサス"
 
 msgid "censusSeriesOpenAlex"
-msgstr "OpenAlex"
+msgstr "センサスと OpenAlex の両方に記録された役割"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "著者あたりの役割数"

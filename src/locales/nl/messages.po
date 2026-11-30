@@ -1442,13 +1442,13 @@ msgid "censusCompareTitle"
 msgstr "OpenAlex naast de census"
 
 msgid "censusCompareCaption"
-msgstr "Aandeel onderzoeksartikelen met rollen voor ten minste één auteur, in de census en in OpenAlex, per publicatiejaar. Dit is overlap, geen nauwkeurigheid: geen van beide bronnen controleert de ander. OpenAlex telt alleen mee als het aantal auteurs met de census overeenkomt, dus het verschil bestaat uit verklaringen die de census leest en waarvoor OpenAlex geen bruikbare rollen heeft. OpenAlex-gegevens (CC0), opgehaald vanaf {date}."
+msgstr "Aandeel van alle onderzoeksartikelen met CRediT-rollen, per publicatiejaar. De tweede lijn telt artikelen met rollen in beide bronnen en hetzelfde aantal auteurs. We hebben {queried} van de {eligible} geschikte artikelen in OpenAlex opgezocht. Geschikte artikelen hebben rollen in de census en een opvraagbare DOI. OpenAlex-gegevens (CC0), opgehaald vanaf {date}."
 
 msgid "censusSeriesCensus"
 msgstr "Census"
 
 msgid "censusSeriesOpenAlex"
-msgstr "OpenAlex"
+msgstr "Rollen vastgelegd in de census en in OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rollen per auteur"

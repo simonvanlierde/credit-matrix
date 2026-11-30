@@ -24,14 +24,29 @@ describe("CensusDashboard", () => {
     expect(html).not.toContain("OpenAlex beside the census");
   });
 
+  it("hides older and partial comparisons without proof of complete coverage", () => {
+    for (const lookups of [undefined, { eligible: 12, queried: 2 }]) {
+      const html = render({
+        ...census,
+        years: [{ ...year, with_openalex: 1 }],
+        openalex_roles_fetched: "2026-01-15",
+        openalex_lookups: lookups,
+      });
+      expect(html).toContain("Adoption over time");
+      expect(html).not.toContain("OpenAlex beside the census");
+    }
+  });
+
   it("shows the comparison when OpenAlex has a recorded zero", () => {
     const html = render({
       ...census,
       years: [{ ...year, with_openalex: 0 }],
       openalex_roles_fetched: "2026-01-15",
+      openalex_lookups: { eligible: 12, queried: 12 },
     });
     expect(html).toContain("OpenAlex beside the census, as a table");
-    expect(html).toContain("OpenAlex: 0% in 2020");
+    expect(html).toContain("Roles recorded by both the census and OpenAlex: 0% in 2020");
+    expect(html).toContain("12 of 12 eligible articles");
     expect(html).toContain("fetched from 2026-01-15");
   });
 });

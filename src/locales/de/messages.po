@@ -1442,13 +1442,13 @@ msgid "censusCompareTitle"
 msgstr "OpenAlex neben dem Zensus"
 
 msgid "censusCompareCaption"
-msgstr "Anteil der Forschungsartikel mit Rollen für mindestens eine Autorin oder einen Autor, im Zensus und in OpenAlex, nach Erscheinungsjahr. Das ist Überschneidung, keine Genauigkeit: Keine Quelle prüft die andere. OpenAlex zählt nur, wenn die Zahl der Autor:innen mit dem Zensus übereinstimmt; die Lücke sind Erklärungen, die der Zensus liest und für die OpenAlex keine brauchbaren Rollen hat. OpenAlex-Daten (CC0), abgerufen ab {date}."
+msgstr "Anteil aller Forschungsartikel mit CRediT-Rollen nach Erscheinungsjahr. Die zweite Linie zählt Artikel mit Rollen in beiden Quellen und gleicher Autorenzahl. Wir haben {queried} von {eligible} geeigneten Artikeln in OpenAlex abgefragt. Geeignete Artikel haben Rollen im Zensus und einen abfragbaren DOI. OpenAlex-Daten (CC0), abgerufen ab {date}."
 
 msgid "censusSeriesCensus"
 msgstr "Zensus"
 
 msgid "censusSeriesOpenAlex"
-msgstr "OpenAlex"
+msgstr "Rollen in Zensus und OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rollen pro Autor:in"

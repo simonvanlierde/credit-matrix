@@ -5,7 +5,7 @@ import pyarrow.parquet as pq
 import pytest
 from helpers import article, contrib
 
-from census import aggregate, cli, readers, store
+from census import aggregate, cli, openalex, readers, store
 
 XML = {
     "PMC1": article(
@@ -88,21 +88,33 @@ def test_aggregate_counts_without_names(db, tmp_path):
 
 
 def test_aggregate_counts_articles_with_openalex_roles(db, tmp_path):
-    con = store.connect(db)
-    con.execute("CREATE TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)")
-    con.execute("INSERT INTO meta VALUES ('openalex_roles_fetched', '2026-11-26')")
-    # PMC1 has two authors' rows and counts once; PMC2 has none in the census, so OpenAlex's roles do not count.
-    con.execute(
-        "INSERT INTO openalex_assignments VALUES ('PMC1', 1, 'software'), ('PMC1', 2, 'validation'), ('PMC2', 1, 'software')"
+    with_fields(db)
+    cache = tmp_path / "complete.jsonl"
+    cache.write_text(
+        json.dumps(
+            {
+                "dois": ["10.1/pmc1", "10.1/pmc2", "10.1/pmc3", "10.1/pmc4"],
+                "fetched": "2026-11-26",
+                "works": [
+                    ["10.1/pmc1", 3, [[1, "software"], [2, "validation"]]],
+                    ["10.1/pmc2", 3, [[1, "software"]]],
+                    ["10.1/pmc4", 3, [[1, "software"]]],
+                ],
+            }
+        )
+        + "\n"
     )
-    con.close()
-    data = run(db, tmp_path / "census.json", min_articles=1)
+    with store.connect(db) as con:
+        con.execute("UPDATE articles SET doi = 'https://doi.org/10.1/' || pmcid")
+    data = run(db, tmp_path / "census.json", min_articles=1, openalex_cache=cache)
+    # PMC1 counts once, PMC2 has no census roles, PMC3 was looked up with no result, PMC4 has a different byline size.
     assert [(y["year"], y["with_roles"], y["with_openalex"]) for y in data["years"]] == [
         (2023, 1, 1),
         (2024, 2, 0),
         (2025, 0, 0),
     ]
     assert data["openalex_roles_fetched"] == "2026-11-26"
+    assert data["openalex_lookups"] == {"eligible": 3, "queried": 3}
 
 
 def test_aggregate_omits_openalex_without_a_fetch(db, tmp_path):
@@ -112,6 +124,24 @@ def test_aggregate_omits_openalex_without_a_fetch(db, tmp_path):
     data = run(db, tmp_path / "census.json", min_articles=1)
     assert all("with_openalex" not in y for y in data["years"])
     assert data["openalex_roles_fetched"] is None
+
+
+def test_aggregate_omits_openalex_after_a_label_run(db, tmp_path):
+    with_fields(db)
+    cache = tmp_path / "openalex.jsonl"
+    cache.write_text(
+        json.dumps({"dois": ["10.1/one"], "fetched": "2026-11-26", "works": [["10.1/one", 3, [[1, "software"]]]]})
+        + "\n"
+    )
+    with store.connect(db) as con:
+        con.execute("UPDATE articles SET doi = '10.1/one' WHERE pmcid = 'PMC1'")
+        con.execute("UPDATE articles SET doi = '10.1/three' WHERE pmcid = 'PMC3'")
+        con.execute("UPDATE articles SET doi = 'invalid' WHERE pmcid = 'PMC4'")
+        openalex.write(con, {"PMC1": ("10.1/one", 3)}, cache)
+    data = run(db, tmp_path / "out.json", min_articles=1, openalex_cache=cache)
+    assert all("with_openalex" not in y for y in data["years"])
+    assert data["openalex_roles_fetched"] is None
+    assert data["openalex_lookups"] == {"eligible": 2, "queried": 1}
 
 
 def test_aggregate_fields_publishers_and_floors(db, tmp_path):
