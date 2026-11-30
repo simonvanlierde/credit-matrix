@@ -146,9 +146,7 @@ rule parser's reading, which the paired scores and the label scoring measure.
 - `encoder_assignments` (after `census model apply`): the encoder's pairs for free-text statements;
   an article it found no role in has one row with a null position and role.
 - `openalex_assignments` (after `census openalex`): OpenAlex's CRediT roles for the articles fetched,
-  mapped to author positions by byline order. Only articles with roles have rows; an article whose
-  OpenAlex author count differs from `n_authors` has none. The aggregate reads this table for the
-  OpenAlex comparison.
+  mapped to author positions by byline order.
 - `journals`, `journal_keys` and the `article_fields` view (after `fields`): the field holding the
   largest share of each journal's OpenAlex topic counts, matched by ISSN or by a title only one
   journal has. A journal whose top field holds under 45% (PLOS ONE, Scientific Reports) counts as
