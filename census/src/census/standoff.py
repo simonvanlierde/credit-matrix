@@ -35,6 +35,8 @@ def encode(
 
     A repeated quote needs an explicit span per assertion; guessing its occurrence would
     silently move the annotation. Explicit spans must reproduce every quote exactly.
+    Stores the label as `labels.check_label` returns it, so a group word's computed authors are kept.
+    Raises ValueError on an invalid label or span.
     """
     checked = labels.check_label(label, text, n_authors)
     if spans is not None and len(spans) != len(checked):
@@ -64,7 +66,8 @@ def encode(
 def decode(record: dict, pmcid: str, text: str, n_authors: int) -> list[dict]:
     """Restore and validate assertions against the caller's identified source statement.
 
-    Refuse source drift, unknown fields, invalid spans and invalid role/author metadata.
+    Returns the label as `labels.check_label` returns it, which `encode` stored. Raises ValueError on
+    source drift, unknown fields, invalid spans and invalid role/author metadata.
     """
     if not isinstance(record, dict) or record.keys() != _KEYS:
         raise ValueError("invalid stand-off record keys")

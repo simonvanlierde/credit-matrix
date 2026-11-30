@@ -87,8 +87,8 @@ a SHA-256 of the source statement, and assertion offsets. Keep the statement tex
 licence in a separate corpus file. Annotations still contain author numbers and name mentions;
 separating them from the text does not settle permission to publish either file.
 
-Offsets count Unicode code points from zero, with an exclusive end. They refer to the extracted
-statement string, before any whitespace or Unicode normalisation, rather than to the JATS XML.
+Offsets count Unicode code points from zero, with an exclusive end. They refer to the statement
+string as `census.jats` extracts it (after its whitespace and NFC normalisation), not to the JATS XML.
 A changed source hash is an error. When a quote appears more than once, pass `spans=[(start, end), ...]`
 to choose its occurrence explicitly; automatic conversion refuses to guess.
 
@@ -103,6 +103,20 @@ annotation = standoff.encode("PMC0000001", text, label, n_authors=1)
 assert standoff.decode(annotation, "PMC0000001", text, n_authors=1) == label
 ```
 
-For a corpus pilot, set the offset tolerance to zero before conversion: every decoded quote and
-validated label must match exactly after JSON serialisation. This tests storage fidelity. The
-annotator agreement gate above still applies when producing the labels.
+The record for that label, as JSON:
+
+```json
+{"version": 1, "pmcid": "PMC0000001", "source_sha256": "<SHA-256 of the UTF-8 statement>", "unit": "unicode-codepoint",
+ "annotations": [{"start": 0, "end": 12, "mentions": ["LV"], "authors": [1], "roles": [{"role": "software", "evidence": "named"}]}]}
+```
+
+An annotation holds the assertion's fields with `quote` replaced by `start` and `end`. A change to
+these fields or their meaning raises `version`; `decode` refuses any version it does not know.
+
+`encode` stores, and `decode` returns, the label as `labels.check_label` returns it. That differs from
+the input when an `others_of` assertion lists no authors: the stored record holds the computed
+complement. Both raise `ValueError` on an invalid label, span, record or source.
+
+For a corpus pilot, offsets are exact: every decoded label must equal `labels.check_label(label, text,
+n_authors)` after JSON serialisation. This tests storage fidelity. The
+[annotator agreement gate](#pilot-gate) still applies when producing the labels.
