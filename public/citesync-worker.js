@@ -12,7 +12,7 @@ self.onmessage = async ({ data }) => {
         return response.json();
       }),
     ]);
-    if (manifest.version !== "0.4.0") throw new Error("The converter version changed. Reload the page.");
+    if (manifest.version !== "0.6.0") throw new Error("The converter version changed. Reload the page.");
     const [python, wheels] = await Promise.all([
       loadPyodide({ indexURL: runtimeURL }),
       Promise.all(
