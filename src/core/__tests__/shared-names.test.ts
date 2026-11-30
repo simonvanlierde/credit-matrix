@@ -39,11 +39,22 @@ describe("shared structured-name corpus", () => {
       expect(suffixOf(createAuthor(row.display))).toBe(row.suffix);
     });
   }
-  it("finds the family name of at least 98% of real names", () => {
-    // Names the publishers marked up; a compound family name not led by a particle cannot be told from the string.
-    const authors = realNames.articles.flatMap((article) => article.authors);
-    const right = authors.filter(({ given, family }) => parseNameParts(`${given} ${family}`).surname === family);
-    expect(right.length / authors.length).toBeGreaterThanOrEqual(0.98);
+  it("misses only the known real family names", () => {
+    // Listed by name, so a regression and a fix both show. README.md says why each is missed.
+    const missed = realNames.articles
+      .flatMap((article) => article.authors)
+      .filter(({ given, family }) => parseNameParts(`${given} ${family}`).surname !== family)
+      .map(({ given, family }) => `${given} | ${family}`);
+    expect(missed).toEqual([
+      "Leticia | Scalize de Oliveira",
+      "Jacek | Sein Anand",
+      "Łukasz | Sein Anand",
+      "Niamh | Mc Evoy",
+      "Joana | Certo Pereira",
+      "Bruno | ML Rocha",
+      "Olga | Cvijanović Peloza",
+      "Vo Van | Thanh",
+    ]);
   });
   for (const row of corpus.orcid_cases) {
     it(`validates the checksum of ${row.input}`, () => {

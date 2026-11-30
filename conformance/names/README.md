@@ -19,7 +19,7 @@ The fields have separate contracts:
 - `display_splits` are display names a splitter must split, given first. `family` keeps its particles;
   `suffix` is separate, and each consumer folds it as its own contract says.
 
-Names use deceased scientists and the fictional Josiah Carberry. The suffix case is a fictional
+In `people-v2.json`, names use deceased scientists and the fictional Josiah Carberry. The suffix case is a fictional
 name variant; its ORCID is the published Carberry test identifier, not a scientist's identifier.
 The invalid ORCID differs in its check digit and cannot identify a person.
 
@@ -29,8 +29,16 @@ citesync folds CFF's `name-suffix` into the CodeMeta family name. These are diff
 
 `real-names-v1.json` holds the 470 personal names from the 66 CC BY articles in
 `census/tests/corpus.jsonl`, as the publishers marked them up in JATS, with each article's PMC id
-and licence for attribution. It excludes one study-group name. CRediT Matrix's parser must find
-at least 98% of the family names. About 2% of real names are a compound family name not led by a
-particle ("Scalize de Oliveira"), which no splitter can tell from the display string.
+and licence for attribution. It excludes one study-group name. The names are bibliographic facts
+taken from those articles; each entry's PMC id and licence name its source.
+
+CRediT Matrix's parser misses 8 of the 470 family names, and a test lists them by name:
+
+- six compound family names not led by a particle ("Scalize de Oliveira", "Sein Anand"), which no
+  splitter can tell from the display string;
+- "Vo Van Thanh", where the Vietnamese middle name "Van" reads as the Dutch particle;
+- "ML Rocha", where the publisher put the initials in the family name.
+
+To have a name removed or corrected, open an issue; the next version of the file drops or fixes it.
 
 When a case changes, review its expected values and update all three copies and hash pins.
