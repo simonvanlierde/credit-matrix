@@ -417,7 +417,6 @@ function maskRanges(text: string, ranges: readonly (readonly [number, number, ..
 /** Whether `name` is a full name whose initials are `initials`: "G.M." and "Giovanni Messina". */
 function bracketNameOf(initials: string, name: string): boolean {
   const words = name.split(/\s+/u).filter(Boolean);
-  const first = (w: string) => [...w][0] ?? "";
   return (
     words.length > 1 &&
     words.map(first).join("").toLowerCase() ===
