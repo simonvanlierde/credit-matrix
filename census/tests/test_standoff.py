@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import random
 from itertools import product
 
 import pytest
@@ -119,3 +120,68 @@ def test_overlapping_quotes_stay_independent():
     label = [assertion(text), assertion("Software")]
     record = standoff.encode("PMC0000001", text, label, 1)
     assert standoff.decode(record, "PMC0000001", text, 1) == label
+
+
+@pytest.mark.parametrize(
+    "path,value",
+    [
+        (("roles", 0, "role"), "dancing"),
+        (("roles", 0, "evidence"), "guessed"),
+        (("authors",), [2]),
+        (("mentions",), "LV"),
+    ],
+)
+def test_decode_revalidates_stored_label(path, value):
+    record = standoff.encode("PMC0000001", "LV: Software", [assertion("LV: Software")], 1)
+    target = record["annotations"][0]
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    with pytest.raises(ValueError):
+        standoff.decode(record, "PMC0000001", "LV: Software", 1)
+
+
+def test_overlapping_repeat_is_ambiguous():
+    with pytest.raises(ValueError, match="ambiguous"):
+        standoff.encode("PMC0000001", "LV LV LV", [assertion("LV LV")], 1)
+
+
+def test_boolean_version_rejected():
+    record = standoff.encode("PMC0000001", "LV: Software", [assertion("LV: Software")], 1)
+    record["version"] = True
+    with pytest.raises(ValueError, match="version"):
+        standoff.decode(record, "PMC0000001", "LV: Software", 1)
+
+
+def test_others_complement_is_stored():
+    text = "LV: Software. The others wrote the draft."
+    others = {
+        "quote": "The others wrote the draft",
+        "mentions": ["The others"],
+        "authors": [],
+        "others_of": [0],
+        "roles": [{"role": "writing - original draft", "evidence": "worded"}],
+    }
+    record = standoff.encode("PMC0000001", text, [assertion("LV: Software"), others], 3)
+    assert record["annotations"][1]["authors"] == [2, 3]
+    assert standoff.decode(record, "PMC0000001", text, 3)[1]["authors"] == [2, 3]
+
+
+def test_seeded_round_trip():
+    rng = random.Random(399)
+    alphabet = "ab é🙂\r\ń."
+    for _ in range(300):
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 40)))
+        label, spans = [], []
+        for _ in range(rng.randint(0, 4)):
+            start = rng.randrange(len(text))
+            end = rng.randint(start + 1, len(text))
+            label.append(assertion(text[start:end]))
+            spans.append((start, end))
+        record = json.loads(json.dumps(standoff.encode("PMC0000001", text, label, 1, spans=spans)))
+        assert [(a["start"], a["end"]) for a in record["annotations"]] == spans
+        assert all("quote" not in a for a in record["annotations"])
+        assert standoff.decode(record, "PMC0000001", text, 1) == label
+        if text[:-1]:
+            with pytest.raises(ValueError, match="source"):
+                standoff.decode(record, "PMC0000001", text[:-1], 1)
