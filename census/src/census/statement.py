@@ -209,6 +209,34 @@ def _mask(text: str, spans: list[tuple[int, int]]) -> str:
     return "".join([*parts, text[at:]])
 
 
+def _given_spellings(given: str) -> set[str]:
+    """Given names as written, with or without dots on initials, or shortened to the first full name."""
+    words = given.split()
+    if len(words) < 2:
+        return {given}
+    dotted = " ".join(w + "." if len(w) == 1 and w.isalpha() else w for w in words)
+    bare = " ".join(w.rstrip(".") if len(w.rstrip(".")) == 1 else w for w in words)
+    spellings = {given, dotted, bare}
+    if len(words[0].rstrip(".")) > 1:
+        spellings.add(words[0])
+    return spellings
+
+
+def _one_surname_word(author: Author) -> set[str]:
+    """Reserve each part of a compound surname so another author cannot claim an ambiguous spelling."""
+    _, _, parts, _ = _name_parts(author)
+    if len(parts) < 2 or not author.given:
+        return set()
+    return {clean(f"{g} {w}") for g in _given_spellings(author.given) for w in parts}
+
+
+def _shorter_names(author: Author) -> set[str]:
+    """Full names that leave out some given names or change their dots, e.g. "Eman Younis"."""
+    if not author.surname:
+        return set()
+    return {clean(f"{g} {author.surname}") for g in _given_spellings(author.given)} - {clean(author.name)}
+
+
 def _name_variants(author: Author) -> tuple[set[str], set[str]]:
     """Full names, matched in any case: "Ann Smith", "Smith Ann", "Smith, Ann". And initials forms,
     matched as written: Vancouver style "Smith AB" / "Smith A.B." / "Smith, A.B.", initials first
@@ -247,6 +275,13 @@ def _opens_with_name(lead_in: str) -> bool:
         return False
     start = max(lead_in.rfind(":", 0, colon), lead_in.rfind(";", 0, colon)) + 1
     return _CAPITAL_RE.search(lead_in, start, colon) is not None
+
+
+def _bracket_name_of(initials: str, name: str) -> bool:
+    """Whether `name` is a full name whose initials are `initials`: "G.M." and "Giovanni Messina"."""
+    words = [w for w in re.split(r"[\s-]+", name) if w]
+    letters = "".join(c for c in initials if c.isalpha())
+    return len(words) > 1 and "".join(w[0] for w in words).casefold() == letters.casefold()
 
 
 def _bounded(text: str, start: int, end: int) -> bool:
@@ -403,12 +438,26 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
             variants.setdefault((_lower(v), True) if " " in v else (v, False), set()).add(i)
         for v in short:
             variants.setdefault((v, False), set()).add(i)
+    # A shorter spelling is no author's own full name: "Wei Li" stays Wei Li though "Wei Xi Li" shortens to it.
+    shorter: dict[tuple[str, bool], set[int]] = {}
+    for i, a in enumerate(authors):
+        for v in _shorter_names(a):
+            if (key := (_lower(v), True)) not in variants:
+                shorter.setdefault(key, set()).add(i)
+    # Nor may it equal a shortened form of another author's compound surname: "Ana Silva" for "Ana Maria" Silva
+    # and "Ana" "Silva Costa" stays unresolved.
+    blocked = {_lower(v) for a in authors for v in _one_surname_word(a)}
+    variants.update({k: h for k, h in shorter.items() if k[0] not in blocked})
+    bracket_names: dict[int, tuple[int, int, int]] = {}
     lower = _lower(text)
     for (needle, any_case), hits in sorted(variants.items(), key=lambda kv: ("," in kv[0][0], -len(kv[0][0]), kv[0])):
         spans = [(start, start + len(needle)) for start in _find(lower if any_case else text, needle, text)]
         for start, end in spans:
             if len(hits) == 1:
-                mentions.append((start, end, "A", next(iter(hits))))
+                author = next(iter(hits))
+                if original[start - 2 : start] == " (" and original[end : end + 1] == ")":
+                    bracket_names[start] = (len(mentions), end, author)
+                mentions.append((start, end, "A", author))
             else:
                 mentions.append((start, end, "A", UNRESOLVED))
                 parsed.unresolved.append(text[start:end])
@@ -424,6 +473,13 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
         token = m.group().strip()
         if not token[0].isupper():
             continue
+        # "G.M. (Giovanni Messina)" names one person, even when the bare initials fit someone else.
+        start = m.end() + 2
+        if bracket := bracket_names.get(start):
+            index, end, author = bracket
+            if _bracket_name_of(token, original[start:end]):
+                mentions[index] = (m.start(), end + 1, "A", author)
+                continue
         if token not in resolved:
             resolved[token] = resolve_initials(token, authors)
         i = resolved[token]
