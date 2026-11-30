@@ -204,7 +204,7 @@ def _release(args: argparse.Namespace) -> None:
     if args.verify:
         if problems := release.verify(out, args.cache):
             raise Failure("\n".join(problems))
-        print(f"{out}: intact, bulk files match inputs.csv")
+        print(f"{out}: intact, bulk files match the recorded checksums")
         return
     with store.connect(_db(args), read_only=True) as con:
         counts = release.release(
@@ -718,7 +718,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--out", type=Path, help="new directory (default: census/data/release/<snapshot>)")
     cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="where the bulk files are kept")
     cmd.add_argument(
-        "--work", type=Path, help="sourceledger's raw copies and log (default: census/data/ledger/<snapshot>)"
+        "--work", type=Path, help="sourceledger's record and build workspace (default: census/data/ledger/<snapshot>)"
     )
     cmd.add_argument(
         "--verify", action="store_true", help="check an existing release and the bulk files, write nothing"

@@ -1,4 +1,5 @@
 import hashlib
+import json
 
 import pytest
 from helpers import article, contrib
@@ -45,8 +46,16 @@ def _leaks(out):
 def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup):
     con, cache, tmp = setup
     out = tmp / "release"
-    counts = release.release(con, out, "t", cache, tmp / "ledger", partial=True)
+    work = tmp / "ledger"
+    # An older run may have built a managed copy in this directory.
+    old = work / "data" / "processed" / "bulk-PMC1_PMC2.gz"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"retained from a previous release")
+    counts = release.release(con, out, "t", cache, work, partial=True)
     assert counts["statements"] == 1
+    assert old.read_bytes() == b"retained from a previous release"
+    assert not list(work.glob("build-*"))
+    assert not (work / "data" / "raw" / "bulk-PMC1_PMC2.gz").exists()
     files = sorted(p.name for p in (out / "data").iterdir())
     assert files == [
         "articles.parquet",
@@ -68,12 +77,15 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
     # inputs.csv names the bulk file and its hash; the sources are listed as excluded in the package.
     inputs = (out / "data" / "inputs.csv").read_text()
     assert "PMC1_PMC2.xml.gz" in inputs and hashlib.sha256(b"<bulk file one>").hexdigest() in inputs
-    assert "bulk-PMC1_PMC2" not in (out / "datapackage.json").read_text()
+    package = json.loads((out / "datapackage.json").read_text())
+    assert package["excluded_inputs"] == {
+        "bulk-PMC1_PMC2": {"bytes": len(b"<bulk file one>"), "sha256": hashlib.sha256(b"<bulk file one>").hexdigest()}
+    }
     assert release.verify(out, cache) == []
     # One byte of one input changes, and verify says which.
     (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file ONE>")
     [problem] = release.verify(out, cache)
-    assert "PMC1_PMC2.xml.gz: input changed" in problem
+    assert "bulk-PMC1_PMC2: excluded input does not match its SHA-256" in problem
     # A changed output fails too.
     (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file one>")
     (out / "data" / "articles.parquet").write_bytes(b"x")
@@ -82,11 +94,39 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
 
 def test_release_refuses_a_bulk_file_that_is_not_the_one_read(setup):
     con, cache, tmp = setup
-    (cache / "PMC1_PMC2.xml.gz").write_bytes(b"other")
-    with pytest.raises(ValueError, match="not the"):
-        release.release(con, tmp / "release", "t", cache, tmp / "ledger", partial=True)
+    work = tmp / "ledger"
+    (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file TWO>")
+    with pytest.raises(ValueError, match="not the sha256"):
+        release.release(con, tmp / "release", "t", cache, work, partial=True)
+    assert not (work / "data" / "fetches.jsonl").exists()
     (cache / "PMC1_PMC2.xml.gz").unlink()
     with pytest.raises(ValueError, match="is not in"):
+        release.release(con, tmp / "release", "t", cache, tmp / "ledger", partial=True)
+
+
+def test_verify_still_accepts_a_release_without_excluded_fingerprints(setup):
+    con, cache, tmp = setup
+    out = tmp / "release"
+    release.release(con, out, "t", cache, tmp / "ledger", partial=True)
+    # SourceLedger 0.6 wrote the input checksums only to inputs.csv.
+    descriptor = out / "datapackage.json"
+    package = json.loads(descriptor.read_text())
+    package.pop("excluded_inputs")
+    descriptor.write_text(json.dumps(package))
+    sums = out / "SHA256SUMS"
+    lines = sums.read_text().splitlines()
+    replacement = f"{hashlib.sha256(descriptor.read_bytes()).hexdigest()} *datapackage.json"
+    sums.write_text("\n".join(replacement if s.endswith(" *datapackage.json") else s for s in lines) + "\n")
+    assert release.verify(out, cache) == []
+    (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file TWO>")
+    [problem] = release.verify(out, cache)
+    assert "PMC1_PMC2.xml.gz: input changed" in problem
+
+
+def test_release_refuses_a_byte_count_that_differs_from_the_database(setup):
+    con, cache, tmp = setup
+    con.execute("UPDATE units SET size = size + 1")
+    with pytest.raises(ValueError, match="does not match the byte count in the database"):
         release.release(con, tmp / "release", "t", cache, tmp / "ledger", partial=True)
 
 

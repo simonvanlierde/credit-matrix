@@ -182,14 +182,17 @@ and replaces the previous export only once the new one is written.
 `census release` writes the same export as a [sourceledger](https://github.com/simonvanlierde/sourceledger)
 release folder (`data/release/<snapshot>`): the export's files under `data/`, with `datapackage.json`
 and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256) and
-`attribution.md`. Each bulk file is recorded in sourceledger's log (`data/ledger/<snapshot>`) as a source
-whose terms forbid redistribution, so it is hashed but never copied into the release. Statement text stays
-limited to CC BY and CC0 articles by the export's filter. `census release --verify` re-reads the folder
-against its hashes and re-hashes the bulk files in `--cache`, and exits 1 when any file or input changed.
-It needs the optional group: `uv sync --group release` (the `dev` group has it). sourceledger copies every
-recorded file twice (about 340 GB for the full corpus), so release a small database for now. A release goes into a new `--out`: a rerun needs another one. A
-killed run leaves a `.<snapshot>.part` folder next to it, safe to delete. `--work` holds the raw copies of
-the bulk files, which are restricted: never upload it.
+`attribution.md`. The bulk files stay in `--cache`. SourceLedger records their byte counts and
+SHA-256 hashes in `datapackage.json` and writes only the export files to the release. Keep the cache
+stable until the release finishes. Statement text stays limited to CC BY and CC0 articles.
+
+Install the release dependencies with `uv sync --group release`. Use a new `--out` for each release.
+`--work` holds SourceLedger's log, receipts and export workspace. Upload only `--out`. A killed run
+can leave a `.<snapshot>.part` folder next to the output or a `build-*` folder in `--work`, which
+you can remove once the run has stopped.
+
+`census release --verify` checks the shipped files and the bulk files in `--cache`. It exits 1 when
+a file differs from its recorded checksum. For older releases, it reads bulk hashes from `inputs.csv`.
 
 `census aggregate` writes the counts the app's census page shows to `public/data/census.json` (about
 10 KB, committed): research articles and those with roles per year, roles per author, styles per

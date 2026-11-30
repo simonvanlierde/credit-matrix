@@ -7,8 +7,11 @@ sourceledger is the optional `release` dependency group.
 
 import csv
 import hashlib
-import shutil
+import io
+import json
+import re
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import duckdb
 
@@ -45,13 +48,21 @@ def release(
 ) -> dict[str, int]:
     """Write the sourceledger release folder `out` and return the export's row counts.
 
-    `cache` holds the bulk files, `work` the sourceledger project (its raw copies and fetch log). Raises
+    `cache` holds the bulk files. `work` holds the fetch log, receipts and raw output copies. Raises
     ValueError for a unit whose file is missing from `cache`, or whose hash no longer matches the database.
     """
-    sl = _sourceledger()
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise FileExistsError(f"{out} already exists; a release goes into a new folder")
     work.mkdir(parents=True, exist_ok=True)
-    stage = work / "export"
-    shutil.rmtree(stage, ignore_errors=True)
+    with TemporaryDirectory(prefix="build-", dir=work) as build:
+        return _release(con, out, name, cache, work, Path(build), partial)
+
+
+def _release(
+    con: duckdb.DuckDBPyConnection, out: Path, name: str, cache: Path, work: Path, build: Path, partial: bool
+) -> dict[str, int]:
+    sl = _sourceledger()
+    stage = build / "export"
     counts = export.export(con, stage, name, partial=partial)
     units = con.execute(
         "SELECT unit, size, sha256 FROM units WHERE finished AND sha256 IS NOT NULL ORDER BY unit"
@@ -62,14 +73,16 @@ def release(
     articles = stage / "articles.parquet"
     exported = {
         r[0]
-        for r in con.execute(f"SELECT DISTINCT source_unit FROM '{articles}' WHERE source_unit IS NOT NULL").fetchall()
+        for r in con.execute(
+            "SELECT DISTINCT source_unit FROM read_parquet(?) WHERE source_unit IS NOT NULL", [str(articles)]
+        ).fetchall()
     }
     if missing := sorted(exported - listed):
         raise ValueError(f"articles come from {', '.join(missing)}, which has no finished unit with a sha256")
     with (stage / INPUTS).open("w", newline="") as fh:
         csv.writer(fh, lineterminator="\n").writerows([("unit", "bytes", "sha256"), *units])
-    generic = {**_input("x.xml.gz", name), "name": "Europe PMC open-access bulk files, listed in inputs.csv"}
     inputs = [_input(unit, name) for (unit, _, _) in units]
+    generic = {**inputs[0], "url": BASE, "name": "Europe PMC open-access bulk files, listed in inputs.csv"}
     outputs = [_output(key, name) for key in OUTPUTS]
     (stage / "ATTRIBUTION.md").write_text(
         "# Sources\n\nThe Europe PMC files the dataset was read from carry mixed licences and are not"
@@ -79,27 +92,36 @@ def release(
         + "\n".join(sl.attribution(outputs))
         + "\n"
     )
-    raw, processed, log = work / "data" / "raw", work / "data" / "processed", work / "data" / "fetches.jsonl"
-    for source, (unit, _, digest) in zip(inputs, units, strict=True):
+    raw, log = work / "data" / "raw", work / "data" / "fetches.jsonl"
+    external = {}
+    for source, (unit, size, digest) in zip(inputs, units, strict=True):
         path = cache / unit
         if not path.is_file():
             raise ValueError(f"{unit} is not in {cache}")
-        record = sl.record(source, path, raw=raw, log=log)
-        if record.sha256 != digest:
-            raise ValueError(f"{unit} hashes to {record.sha256}, not the {digest} in the database")
+        if path.stat().st_size != size:
+            raise ValueError(f"{unit} does not match the byte count in the database ({size})")
+        source["sha256"] = digest
+        sl.record(source, path, copy=False, raw=raw, log=log)
+        external[source["id"]] = path
     for source in outputs:
-        sl.record(source, stage / Path(source["url"]).name, raw=raw, log=log)
-    sources = inputs + outputs
-    # NOTE: build copies every bulk file once more into processed/, because release validates the excluded
-    # sources too. Fine for a small snapshot, a gap for 169 GB (see the sourceledger gaps note).
-    sl.build(sources, raw=raw, processed=processed, name=name)
-    sl.release(sources, out, raw=raw, processed=processed, name=name)
+        path = stage / Path(source["url"]).name
+        source["max_bytes"] = max(1, path.stat().st_size)
+        sl.record(source, path, raw=raw, log=log)
+    processed = build / "processed"
+    sl.build(outputs, raw=raw, processed=processed, name=name)
+    sl.release(inputs + outputs, out, raw=raw, log=log, processed=processed, name=name, external_inputs=external)
     return counts
+
+
+def _input_id(unit: str) -> str:
+    if not re.fullmatch(r"PMC[0-9]+_PMC[0-9]+\.xml\.gz", unit):
+        raise ValueError(f"{unit!r} is not a Europe PMC bulk filename")
+    return PREFIX + unit.removesuffix(".xml.gz")
 
 
 def _input(unit: str, snapshot: str) -> dict:
     return {
-        "id": PREFIX + unit.removesuffix(".xml.gz"),
+        "id": _input_id(unit),
         "name": f"Europe PMC bulk file {unit}",
         "status": "implemented",
         "url": BASE + unit,
@@ -134,21 +156,44 @@ def _output(key: str, snapshot: str) -> dict:
 
 
 def verify(out: Path, cache: Path) -> list[str]:
-    """Problems with a release folder: its files against datapackage.json, then each bulk file in `cache`
-    against the sha256 in the release's inputs.csv."""
+    """Check the release and its cache files. Older releases hold bulk checksums only in inputs.csv."""
     sl = _sourceledger()
-    problems = sl.verify(out)
-    try:
-        problems += sl.check_release(out)[0]  # SHA256SUMS and the metadata files: catches a stray file
-    except (sl.ValidatorMissing, sl.ValidatorCouldNotRun) as error:
-        problems.append(f"release not fully checked: {error}")
-    with (out / "data" / INPUTS).open(newline="") as fh:
-        for row in csv.DictReader(fh):
-            path = cache / row["unit"]
+    from sourceledger.report import read_received
+
+    descriptor, inventory = out / "datapackage.json", out / "data" / INPUTS
+    root = out.resolve()
+    for path in (descriptor, inventory):
+        if not path.resolve().is_relative_to(root):
+            return [f"{path} must be inside the release folder"]
+    package = json.loads(read_received(descriptor).decode("utf-8"))
+    with io.StringIO(read_received(inventory).decode("utf-8"), newline="") as fh:
+        reader = csv.DictReader(fh)
+        if not {"unit", "bytes", "sha256"}.issubset(reader.fieldnames or []):
+            raise ValueError(f"{INPUTS} needs unit, bytes and sha256 columns")
+        rows = list(reader)
+    indexed = {_input_id(row["unit"] or ""): row for row in rows}
+    if not indexed or len(indexed) != len(rows):
+        raise ValueError(f"{INPUTS} must list at least one bulk file and each name only once")
+    paths = {sid: cache / row["unit"] for sid, row in indexed.items()}
+    if isinstance(package, dict) and "excluded_inputs" in package:
+        problems = sl.verify(out, external_inputs=paths)
+        if not problems:
+            for sid, row in indexed.items():
+                fingerprint = package["excluded_inputs"][sid]
+                if (row["bytes"], row["sha256"]) != (str(fingerprint["bytes"]), fingerprint["sha256"]):
+                    problems.append(f"{row['unit']}: {INPUTS} disagrees with datapackage.json")
+    else:
+        problems = sl.verify(out)
+        for sid, row in indexed.items():
+            path = paths[sid]
             if not path.is_file():
                 problems.append(f"{row['unit']}: not in {cache}")
             elif (digest := _sha256(path)) != row["sha256"]:
                 problems.append(f"{row['unit']}: input changed, sha256 {digest}, release says {row['sha256']}")
+    try:
+        problems += sl.check_release(out)[0]  # SHA256SUMS and the metadata files: catches a stray file
+    except (sl.ValidatorMissing, sl.ValidatorCouldNotRun) as error:
+        problems.append(f"release not fully checked: {error}")
     return problems
 
 

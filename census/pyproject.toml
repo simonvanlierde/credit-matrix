@@ -31,7 +31,7 @@ dev = [
 ]
 # census release: sourceledger's record of the bulk files behind an export, and its release folder.
 release = [
-  "sourceledger>=0.6",
+  "sourceledger>=0.7",
 ]
 tracking = [
   "alembic>=1.16",
@@ -52,6 +52,10 @@ train = [
 exclude-newer = "7 days"
 # setuptools 84.1.0 (2026-10-19) fixes GHSA-xmj3-9gf7-h52w. Remove this line after 2026-10-26.
 exclude-newer-package = { setuptools = "2026-10-24T00:00:00Z" }
+
+[tool.uv.sources]
+# Keep the candidate pinned until the PyPI release can enter the lock.
+sourceledger = { url = "https://github.com/simonvanlierde/sourceledger/archive/751962ecf6b5895d8f4b563c8ed387da56b93117.tar.gz" }
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
