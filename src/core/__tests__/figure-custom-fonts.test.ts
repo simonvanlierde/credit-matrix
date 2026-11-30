@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
+import { brotliCompressSync, deflateSync, constants as zlibConstants } from "node:zlib";
 import fontkit, { type Font } from "@pdf-lib/fontkit";
 import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -83,11 +83,72 @@ function tables(bytes: Uint8Array | undefined): string[] {
   );
 }
 
+/** A copy of a font whose name table holds only these family records: [platform, language, name ID, text]. */
+function withNames(source: Uint8Array, records: [platform: 1 | 3, language: number, id: 1 | 16, text: string][]) {
+  const strings = records.map(([platform, , , text]) =>
+    platform === 1
+      ? Uint8Array.from(text, (character) => (character === "é" ? 0x8e : character.charCodeAt(0)))
+      : new Uint8Array(Buffer.from(text, "utf16le").swap16()),
+  );
+  const name = new Uint8Array(6 + records.length * 12 + strings.reduce((sum, bytes) => sum + bytes.length, 0));
+  const data = new DataView(name.buffer);
+  data.setUint16(2, records.length);
+  data.setUint16(4, 6 + records.length * 12);
+  let at = 0;
+  for (const [index, [platform, language, id]] of records.entries()) {
+    const record = 6 + index * 12;
+    const bytes = strings[index] ?? new Uint8Array();
+    for (const [offset, value] of [platform, platform === 1 ? 0 : 1, language, id, bytes.length, at].entries())
+      data.setUint16(record + offset * 2, value);
+    name.set(bytes, 6 + records.length * 12 + at);
+    at += bytes.length;
+  }
+  const padded = Math.ceil(source.length / 4) * 4;
+  const font = new Uint8Array(padded + name.length);
+  font.set(source);
+  font.set(name, padded);
+  const record = 12 + tables(font).indexOf("name") * 16;
+  new DataView(font.buffer).setUint32(record + 8, padded);
+  new DataView(font.buffer).setUint32(record + 12, name.length);
+  return font;
+}
+
 /** Characters whose glyph in this font has no outline. */
 function blank(font: Font, text: string): string {
   return [...new Set(text.replace(/\s/g, ""))]
     .filter((character) => !font.glyphForCodePoint(character.codePointAt(0) ?? 0).path.toSVG())
     .join("");
+}
+
+/** Wrap an sfnt in WOFF, compressing each table independently. */
+function woff(sfnt: Uint8Array): Uint8Array {
+  const source = new DataView(sfnt.buffer, sfnt.byteOffset, sfnt.byteLength);
+  const count = source.getUint16(4);
+  const header = Buffer.alloc(44 + count * 20);
+  header.write("wOFF");
+  header.set(sfnt.subarray(0, 4), 4);
+  header.writeUInt16BE(count, 12);
+  header.writeUInt32BE(sfnt.length, 16);
+  const chunks: Uint8Array[] = [header];
+  let offset = header.length;
+  for (let index = 0; index < count; index++) {
+    const record = 12 + index * 16;
+    const start = source.getUint32(record + 8);
+    const length = source.getUint32(record + 12);
+    const raw = sfnt.subarray(start, start + length);
+    const compressed = deflateSync(raw);
+    const table = compressed.length < length ? compressed : raw;
+    const target = 44 + index * 20;
+    header.set(sfnt.subarray(record, record + 8), target);
+    header.writeUInt32BE(offset, target + 4);
+    header.writeUInt32BE(table.length, target + 8);
+    header.writeUInt32BE(length, target + 12);
+    header.writeUInt32BE(source.getUint32(record + 4), target + 16);
+    chunks.push(table);
+    offset += table.length;
+  }
+  header.writeUInt32BE(offset, 8);
+  return Buffer.concat(chunks);
 }
 
 describe("figures in a font family the caller names", () => {
@@ -174,20 +235,241 @@ describe("figures in a font family the caller names", () => {
     expect(reports[0]?.file).toBe(join(FIXTURES, "FigureTestCollection.ttc"));
   });
 
-  it("refuses a family installed only as WOFF2, naming the build to install", async () => {
-    await expect(renderer().svg(authors("Ada"), options("Figure Test Web"))).rejects.toThrow(
-      /FigureTestWeb-Regular\.woff2 is a web font \(WOFF\), which figures cannot embed\. Install the \.ttf or \.otf build of Figure Test Web\./,
+  it("decodes WOFF2 before subsetting and draws it in SVG and PDF", async () => {
+    const figures = renderer();
+    const { embedded } = svgFonts(await figures.svg(authors("Ada"), options("Figure Test Web")));
+    expect(embedded.get("Figure Test Web")?.font.numGlyphs).toBeGreaterThan(1);
+    expect([...(await pdfFonts(await figures.pdf(authors("Ada"), options("Figure Test Web")))).keys()]).toEqual([
+      "CMCUST+FigureTestWeb-Regular",
+    ]);
+  });
+
+  it("ranks WOFF upright regular faces before earlier bold and italic files", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "credit-matrix-web-rank-"));
+    try {
+      const regular = new Uint8Array(readFileSync(join(FIXTURES, "FigureTest-Regular.ttf")));
+      const bold = regular.slice();
+      const italic = regular.slice();
+      const table = (bytes: Uint8Array, tag: string) =>
+        new DataView(bytes.buffer).getUint32(12 + tables(bytes).indexOf(tag) * 16 + 8);
+      new DataView(bold.buffer).setUint16(table(bold, "OS/2") + 4, 700);
+      new DataView(italic.buffer).setUint16(table(italic, "OS/2") + 62, 1);
+      writeFileSync(join(folder, "a-bold.woff"), woff(bold));
+      writeFileSync(join(folder, "b-italic.woff"), woff(italic));
+      writeFileSync(join(folder, "z-regular.woff"), woff(regular));
+      const reports: FigureFontReport[] = [];
+      await renderer(reports).svg(authors("Ada"), options("Figure Test", [folder]));
+      expect(reports[0]?.file).toBe(join(folder, "z-regular.woff"));
+      // The regular web font also outranks a bold sfnt in the same search group.
+      writeFileSync(join(folder, "a-bold.ttf"), bold);
+      const mixed: FigureFontReport[] = [];
+      await renderer(mixed).svg(authors("Ada"), options("Figure Test", [folder]));
+      expect(mixed[0]?.file).toBe(join(folder, "z-regular.woff"));
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("draws the same outlines and widths from WOFF, WOFF2 and TTF", async () => {
+    const figures = renderer();
+    const raw = new Uint8Array(readFileSync(join(FIXTURES, "FigureTest-Regular.ttf")));
+    const web = new Uint8Array(readFileSync(join(FIXTURES, "FigureTestWeb-Regular.woff2")));
+    const faces: Font[] = [];
+    for (const fontData of [raw, woff(raw), web]) {
+      const result = svgFonts(await figures.svg(authors("Ada Lovelace"), { fontData }));
+      const face = [...result.embedded.values()][0]?.font;
+      expect(face).toBeDefined();
+      if (face) faces.push(face);
+      const pdf = await pdfFonts(await figures.pdf(authors("Ada Lovelace"), { fontData }));
+      expect([...pdf.values()][0]?.layout("Ada Lovelace").advanceWidth).toBe(face?.layout("Ada Lovelace").advanceWidth);
+    }
+    expect(faces.map((face) => face.layout("Ada Lovelace").advanceWidth)).toEqual(
+      Array(3).fill(faces[0]?.layout("Ada Lovelace").advanceWidth),
+    );
+    expect(faces.map((face) => face.glyphForCodePoint(65).path.toSVG())).toEqual(
+      Array(3).fill(faces[0]?.glyphForCodePoint(65).path.toSVG()),
     );
   });
 
-  it("draws a variable font's default instance at weight 400 and refuses one whose default is 100", async () => {
+  it("instances variable fonts at weight 400 even when the default is 100", async () => {
     const figures = renderer();
-    const { embedded } = svgFonts(await figures.svg(authors("Ada Lovelace"), options("Figure Test Variable")));
-    // The default instance, with no variation tables left for a viewer to apply.
-    expect(tables(embedded.get("Figure Test Variable")?.bytes)).not.toContain("fvar");
-    await expect(figures.pdf(authors("Ada"), options("Figure Test Thin"))).rejects.toThrow(
-      /FigureTestThin\.ttf is a variable font whose default instance is weight 100, not 400\. Install the static Regular build of Figure Test Thin/,
+    const regular = svgFonts(await figures.svg(authors("Ada Lovelace"), options("Figure Test Variable"))).embedded.get(
+      "Figure Test Variable",
     );
+    const thin = svgFonts(await figures.svg(authors("Ada Lovelace"), options("Figure Test Thin"))).embedded.get(
+      "Figure Test Thin",
+    );
+    expect(tables(thin?.bytes)).not.toContain("fvar");
+    expect(thin?.font.layout("Ada Lovelace").advanceWidth).toBe(regular?.font.layout("Ada Lovelace").advanceWidth);
+    expect(thin?.font.glyphForCodePoint(65).path.toSVG()).toBe(regular?.font.glyphForCodePoint(65).path.toSVG());
+    const pdf = await pdfFonts(await figures.pdf(authors("Ada Lovelace"), options("Figure Test Thin")));
+    expect([...pdf.values()][0]?.layout("Ada Lovelace").advanceWidth).toBe(
+      thin?.font.layout("Ada Lovelace").advanceWidth,
+    );
+  });
+
+  it("refuses a variable face whose axis range cannot reach weight 400", async () => {
+    const fontData = new Uint8Array(readFileSync(join(FIXTURES, "FigureTestVariable.ttf")));
+    const data = new DataView(fontData.buffer);
+    const fvar = data.getUint32(12 + tables(fontData).indexOf("fvar") * 16 + 8);
+    const axis = fvar + data.getUint16(fvar + 4);
+    data.setInt32(axis + 4, 500 * 65536);
+    await expect(renderer().svg(authors("Ada"), { fontData })).rejects.toThrow(/wght axis does not include 400/);
+  });
+
+  it("pins optical size to the label size and caches each instance separately", async () => {
+    // Reuse the fixture's outline variation as an optical-size axis with a 6–32 point range.
+    const fontData = new Uint8Array(readFileSync(join(FIXTURES, "FigureTestVariable.ttf")));
+    const data = new DataView(fontData.buffer);
+    const axisRecord = 12 + tables(fontData).indexOf("fvar") * 16;
+    const fvar = data.getUint32(axisRecord + 8);
+    const axis = fvar + data.getUint16(fvar + 4);
+    fontData.set(Buffer.from("opsz"), axis);
+    data.setInt32(axis + 4, 6 * 65536);
+    data.setInt32(axis + 8, 10.5 * 65536);
+    data.setInt32(axis + 12, 32 * 65536);
+    const figures = renderer();
+    const outline = async (fontSize: number) => {
+      const result = svgFonts(await figures.svg(authors("Ada"), { fontData, fontSize }));
+      return [...result.embedded.values()][0]?.font.glyphForCodePoint(65).path.toSVG();
+    };
+    const small = await outline(6);
+    expect(await outline(32)).not.toBe(small);
+    expect(await outline(6)).toBe(small);
+  });
+
+  it("keeps a font's name from ending the SVG's CSS string with a control character", async () => {
+    const regular = new Uint8Array(readFileSync(join(FIXTURES, "FigureTest-Regular.ttf")));
+    const family = "Evil\n;}text{fill:red}@font-face{font-family:beacon;src:url(https://example.invalid/b.woff)}x{";
+    const fontData = withNames(regular, [[3, 0x409, 1, family]]);
+    const svg = await renderer().svg(authors("Ada"), { fontData, fallback: "system" });
+    const style = svg.match(/<style>[\s\S]*?<\/style>/)?.[0] ?? "";
+    // One rule, the whole name inside its quoted family string.
+    expect(style.match(/@font-face\{font-family:'/g)).toHaveLength(1);
+    expect(style).toContain(`font-family:'${family.replace("\n", "")}';src:`);
+  });
+
+  it("prefers the Windows US English family name over Mac and other-language records", async () => {
+    const { inspectFigureFont } = await import("../font-search");
+    const regular = new Uint8Array(readFileSync(join(FIXTURES, "FigureTest-Regular.ttf")));
+    const mac = withNames(regular, [
+      [1, 0, 1, "Café Sans"],
+      [3, 0x409, 1, "Café Sans"],
+    ]);
+    expect((await inspectFigureFont(mac)).family).toBe("Café Sans");
+    const taiwan = withNames(regular, [
+      [3, 0x404, 1, "咖啡黑體"],
+      [3, 0x409, 1, "Cafe Sans"],
+    ]);
+    expect((await inspectFigureFont(taiwan)).family).toBe("Cafe Sans");
+    // Mac Roman only: decoded as Mac Roman, not Latin-1.
+    expect((await inspectFigureFont(withNames(regular, [[1, 0, 1, "Café Sans"]]))).family).toBe("Café Sans");
+    // A typographic family only in Traditional Chinese: the US English family name leads.
+    const localized = withNames(regular, [
+      [3, 0x404, 16, "咖啡黑體"],
+      [3, 0x409, 1, "Cafe Sans"],
+    ]);
+    expect((await inspectFigureFont(localized)).family).toBe("Cafe Sans");
+  });
+
+  it("refuses a heavy or malformed variable font when the file is checked, before any figure", async () => {
+    const { inspectFigureFont } = await import("../font-search");
+    const heavy = new Uint8Array(readFileSync(join(FIXTURES, "FigureTestVariable.ttf")));
+    const data = new DataView(heavy.buffer);
+    const fvarRecord = 12 + tables(heavy).indexOf("fvar") * 16;
+    const fvar = data.getUint32(fvarRecord + 8);
+    data.setInt32(fvar + data.getUint16(fvar + 4) + 4, 500 * 65536);
+    const refused = await inspectFigureFont(heavy).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(FigureFontFileError);
+    expect(refused).toMatchObject({
+      code: "variable-axis",
+      message: expect.stringMatching(/wght axis does not include 400/),
+    });
+    const short = new Uint8Array(readFileSync(join(FIXTURES, "FigureTestVariable.ttf")));
+    new DataView(short.buffer).setUint32(fvarRecord + 12, 8);
+    await expect(inspectFigureFont(short)).rejects.toThrow(/truncated fvar table/);
+    const crossing = new Uint8Array(readFileSync(join(FIXTURES, "FigureTestVariable.ttf")));
+    new DataView(crossing.buffer).setUint16(fvar + 8, 4000);
+    await expect(inspectFigureFont(crossing)).rejects.toThrow(/truncated fvar table/);
+  });
+
+  it("finds and reports a variable font once across label sizes when it has no optical-size axis", async () => {
+    const reports: FigureFontReport[] = [];
+    const figures = renderer(reports);
+    const fontData = new Uint8Array(readFileSync(join(FIXTURES, "FigureTestVariable.ttf")));
+    for (const fontSize of [10.5, 11, 12, 10.5]) await figures.svg(authors("Ada"), { fontData, fontSize });
+    expect(reports).toHaveLength(1);
+  });
+
+  it("instances a variable font again after the subsetter failed to load", async () => {
+    let failures = 1;
+    const figures = createFigureRenderer({
+      fonts: (face) => {
+        if (face === "harfbuzz-subset" && failures-- > 0) throw new Error("Offline.");
+        return fonts(face);
+      },
+    });
+    const fontData = new Uint8Array(readFileSync(join(FIXTURES, "FigureTestVariable.ttf")));
+    await expect(figures.svg(authors("Ada"), { fontData })).rejects.toThrow(/Offline/);
+    expect(svgFonts(await figures.svg(authors("Ada"), { fontData })).embedded.has("Figure Test Variable")).toBe(true);
+  });
+
+  it("skips a damaged web font of the family and uses its intact .ttf", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "credit-matrix-damaged-woff-"));
+    try {
+      const regular = new Uint8Array(readFileSync(join(FIXTURES, "FigureTest-Regular.ttf")));
+      const damaged = woff(regular);
+      // Point the glyf table's compressed data past the end; the name table stays readable for the search.
+      const glyf = 44 + tables(regular).indexOf("glyf") * 20;
+      new DataView(damaged.buffer, damaged.byteOffset).setUint32(glyf + 4, damaged.length);
+      writeFileSync(join(folder, "a-broken.woff"), damaged);
+      writeFileSync(join(folder, "z-regular.ttf"), regular);
+      const reports: FigureFontReport[] = [];
+      await renderer(reports).svg(authors("Ada"), options("Figure Test", [folder]));
+      expect(reports[0]?.file).toBe(join(folder, "z-regular.ttf"));
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("ranks a variable face by the weight its wght axis reaches, and matches names after NFC", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "credit-matrix-variable-rank-"));
+    try {
+      // A static Light face of the same family: by usWeightClass alone (100) the variable face would lose.
+      const light = readFileSync(join(FIXTURES, "FigureTest-Regular.ttf"));
+      light.writeUInt16BE(300, light.readUInt32BE(12 + tables(light).indexOf("OS/2") * 16 + 8) + 4);
+      writeFileSync(join(folder, "a-light.ttf"), withNames(light, [[3, 0x409, 1, "Figure Test Thin"]]));
+      copyFileSync(join(FIXTURES, "FigureTestThin.ttf"), join(folder, "z-variable.ttf"));
+      const reports: FigureFontReport[] = [];
+      await renderer(reports).svg(authors("Ada"), options("Figure Test Thin", [folder]));
+      expect(reports[0]?.file).toBe(join(folder, "z-variable.ttf"));
+      const regular = new Uint8Array(readFileSync(join(FIXTURES, "FigureTest-Regular.ttf")));
+      writeFileSync(join(folder, "cafe.ttf"), withNames(regular, [[3, 0x409, 1, "Café Sans"]]));
+      const decomposed: FigureFontReport[] = [];
+      await renderer(decomposed).svg(authors("Ada"), options("Cafe\u0301 Sans", [folder]));
+      expect(decomposed[0]).toMatchObject({ family: "Café Sans", file: join(folder, "cafe.ttf") });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("decodes WOFF in a browser without Node modules", async () => {
+    const { inspectFigureFont } = await import("../font-search");
+    const raw = new Uint8Array(readFileSync(join(FIXTURES, "FigureTest-Regular.ttf")));
+    vi.stubGlobal("process", undefined);
+    try {
+      const found = await inspectFigureFont(woff(raw));
+      expect(found.family).toBe("Figure Test");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("accepts font bytes without searching installed families", async () => {
+    const figures = renderer();
+    const fontData = new Uint8Array(readFileSync(join(FIXTURES, "FigureTest-Regular.ttf")));
+    const svg = await figures.svg(authors("Ada"), { fontData });
+    expect(svgFonts(svg).embedded.has("Figure Test")).toBe(true);
   });
 
   it("warns about a restricted-license font and embeds it anyway", async () => {

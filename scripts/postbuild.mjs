@@ -165,6 +165,8 @@ const assets = (await readdir(join(OUT, "assets"), { recursive: true }))
   .filter((file) => !docsChunks.has(file))
   // The statement reader and WebMCP tools load on demand; the service worker caches them then, like any same-origin file.
   .filter((file) => !file.startsWith("statement-reader.worker-") && !file.startsWith("webmcp-"))
+  // Web-font decoding is needed only for a selected WOFF2 file.
+  .filter((file) => !file.startsWith("decompress-"))
   .map((file) => `/assets/${file}`)
   .concat(["/manifest.webmanifest", "/fonts/newsreader-italic-latin.woff2"])
   .sort();

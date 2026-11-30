@@ -18,7 +18,8 @@ import { gzipSync } from "node:zlib";
 // Measured 2026-11-26: 456.9 kB with group contributors: their editor, exporters and strings.
 // Measured 2026-11-30: 458.5 kB with marked 18.2.1.
 // Measured 2026-11-30: 460.9 kB with the WebMCP registrar and the import path it shares with the dialog.
-const LIMIT_GZIP = 462_000;
+// Measured 2026-11-30: 465.9 kB with device-local figure fonts and their translated controls.
+const LIMIT_GZIP = 467_000;
 // Measured 2026-11-16: 5.4 kB for docs navigation, tool links, section outlines read from the
 // prerendered HTML, and live examples. Markdown stays prerendered.
 const DOCS_LIMIT_GZIP = 6_000;
@@ -27,12 +28,15 @@ const DOCS_LIMIT_GZIP = 6_000;
 const SEARCH_LIMIT = 490_000;
 // Embedded-font PDF generation is loaded on export; keep its cost separate from editing.
 // Measured 2026-11-15: 526.4 kB gzip including bidi-js.
-const FIGURE_LIMIT_GZIP = 555_000;
+// WOFF2 decoding loads only for a web font; measured 2026-11-28: 654.1 kB including its lazy chunk.
+const FIGURE_LIMIT_GZIP = 675_000;
 // Measured 2026-11-11: 2.55 MB of scripts and styles plus Noto Sans (0.57 MB), the one figure font
 // precached, and the subsetter every export needs (0.68 MB). Any other figure font is 0.62-14.9 MB.
 // Measured 2026-11-12: 4.30 MB including pages, their linked UI fonts and the offline manifest.
 // Docs pages and search are cached separately on a docs visit.
-const PRECACHE_LIMIT = 4_400_000;
+// Measured 2026-11-30: 4.40 MB with the device font's translated errors and license warning in 9 locales.
+// Measured 2026-11-30: 4.41 MB with WebMCP merged; the phone inspector sheet adds about 5 kB more.
+const PRECACHE_LIMIT = 4_420_000;
 // The statement reader's worker (the onnxruntime-web glue and a BPE tokenizer), loaded only when someone asks
 // for the model, never at install. Measured 2026-11-26: 28.2 kB gzip (142.9 kB with transformers.js).
 const READER_LIMIT_GZIP = 35_000;
@@ -59,7 +63,7 @@ if (files.length === 0) {
 const kb = (n) => `${(n / 1000).toFixed(1)} kB`;
 // The font family search, the font provider it shares with the figure exporter, and bidi-js are chunks
 // that load only with the figure exporter.
-const figure = ({ name }) => /^(?:figures|font-search|figure-fonts|bidi)-/.test(name);
+const figure = ({ name }) => /^(?:figures|font-search|figure-fonts|bidi|decompress)-/.test(name);
 // The docs chunks by source, from the manifest: their file names (README-*, heatmap-*) say too little.
 const manifest = JSON.parse(readFileSync(join(dir, "..", ".vite", "manifest.json"), "utf8"));
 const docsFiles = new Set(
