@@ -19,7 +19,8 @@ import { gzipSync } from "node:zlib";
 // Measured 2026-11-30: 458.5 kB with marked 18.2.1.
 // Measured 2026-11-30: 460.9 kB with the WebMCP registrar and the import path it shares with the dialog.
 // Measured 2026-11-30: 465.9 kB with device-local figure fonts and their translated controls.
-const LIMIT_GZIP = 467_000;
+// Measured 2026-11-30: 466.6 kB with the phone inspector bottom sheet.
+const LIMIT_GZIP = 468_000;
 // Measured 2026-11-16: 5.4 kB for docs navigation, tool links, section outlines read from the
 // prerendered HTML, and live examples. Markdown stays prerendered.
 const DOCS_LIMIT_GZIP = 6_000;
