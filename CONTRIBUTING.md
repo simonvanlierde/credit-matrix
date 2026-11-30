@@ -77,8 +77,10 @@ comments when one gets slower or faster than on main.
 
 I add a dependency only when it saves real work, is maintained, and has a license compatible with
 MIT. Prefer the platform or a few lines of code over a new package. After a build, `pnpm check:bundle`
-checks each bundle against a ceiling about 20% above its size, and in a pull request against main's
-last build: growth over 5% and 2 kB in one change fails until the PR has the `bundle-growth` label. `pnpm-lock.yaml` pins every
+checks each bundle against a ceiling about 20% above its size. On a pull request, it also compares
+sizes with the build of the exact base commit. Growth over 5% and 2 kB fails until the PR has the
+`bundle-growth` label. If that build's sizes are unavailable, CI skips the growth comparison.
+Rerun the check once the base build has finished and uploaded its sizes. `pnpm-lock.yaml` pins every
 version; commit it with any change to `package.json`. CI installs with `--frozen-lockfile`, so a
 stale lockfile fails. pnpm refuses releases younger than 3 days (`minimumReleaseAge` in
 `pnpm-workspace.yaml`). Renovate proposes updates every Monday and waits 7 days after a release
