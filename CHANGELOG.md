@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The shared name cases move to `conformance/names/people-v2.json`, which adds the particles and suffixes the parser uses, display names a splitter must split, and six ORCID forms people paste. `real-names-v1.json` adds 470 real author names from the census's CC BY articles; the parser misses 8 of their family names, each listed. `people-v1.json` is removed: consumers pin v2. See [the name cases](conformance/names/README.md).
+- The shared name cases move to `conformance/names/people-v3.json`, which adds the particles and suffixes the parser uses, display names a splitter must split, six ORCID forms people paste, and each name as a CSL-JSON name object. `real-names-v2.json` says where to find 2,376 real author names in the census's CC BY and CC0 articles, drawn seeded, without the names themselves; `fetch_real_names.py` rebuilds them from PubMed Central and checks each against its hash. The parser misses 33 of the 2,000 random ones, each listed by id. JSON Schemas describe both files, and `score.py` scores an outside splitter on them. `people-v1.json` is removed: consumers pin v3. See [the name cases](conformance/names/README.md).
 - A draft can hold a consortium, such as "The COVIDSurg Collaborative", as one contributor. The
   author list has an "Add a group" button; a group takes roles, an optional short name for chips
   and the heatmap, an optional ROR id, optional members and a contact person who answers review
@@ -87,6 +87,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A family name written with a Unicode hyphen (U+2010 or U+2011), such as "Skłodowska‐Curie", keeps its hyphen; the parser used to drop it and join the two names.
 - The statement parser keeps a role after initials followed by a lower-case word ("E.B. contributed
   to the writing of the original draft"), reads "(authors 5-48: R.A., ...)" as those authors, and
   reads "all of the authors" as all authors.

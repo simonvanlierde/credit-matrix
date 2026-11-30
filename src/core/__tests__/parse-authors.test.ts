@@ -89,6 +89,8 @@ describe("parseNameParts", () => {
       middleName: "",
       surname: "García",
     });
+    expect(parseNameParts("Marie Skłodowska‐Curie").surname).toBe("Skłodowska‐Curie");
+    expect(parseNameParts("Marie Skłodowska‑Curie").surname).toBe("Skłodowska‑Curie");
     expect(parseNameParts("Mary-Jane Watson")).toEqual({
       firstName: "Mary-Jane",
       middleName: "",
