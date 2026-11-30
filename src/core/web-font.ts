@@ -43,7 +43,18 @@ export async function decodeWebFont(bytes: Uint8Array): Promise<Uint8Array> {
   const count = data.getUint16(12);
   if (!count || count > 4095 || 44 + count * 20 > bytes.length || 12 + count * 16 > data.getUint32(16))
     throw new FigureFontFileError("The web font has an invalid table directory.");
-  const result = new Uint8Array(data.getUint32(16));
+  // Check every table against the file and the sfnt size before allocating that size: up to 64 MiB.
+  let size = 12 + count * 16;
+  for (let index = 0; index < count; index++) {
+    const record = 44 + index * 20;
+    const compressed = data.getUint32(record + 8);
+    const length = data.getUint32(record + 12);
+    if (data.getUint32(record + 4) + compressed > bytes.length || compressed > length)
+      throw new FigureFontFileError("The web font has an invalid table length.");
+    size += Math.ceil(length / 4) * 4;
+  }
+  if (size !== data.getUint32(16)) throw new FigureFontFileError("The web font has an invalid sfnt length.");
+  const result = new Uint8Array(size);
   const output = view(result);
   result.set(bytes.subarray(4, 8));
   output.setUint16(4, count);
@@ -58,8 +69,6 @@ export async function decodeWebFont(bytes: Uint8Array): Promise<Uint8Array> {
     const offset = data.getUint32(record + 4);
     const compressed = data.getUint32(record + 8);
     const length = data.getUint32(record + 12);
-    if (offset + compressed > bytes.length || at + length > result.length || compressed > length)
-      throw new FigureFontFileError("The web font has an invalid table length.");
     let table = bytes.subarray(offset, offset + compressed);
     if (compressed < length) {
       if ((globalThis as { process?: NodeJS.Process }).process?.versions?.node) {
@@ -101,8 +110,7 @@ export async function decodeWebFont(bytes: Uint8Array): Promise<Uint8Array> {
     if (data.getUint32(record) === 0x68656164 && length >= 12) head = at;
     at += Math.ceil(length / 4) * 4;
   }
-  if (at !== result.length || head < 0)
-    throw new FigureFontFileError("The web font has an invalid sfnt length or head table.");
+  if (head < 0) throw new FigureFontFileError("The web font has no head table.");
   output.setUint32(head + 8, 0);
   let sum = 0;
   for (let offset = 0; offset < result.length; offset += 4) sum = (sum + output.getUint32(offset)) % 2 ** 32;

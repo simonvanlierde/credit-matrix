@@ -83,9 +83,16 @@ describe("untrusted font containers", () => {
     const badSize = woff(64);
     badSize.writeUInt32BE(96, 16);
     await expect(decodeWebFont(badSize)).rejects.toThrow(/sfnt length/);
+    // A tiny file claiming a 64 MiB font is refused from its table directory, before that buffer exists.
+    const tiny = woff(64);
+    tiny.writeUInt32BE(64 * 1024 * 1024, 16);
+    const allocations = vi.spyOn(globalThis, "Uint8Array");
+    await expect(decodeWebFont(tiny)).rejects.toThrow(/sfnt length/);
+    expect(allocations.mock.calls.some((call: unknown[]) => call[0] === 64 * 1024 * 1024)).toBe(false);
+    allocations.mockRestore();
     const noHead = woff(64);
     noHead.write("name", 44);
-    await expect(decodeWebFont(noHead)).rejects.toThrow(/head table/);
+    await expect(decodeWebFont(noHead)).rejects.toThrow(/no head table/);
   });
 
   it("bounds native browser decompression on both short and long output", async () => {

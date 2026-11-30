@@ -1,11 +1,26 @@
 import { useEffect } from "react";
 import { create } from "zustand";
+import type { EmbeddingRestriction } from "@/core/font-search";
 
 export interface CustomFigureFont {
   bytes: Uint8Array;
   family: string;
   file: string;
-  warning?: string;
+  /** The OS/2 embedding restriction, stored as a code so the warning follows the UI language. */
+  restriction?: EmbeddingRestriction;
+}
+
+export type CustomFigureFontError = "load" | "save" | "font" | "size" | "variable-axis";
+
+/** A stored entry from an older build or another tool is dropped rather than breaking every load. */
+function storedFont(value: unknown): CustomFigureFont | null {
+  const font = value as Partial<CustomFigureFont> | null;
+  const { bytes, family, file, restriction } = font ?? {};
+  // Not instanceof: a structured clone can come from another realm.
+  if (Object.prototype.toString.call(bytes) !== "[object Uint8Array]") return null;
+  return typeof family === "string" && typeof file === "string"
+    ? { bytes: bytes as Uint8Array, family, file, restriction }
+    : null;
 }
 
 /** Font bytes stay outside drafts, share links and exported JSON. */
@@ -46,44 +61,53 @@ const useFontStore = create<{
   font: CustomFigureFont | null;
   busy: boolean;
   ready: boolean;
-  error: "load" | "save" | "font" | null;
-  detail: string;
-}>(() => ({ font: null, busy: false, ready: false, error: null, detail: "" }));
+  error: CustomFigureFontError | null;
+}>(() => ({ font: null, busy: false, ready: false, error: null }));
 let hydrated: Promise<void> | undefined;
 
 export function useCustomFigureFont() {
   const state = useFontStore();
   useEffect(() => {
-    hydrated ??= storage("readonly").then(
-      (font) => useFontStore.setState({ font, ready: true }),
-      () => useFontStore.setState({ error: "load", ready: true }),
-    );
+    hydrated ??= storage("readonly")
+      .then(async (stored) => {
+        const font = storedFont(stored);
+        if (stored && !font) await storage("readwrite", null);
+        useFontStore.setState({ font, ready: true });
+      })
+      .catch(() => useFontStore.setState({ error: "load", ready: true }));
   }, []);
   return state;
 }
 
-export async function selectFigureFont(file: File | null) {
-  if (useFontStore.getState().busy) return;
-  useFontStore.setState({ busy: true, error: null, detail: "" });
+/** Check, store and use a font file, or remove the stored one; the stored font once the change is saved. */
+export async function selectFigureFont(file: File | null): Promise<{ font: CustomFigureFont | null } | undefined> {
+  if (useFontStore.getState().busy) return undefined;
+  useFontStore.setState({ busy: true, error: null });
   try {
     await hydrated;
     let font: CustomFigureFont | null = null;
     if (file) {
-      if (file.size > 32 * 1024 * 1024) throw new Error("Choose a font smaller than 32 MiB.");
+      if (file.size > 32 * 1024 * 1024) {
+        useFontStore.setState({ error: "size" });
+        return undefined;
+      }
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const { inspectFigureFont } = await import("@/core/figures");
+      const { inspectFigureFont } = await import("@/core/font-search");
       const found = await inspectFigureFont(bytes, file.name);
-      font = { bytes, family: found.family, file: file.name, warning: found.warning };
+      font = { bytes, family: found.family, file: file.name, restriction: found.restriction };
     }
     try {
       await storage("readwrite", font);
     } catch {
       useFontStore.setState({ error: "save" });
-      return;
+      return undefined;
     }
     useFontStore.setState({ font });
+    return { font };
   } catch (cause) {
-    useFontStore.setState({ error: "font", detail: cause instanceof Error ? cause.message : "" });
+    const code = (cause as { code?: unknown } | null)?.code;
+    useFontStore.setState({ error: code === "variable-axis" ? "variable-axis" : "font" });
+    return undefined;
   } finally {
     useFontStore.setState({ busy: false });
   }

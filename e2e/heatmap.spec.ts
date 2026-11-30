@@ -615,7 +615,9 @@ test("keeps a custom figure font on this device and embeds it in SVG and PDF", a
   await page
     .getByLabel("Font from this device", { exact: true })
     .setInputFiles("src/core/__tests__/fixtures/fonts/FigureTest-Regular.ttf");
-  await expect(page.getByText("Using Figure Test for this figure.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Heatmap" }).getByText("Using Figure Test for this figure.", { exact: true }),
+  ).toBeVisible();
   const image = page.getByRole("region", { name: "Contribution heatmap" }).getByRole("img");
   await expect.poll(async () => decodeURIComponent((await image.getAttribute("src")) ?? "")).toContain("Figure Test");
   for (const format of ["SVG", "PDF"]) {
@@ -650,16 +652,35 @@ test("keeps a custom figure font on this device and embeds it in SVG and PDF", a
     buffer: Buffer.from("not a font"),
   });
   await expect(page.getByRole("alert").filter({ hasText: "Cannot use this font" })).toBeVisible();
-  await expect(page.getByText("Using Figure Test for this figure.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Heatmap" }).getByText("Using Figure Test for this figure.", { exact: true }),
+  ).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("Figure Test");
   await page.reload();
+  // The draft's JSON export leaves the device font out: neither its name nor its bytes.
+  await page.getByRole("button", { name: "Export data", exact: true }).click();
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download JSON", exact: true }).click();
+  const jsonPath = await (await exported).path();
+  if (!jsonPath) throw new Error("Expected JSON download");
+  const json = await readFile(jsonPath, "utf8");
+  const fontFile = await readFile("src/core/__tests__/fixtures/fonts/FigureTest-Regular.ttf");
+  expect(json).not.toContain("Figure Test");
+  expect(json).not.toContain(fontFile.subarray(0, 48).toString("base64"));
+  await page.keyboard.press("Escape");
   await openSettings();
-  await expect(page.getByText("Using Figure Test for this figure.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Heatmap" }).getByText("Using Figure Test for this figure.", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Remove custom font", exact: true }).click();
-  await expect(page.getByText("Using Figure Test for this figure.", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog", { name: "Heatmap" }).getByText("Using Figure Test for this figure.", { exact: true }),
+  ).toHaveCount(0);
   await page.reload();
   await openSettings();
-  await expect(page.getByText("Using Figure Test for this figure.", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog", { name: "Heatmap" }).getByText("Using Figure Test for this figure.", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("embeds a WOFF2 font under the site's content security policy", async ({ page }) => {
@@ -675,7 +696,9 @@ test("embeds a WOFF2 font under the site's content security policy", async ({ pa
   await page
     .getByLabel("Font from this device", { exact: true })
     .setInputFiles("src/core/__tests__/fixtures/fonts/FigureTestWeb-Regular.woff2");
-  await expect(page.getByText("Using Figure Test Web for this figure.", { exact: true })).toBeVisible({
+  await expect(
+    page.getByRole("dialog", { name: "Heatmap" }).getByText("Using Figure Test Web for this figure.", { exact: true }),
+  ).toBeVisible({
     timeout: 15_000,
   });
   const downloaded = page.waitForEvent("download");

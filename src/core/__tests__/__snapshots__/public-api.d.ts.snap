@@ -119,23 +119,11 @@ type FigureFontProvider = (face: FigureFace) => Uint8Array | Promise<Uint8Array>
  * A font family or file a figure cannot read or use.
  */
 export declare class FigureFontFileError extends Error {
+  readonly code: "file" | "variable-axis";
   readonly name = "FigureFontFileError";
+  /** `"variable-axis"`: a variable font whose wght, ital or slnt range cannot reach upright weight 400. */
+  constructor(message: string, code?: "file" | "variable-axis");
 }
-interface FoundFont {
-  /** The family's own name, from the font file. */
-  family: string;
-  file: string;
-  /** A standalone face: one face of a collection is copied out into its own file. */
-  bytes: Uint8Array;
-  /** OS/2 fsType bit 0x0100: the face must be embedded whole. */
-  noSubset: boolean;
-  /** The face's own classification says serif: its fallback faces should be serif too. */
-  serif: boolean;
-  /** Set when the face's embedding permission restricts documents that embed it. */
-  warning?: string;
-}
-/** Decode and inspect one font supplied as bytes, without searching local font folders. */
-export declare function inspectFigureFont(input: Uint8Array, file?: string, preferredFamily?: string): Promise<FoundFont>;
 export declare class FigureFontError extends Error {
   readonly characters: string;
   readonly name = "FigureFontError";

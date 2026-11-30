@@ -30,7 +30,6 @@ import { createSubsetter, type SubsetFace, type Subsetter } from "./subset";
 
 export type { FigureFace, FigureFontProvider } from "./figure-fonts";
 export { FigureFontFileError } from "./figure-fonts";
-export { inspectFigureFont } from "./font-search";
 
 export class FigureFontError extends Error {
   override readonly name = "FigureFontError";
@@ -209,7 +208,9 @@ function unescapeXml(text: string): string {
 /** A family name as a quoted CSS string, escaped for an XML attribute or `<style>`: unquoted, a name such as
  * "Noto Sans (custom)" or one starting with a digit is invalid CSS, and the viewer draws its default font. */
 function cssFamily(family: string): string {
-  return `'${escapeXml(family.replace(/['\\]/g, "\\$&"))}'`;
+  // A control character such as a newline would end the CSS string, and the font's name would add CSS rules.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point.
+  return `'${escapeXml(family.replace(/[\x00-\x1f\x7f]/g, "").replace(/['\\]/g, "\\$&"))}'`;
 }
 
 function base64(bytes: Uint8Array): string {
@@ -236,18 +237,20 @@ export function createFigureRenderer(rendererOptions: FigureRendererOptions = {}
     throw new HeatmapOptionError(
       "createFigureRenderer takes fonts instead of fontFallback; fontFallback is now a per-call sans or serif option.",
     );
-  const loaded = new Map<FontSource, FigureFont>();
+  // Weak: a custom font's instance goes when nothing renders with it any more.
+  const loaded = new WeakMap<FontSource, FigureFont>();
   const loading = new Map<FontSource, Promise<void>>();
   // Faces already warned about: the app redraws its preview on every settings change.
   const warned = new Set<FontSource>();
   let shaper: Shaper | undefined;
-  const shapedFaces = new Map<FigureFont, ShapedFace>();
+  const shapedFaces = new WeakMap<FigureFont, ShapedFace>();
   let subsetter: Subsetter | undefined;
-  const subsetFaces = new Map<FigureFont, SubsetFace>();
-  // Each `font` family search, by family, font path and system-font switch.
-  const customFonts = new Map<string, Promise<FontSource>>();
-  const memoryFonts = new WeakMap<Uint8Array, number>();
-  let nextMemoryFont = 0;
+  const subsetFaces = new WeakMap<FigureFont, SubsetFace>();
+  // Each `font` family search, by family, font path and system-font switch, and each `fontData` file, read once.
+  const searchedFonts = new Map<string, Promise<FoundFont>>();
+  const memoryFonts = new WeakMap<Uint8Array, Promise<FoundFont>>();
+  // Each found font's one drawn instance; only an optical-size axis makes it depend on the label size.
+  const instances = new WeakMap<FoundFont, { opsz: number | undefined; source: Promise<FontSource> }>();
 
   function load(source: FontSource): Promise<void> {
     let pending = loading.get(source);
@@ -303,88 +306,85 @@ export function createFigureRenderer(rendererOptions: FigureRendererOptions = {}
     }
   }
 
-  /** Find the options' `font` family, once per renderer; undefined for sans and serif. */
-  function customFont(options: FigureOptions | undefined): Promise<FontSource | undefined> {
-    const family = options?.font;
-    const fallback = options?.fontFallback;
-    if (fallback !== undefined && fallback !== "sans" && fallback !== "serif")
-      return Promise.reject(new HeatmapOptionError("Figure font fallback must be sans or serif."));
-    if (!options?.fontData && (family === undefined || family === "sans" || family === "serif"))
-      return Promise.resolve(undefined);
-    const data = options?.fontData;
-    if (data && !memoryFonts.has(data)) memoryFonts.set(data, nextMemoryFont++);
-    const key = JSON.stringify([
-      family?.trim().toLowerCase(),
-      options?.fontPath ?? [],
-      options?.ignoreSystemFonts,
-      data ? memoryFonts.get(data) : null,
-      options?.fontSize ?? 10.5,
-    ]);
-    let pending = customFonts.get(key);
+  /** Read the options' `font` family or `fontData` once per renderer, and report it. */
+  function foundFont(options: FigureOptions): Promise<FoundFont> {
+    const data = options.fontData;
+    const key = JSON.stringify([options.font?.trim().toLowerCase(), options.fontPath ?? [], options.ignoreSystemFonts]);
+    let pending = data ? memoryFonts.get(data) : searchedFonts.get(key);
     if (!pending) {
       pending = import("./font-search")
         .then(({ findFigureFont, inspectFigureFont }) =>
           data
             ? inspectFigureFont(data)
-            : findFigureFont(family ?? "", {
-                fontPath: options?.fontPath,
-                ignoreSystemFonts: options?.ignoreSystemFonts,
+            : findFigureFont(options.font ?? "", {
+                fontPath: options.fontPath,
+                ignoreSystemFonts: options.ignoreSystemFonts,
               }),
         )
-        .then(async (found: FoundFont) => {
-          const sourceView = new DataView(found.bytes.buffer, found.bytes.byteOffset, found.bytes.byteLength);
-          const variable = Array.from({ length: sourceView.getUint16(4) }, (_, index) =>
-            sourceView.getUint32(12 + index * 16),
-          ).includes(0x66766172);
-          if (variable) {
-            const directoryRecord = Array.from({ length: sourceView.getUint16(4) }, (_, index) => 12 + index * 16).find(
-              (record) => sourceView.getUint32(record) === 0x66766172,
-            );
-            const fvar = sourceView.getUint32((directoryRecord ?? 0) + 8);
-            const firstAxis = fvar + sourceView.getUint16(fvar + 4);
-            for (let index = 0; index < sourceView.getUint16(fvar + 8); index++) {
-              const axis = firstAxis + index * sourceView.getUint16(fvar + 10);
-              const tag = String.fromCharCode(...found.bytes.subarray(axis, axis + 4));
-              const target = tag === "wght" ? 400 : tag === "ital" || tag === "slnt" ? 0 : undefined;
-              if (
-                target !== undefined &&
-                (sourceView.getInt32(axis + 4) / 65536 > target || sourceView.getInt32(axis + 12) / 65536 < target)
-              )
-                throw new FigureFontFileError(
-                  `${found.family} cannot draw upright weight 400: its ${tag} axis does not include ${target}.`,
-                );
-            }
-            await load(SUBSETTER);
-            if (!subsetter) throw new Error("The figure subsetter did not load.");
-            found.bytes = subsetter
-              .face(found.bytes)
-              .subset(undefined, true, { wght: 400, ital: 0, slnt: 0, opsz: options?.fontSize ?? 10.5 });
-          }
-          // The SVG's @font-face rules go by family name: a custom "Noto Sans" beside the built-in fallback
-          // Noto Sans would share one name, and a viewer would use only one of the two subsets.
-          const builtIn = [...SOURCES, ...SCRIPT_FACES.flatMap(([, sans, serif]) => [sans, serif]), EMOJI].some(
-            (known) => known.family.toLowerCase() === found.family.toLowerCase(),
-          );
-          const svgFamily = builtIn ? `${found.family} (custom)` : found.family;
-          const source: FontSource = { family: svgFamily, face: "sans", serif: found.serif };
-          loaded.set(source, {
-            family: svgFamily,
-            bytes: found.bytes,
-            font: fontkit.create(found.bytes),
-            shaped: false,
-            noSubset: found.noSubset,
-          });
+        .then((found) => {
           if (rendererOptions.onFont)
             rendererOptions.onFont({ family: found.family, file: found.file, warning: found.warning });
           // biome-ignore lint/suspicious/noConsole: the figure still renders; the font's license may restrict it.
           else if (found.warning) console.warn(found.warning);
-          return source;
+          return found;
         });
       // A failed search runs again on the next export, after the caller installs the font.
-      pending.catch(() => customFonts.delete(key));
-      customFonts.set(key, pending);
+      if (data) {
+        memoryFonts.set(data, pending);
+        pending.catch(() => memoryFonts.delete(data));
+      } else {
+        searchedFonts.set(key, pending);
+        pending.catch(() => searchedFonts.delete(key));
+      }
     }
     return pending;
+  }
+
+  /** The options' `font` family or `fontData`, instanced and loaded; undefined for sans and serif. */
+  async function customFont(options: FigureOptions | undefined): Promise<FontSource | undefined> {
+    const family = options?.font;
+    const fallback = options?.fontFallback;
+    if (fallback !== undefined && fallback !== "sans" && fallback !== "serif")
+      throw new HeatmapOptionError("Figure font fallback must be sans or serif.");
+    if (!options || (!options.fontData && (family === undefined || family === "sans" || family === "serif")))
+      return undefined;
+    const found = await foundFont(options);
+    const opsz = found.axes.includes("opsz") ? (options.fontSize ?? 10.5) : undefined;
+    let instance = instances.get(found);
+    if (!instance || instance.opsz !== opsz) {
+      instance = { opsz, source: instantiate(found, opsz) };
+      instances.set(found, instance);
+      const failed = instance;
+      instance.source.catch(() => {
+        if (instances.get(found) === failed) instances.delete(found);
+      });
+    }
+    return instance.source;
+  }
+
+  /** A found font as a loaded face: a variable font at weight 400 upright, its optical size at `opsz`. */
+  async function instantiate(found: FoundFont, opsz: number | undefined): Promise<FontSource> {
+    let bytes = found.bytes;
+    if (found.axes.length) {
+      await load(SUBSETTER);
+      if (!subsetter) throw new Error("The figure subsetter did not load.");
+      bytes = subsetter.face(bytes).subset(undefined, true, { wght: 400, ital: 0, slnt: 0, opsz: opsz ?? 10.5 });
+    }
+    // The SVG's @font-face rules go by family name: a custom "Noto Sans" beside the built-in fallback
+    // Noto Sans would share one name, and a viewer would use only one of the two subsets.
+    const builtIn = [...SOURCES, ...SCRIPT_FACES.flatMap(([, sans, serif]) => [sans, serif]), EMOJI].some(
+      (known) => known.family.toLowerCase() === found.family.toLowerCase(),
+    );
+    const svgFamily = builtIn ? `${found.family} (custom)` : found.family;
+    const source: FontSource = { family: svgFamily, face: "sans", serif: found.serif };
+    loaded.set(source, {
+      family: svgFamily,
+      bytes,
+      font: fontkit.create(bytes),
+      shaped: false,
+      noSubset: found.noSubset,
+    });
+    return source;
   }
 
   /** The bytes a document embeds for a face: its glyphs for these characters, or the whole face. */

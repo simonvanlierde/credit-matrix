@@ -2016,3 +2016,12 @@ msgstr "Impossibile salvare o caricare il carattere su questo dispositivo. Conse
 
 msgid "aboutPrivacyFonts"
 msgstr "I caratteri personalizzati delle figure rimangono nello spazio IndexedDB di questo browser finché non li rimuovi o cancelli i dati del sito. Non vengono mai caricati né inclusi nelle bozze condivise o nelle esportazioni JSON. Le figure scaricate incorporano il carattere."
+
+msgid "heatmapCustomFontTooLarge"
+msgstr "Scegli un carattere più piccolo di 32 MiB."
+
+msgid "heatmapCustomFontAxis"
+msgstr "Questo carattere variabile non può disegnare testo dritto con peso normale (400). Scegli un altro file di carattere."
+
+msgid "heatmapCustomFontRestricted"
+msgstr "La licenza di questo carattere limita l’incorporamento. Viene incorporato comunque: verifica che la licenza ti permetta di condividere la figura."

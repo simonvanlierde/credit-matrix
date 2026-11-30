@@ -32,7 +32,8 @@ const FIGURE_LIMIT_GZIP = 675_000;
 // precached, and the subsetter every export needs (0.68 MB). Any other figure font is 0.62-14.9 MB.
 // Measured 2026-11-12: 4.30 MB including pages, their linked UI fonts and the offline manifest.
 // Docs pages and search are cached separately on a docs visit.
-const PRECACHE_LIMIT = 4_400_000;
+// Measured 2026-11-30: 4.40 MB with the device font's translated errors and license warning in 9 locales.
+const PRECACHE_LIMIT = 4_410_000;
 // The statement reader's worker (the onnxruntime-web glue and a BPE tokenizer), loaded only when someone asks
 // for the model, never at install. Measured 2026-11-26: 28.2 kB gzip (142.9 kB with transformers.js).
 const READER_LIMIT_GZIP = 35_000;

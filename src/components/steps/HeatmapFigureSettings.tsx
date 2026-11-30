@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SettingChoice, SettingSwitch, SettingsPanel, SettingsSection } from "@/components/ui/settings-panel";
-import { selectFigureFont, useCustomFigureFont } from "@/lib/custom-figure-font";
+import { useCustomFigureFont } from "@/lib/custom-figure-font";
 import { DEFAULT_HEATMAP_SETTINGS, type HeatmapFigureSettings as FigureSettings } from "@/lib/heatmap-settings";
 import { useTranslations } from "@/lib/translations";
 import { CustomFigureFont } from "./CustomFigureFont";
@@ -14,20 +14,11 @@ export function HeatmapFigureSettings({
   onChange: (value: FigureSettings) => void;
 }) {
   const t = useTranslations();
-  const { font: customFont, busy, ready } = useCustomFigureFont();
+  const { font: customFont } = useCustomFigureFont();
   const patch = (change: Partial<FigureSettings>) => onChange({ ...value, ...change });
   return (
-    <SettingsPanel
-      title={t("heatmapFigureSettings")}
-      onReset={
-        busy || !ready
-          ? undefined
-          : () => {
-              onChange({ ...DEFAULT_HEATMAP_SETTINGS });
-              if (customFont) void selectFigureFont(null);
-            }
-      }
-    >
+    // Reset keeps the device font: only Remove custom font deletes it.
+    <SettingsPanel title={t("heatmapFigureSettings")} onReset={() => onChange({ ...DEFAULT_HEATMAP_SETTINGS })}>
       {/* The grid's own view settings, one value edited from either panel; Reset here leaves them. */}
       <SettingsSection label={t("heatmapSharedWithGrid")}>
         <GridViewSettings />

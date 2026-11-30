@@ -3,7 +3,7 @@ import { IDBDatabase, IDBFactory, IDBVersionChangeEvent } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const inspect = vi.hoisted(() => vi.fn());
-vi.mock("@/core/figures", () => ({ inspectFigureFont: inspect }));
+vi.mock("@/core/font-search", () => ({ inspectFigureFont: inspect }));
 
 type FontModule = typeof import("./custom-figure-font");
 let module: FontModule;
@@ -23,7 +23,7 @@ async function mount() {
 beforeEach(async () => {
   vi.resetModules();
   vi.stubGlobal("indexedDB", new IDBFactory());
-  inspect.mockReset().mockResolvedValue({ family: "Figure Test", warning: "Check embedding permission." });
+  inspect.mockReset().mockResolvedValue({ family: "Figure Test", restriction: "preview-print" });
   module = await import("./custom-figure-font");
 });
 
@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe("custom figure font storage", () => {
-  it("hydrates once, saves bytes and permission warnings, and restores them after a fresh mount", async () => {
+  it("hydrates once, saves bytes and permission codes, and restores them after a fresh mount", async () => {
     const first = await mount();
     expect(first.result.current.font).toBeNull();
     const open = vi.spyOn(indexedDB, "open");
@@ -47,7 +47,7 @@ describe("custom figure font storage", () => {
       bytes: new Uint8Array([1, 2, 3]),
       family: "Figure Test",
       file: "regular.ttf",
-      warning: "Check embedding permission.",
+      restriction: "preview-print",
     });
     expect(second.result.current.font).toEqual(saved);
     first.unmount();
@@ -71,27 +71,21 @@ describe("custom figure font storage", () => {
     const saved = hook.result.current.font;
     inspect.mockRejectedValueOnce(new Error("Malformed font directory."));
     await act(() => module.selectFigureFont(file("broken.ttf")));
-    expect(hook.result.current).toMatchObject({
-      font: saved,
-      busy: false,
-      error: "font",
-      detail: "Malformed font directory.",
-    });
+    expect(hook.result.current).toMatchObject({ font: saved, busy: false, error: "font" });
+    inspect.mockRejectedValueOnce(Object.assign(new Error("Heavy cannot draw weight 400."), { code: "variable-axis" }));
+    await act(() => module.selectFigureFont(file("heavy.ttf")));
+    expect(hook.result.current).toMatchObject({ font: saved, error: "variable-axis" });
     const oversized = file("large.ttf");
     Object.defineProperty(oversized, "size", { value: 32 * 1024 * 1024 + 1 });
     const calls = inspect.mock.calls.length;
     await act(() => module.selectFigureFont(oversized));
     expect(inspect).toHaveBeenCalledTimes(calls);
-    expect(hook.result.current).toMatchObject({
-      font: saved,
-      error: "font",
-      detail: "Choose a font smaller than 32 MiB.",
-    });
-    inspect.mockRejectedValueOnce("unreadable");
+    expect(hook.result.current).toMatchObject({ font: saved, error: "size" });
+    inspect.mockRejectedValueOnce(null);
     await act(() => module.selectFigureFont(file()));
-    expect(hook.result.current.detail).toBe("");
+    expect(hook.result.current.error).toBe("font");
     await act(() => module.selectFigureFont(file("replacement.otf")));
-    expect(hook.result.current).toMatchObject({ error: null, detail: "", busy: false });
+    expect(hook.result.current).toMatchObject({ error: null, busy: false });
     expect(hook.result.current.font?.file).toBe("replacement.otf");
   });
 
@@ -104,7 +98,7 @@ describe("custom figure font storage", () => {
           finish = resolve;
         }),
     );
-    let pending!: Promise<void>;
+    let pending!: Promise<unknown>;
     act(() => {
       pending = module.selectFigureFont(file());
     });
@@ -168,6 +162,27 @@ describe("custom figure font storage", () => {
       expect(hook.result.current.font?.family).toBe("Figure Test");
     },
   );
+
+  it("drops a stored entry of the wrong shape instead of failing every load", async () => {
+    /** Run one request on the font store, outside the module under test. */
+    const raw = (run: (store: IDBObjectStore) => IDBRequest) =>
+      new Promise<unknown>((resolve, reject) => {
+        const request = indexedDB.open("credit-matrix-figure-font", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("fonts");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const transaction = request.result.transaction("fonts", "readwrite");
+          const operation = run(transaction.objectStore("fonts"));
+          transaction.oncomplete = () => {
+            request.result.close();
+            resolve(operation.result);
+          };
+        };
+      });
+    await raw((store) => store.put({ bytes: "not bytes", family: 7 }, "custom"));
+    expect((await mount()).result.current).toMatchObject({ font: null, error: null });
+    expect(await raw((store) => store.get("custom"))).toBeUndefined();
+  });
 
   it("closes a blocked request that later opens without starting a stale transaction", async () => {
     const db = { close: vi.fn(), transaction: vi.fn() };

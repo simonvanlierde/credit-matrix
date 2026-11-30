@@ -2016,3 +2016,12 @@ msgstr "この端末でフォントを保存または読み込めません。サ
 
 msgid "aboutPrivacyFonts"
 msgstr "図のカスタムフォントは、削除するかサイトデータを消去するまで、このブラウザーのIndexedDBに保存されます。アップロードされることはなく、共有される下書きやJSONエクスポートにも含まれません。ダウンロードした図にはフォントが埋め込まれます。"
+
+msgid "heatmapCustomFontTooLarge"
+msgstr "32 MiB未満のフォントを選択してください。"
+
+msgid "heatmapCustomFontAxis"
+msgstr "この可変フォントは標準の太さ（400）の正体の文字を描けません。別のフォントファイルを選択してください。"
+
+msgid "heatmapCustomFontRestricted"
+msgstr "このフォントのライセンスは埋め込みを制限しています。それでも埋め込まれます。図を共有できるかライセンスを確認してください。"
