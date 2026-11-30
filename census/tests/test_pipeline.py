@@ -1,5 +1,6 @@
 import ast
 import gzip
+import json
 import os
 import urllib.error
 from email.message import Message
@@ -208,7 +209,7 @@ def test_export_leaves_names_out_and_keeps_only_open_statements(tmp_path):
             ],
         )
         counts = export.export(con, tmp_path / "out", "test", partial=True)
-        assert counts == {"articles": 2, "assignments": 4, "statements": 1}
+        assert counts == {"articles": 2, "assignments": 4, "openalex_assignments": 0, "statements": 1}
         assert con.sql(f"SELECT pmcid FROM '{tmp_path}/out/statements.parquet'").fetchall() == [("PMC1",)]
         assert con.sql(
             f"SELECT orcid FROM '{tmp_path}/out/assignments.parquet' WHERE pmcid = 'PMC1' ORDER BY author_position"
@@ -315,11 +316,9 @@ def test_export_names_the_bulk_files_it_came_from(tmp_path):
             "finished": True,
         }
         store.insert(con, [store.rows_for("PMC1", "all", XML["PMC1"])], unit)
-        con.execute("INSERT INTO meta VALUES ('openalex_roles_fetched', '2026-11-26')")
         export.export(con, tmp_path / "out", "test", partial=True)
     meta = (tmp_path / "out" / "meta.json").read_text()
     assert '"files": "1"' in meta and '"files_digest"' in meta
-    assert "openalex_roles" not in meta  # scoring data, not exported
 
 
 def pmc(pmcid: str) -> rows.Rows:
@@ -385,3 +384,51 @@ def test_bulk_article_without_a_pmcid_id_falls_back_to_the_pmc_number():
     for child in element.iterfind("front/article-meta/article-id"):
         child.text = "x"
     assert rows.rows_for_element(element, "all", "u") is None  # nothing to key it by
+
+
+def test_export_flags_where_openalex_agrees(tmp_path):
+    ids = {f"PMC{i}": f">PMC{i}<".encode() for i in range(1, 7)}
+    with store.connect(tmp_path / "oa.duckdb") as con:
+        store.insert(con, [store.rows_for(p, "all", TAGGED.replace(b">PMC1<", b)) for p, b in ids.items()])
+        census = {
+            p: con.execute("SELECT author_position, role FROM assignments WHERE pmcid = ?", [p]).fetchall() for p in ids
+        }
+        assert all(len(pairs) == 2 for pairs in census.values())
+        con.execute(
+            "CREATE TABLE openalex_assignments"
+            " (pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER, cache_sha256 VARCHAR)"
+        )
+        # PMC1 matches, PMC2 lacks a pair, PMC3 has an extra one, PMC4 was not answered.
+        (n,) = con.execute("SELECT n_authors FROM articles WHERE pmcid = 'PMC1'").fetchone() or (0,)
+        rows = [("PMC1", *pair, n) for pair in census["PMC1"]] + [("PMC2", *census["PMC2"][0], n)]
+        rows += [("PMC3", *pair, n) for pair in census["PMC3"]] + [("PMC3", 1, "supervision", n)]
+        # PMC5 is answered with another author count, PMC6 is an error article: neither ships.
+        con.execute("UPDATE articles SET style = 'error' WHERE pmcid = 'PMC6'")
+        rows += [("PMC5", 1, "software", n + 1), ("PMC6", 1, "software", n)]
+        con.executemany("INSERT INTO openalex_assignments VALUES (?, ?, ?, ?, 'ab')", rows)
+        con.execute("INSERT INTO meta VALUES ('openalex_roles_sha256', 'ab')")
+        counts = export.export(con, tmp_path / "out", "test", partial=True)
+        agrees = dict(con.sql(f"SELECT pmcid, openalex_agrees FROM '{tmp_path}/out/articles.parquet'").fetchall())
+    assert agrees == {"PMC1": True, "PMC2": False, "PMC3": False, "PMC4": None, "PMC5": None}
+    assert counts["openalex_assignments"] == len(rows) - 2
+    meta = json.loads((tmp_path / "out" / "meta.json").read_text())
+    assert meta["dataset_version"] == "1.2.0"
+    assert meta["provenance"]["openalex_roles_sha256"] == "ab"
+
+
+def test_export_remains_readable_with_a_legacy_openalex_table(tmp_path):
+    db, out = tmp_path / "legacy.duckdb", tmp_path / "out"
+    with store.connect(db) as con:
+        store.insert(con, [store.rows_for("PMC1", "all", TAGGED)])
+        con.execute("CREATE TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)")
+        con.execute("INSERT INTO openalex_assignments VALUES ('PMC1', 1, 'software')")
+        con.execute("INSERT INTO meta VALUES ('openalex_roles_fetched', '2026-11-26')")
+    with store.connect(db, read_only=True) as con:
+        counts = export.export(con, out, "test", partial=True)
+        assert con.execute(
+            "SELECT openalex_agrees FROM read_parquet(?)", [str(out / "articles.parquet")]
+        ).fetchall() == [(None,)]
+        assert con.sql("SELECT role FROM openalex_assignments").fetchall() == [("software",)]
+    assert counts["openalex_assignments"] == 0
+    meta = json.loads((out / "meta.json").read_text())
+    assert "openalex_roles_fetched" not in meta["provenance"]

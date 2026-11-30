@@ -93,7 +93,7 @@ Add a dated changelog entry before running `pnpm version`: rename `## [Unrelease
 the `[Unreleased]` link at `compare/v<version>...HEAD` and add a `[<version>]` link to
 `compare/v<previous>...v<version>`. Its lifecycle script takes the
 version from the root package and the date from that entry.
-It runs the citesync commit pinned in [`scripts/sync-citation.sh`](scripts/sync-citation.sh)
+It runs the citesync release pinned in [`scripts/sync-citation.sh`](scripts/sync-citation.sh)
 through `uvx` to update CITATION.cff, codemeta.json, .zenodo.json, the four committed citation exports (including
 `schema.jsonld`), the published `src/core/package.json` and Quarto's `_extension.yml`.
 The first run needs access to the Python package index; later runs can use uv's cache.

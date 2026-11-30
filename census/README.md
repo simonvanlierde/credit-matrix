@@ -158,14 +158,21 @@ rule parser's reading, which the paired scores and the label scoring measure.
 - `units`: each bulk file or manifest chunk read, with its sha256, article count and whether it is
   finished.
 - `meta`: the source, schema version, parser hash, the applied encoder run, inventory date, the OpenAlex snapshot date
-  and code hash the fields came from, and the oldest fetch date and request count of the last
-  `census openalex` write.
+  and code hash the fields came from, and the oldest fetch date, request count and SHA-256 of the
+  cache read by the latest `census openalex` write.
 
 The database is local working data with author names in it. `census export` writes the public
 dataset to `data/export/<snapshot>/`:
 
 - `articles.parquet` and `assignments.parquet`: role facts and bare ORCIDs, CC0. These hold no
   author names.
+- `openalex_assignments.parquet`: OpenAlex's own CRediT roles (CC0) for the articles fetched with
+  `census openalex`, by author position, counted only where OpenAlex's author count equals
+  `n_authors`. `articles.parquet` has an `openalex_agrees` column: true when OpenAlex's pairs equal the
+  census's, false when any differ, null when OpenAlex has no usable roles. The export skips older
+  OpenAlex rows without cache fingerprints. If the rows come from different caches, export asks you
+  to rerun `census openalex --all` with the full cache. When the file contains rows, `meta.json`
+  records the cache's oldest fetch date, request count and SHA-256 (`openalex_roles_*`).
 - `articles.parquet` has a `reader` column (`tags`, `rules`, `encoder` or null) saying who read an
   article's roles.
 - `statements.parquet`: the verbatim statement text of CC BY and CC0 articles only, each with its
@@ -254,9 +261,10 @@ OpenAlex's daily budget: $0.10 (1,000 requests) without a key, shared by everyon
 (10,000) with a free key. So `--all` needs `OPENALEX_API_KEY` and, on the free key, about five days
 of reruns; a 429 that says the budget is spent stops the run at once and says when it resets. It
 sends only DOIs, with no email. It needs no `--fresh`: like `model apply`, it writes only
-`openalex_assignments` and two `meta` rows, `openalex_roles_fetched` and `openalex_roles_requests`,
-which describe the last `census openalex` write only (its oldest fetch date and its cache lines).
-`census export` leaves both out of `meta.json`.
+`openalex_assignments` and the `openalex_roles_*` keys in `meta`. New rows keep OpenAlex's author
+count and the cache SHA-256. A label run checks the author count against its label sheet.
+`--all` refreshes the set of rows eligible for export from one cache. The comparison table keeps
+rows from earlier label runs for `score`.
 
 Given definition-B gold files (JSON Lines of `pmcid` and `label`, see Checked labels), `score` prints
 pair precision, recall and F1 for OpenAlex, the rule parser (`assignments`) and the census as
