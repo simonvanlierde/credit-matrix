@@ -25,6 +25,13 @@ export default defineConfig([
     // zod is bundled too: loading its separate module files from node_modules takes about 25 ms at every start.
     entry: { cli: "cli.ts" },
     deps: { alwaysBundle: ["zod", /^zod\//] },
+    // The WOFF2 decoder is 0.3 MB: import the copy the library build already writes to dist/decompress.js.
+    plugins: [
+      {
+        name: "shared-woff2-decoder",
+        resolveId: (id: string) => (id === "./vendor/decompress.js" ? { id: "./decompress.js", external: true } : null),
+      },
+    ],
     outputOptions: { codeSplitting: false },
     minify: true,
     platform: "node",

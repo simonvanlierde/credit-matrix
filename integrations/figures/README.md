@@ -81,12 +81,30 @@ The fonts use the SIL Open Font License 1.1. Embedding does not change the figur
 
 ## Use your own font
 
+In the app, open **Heatmap → Figure settings → Advanced → Font from this device** and choose a
+`.ttf`, `.otf`, `.woff` or `.woff2` file. The font stays in IndexedDB on this device. It is not
+uploaded or included in draft JSON or shared links. Only **Remove custom font**, or clearing this
+site's data in the browser, removes the stored file; Reset in Figure settings keeps it. The export
+status shows its family name.
+
+JavaScript callers can pass a file directly, in Node or a browser:
+
+```js
+const fontData = new Uint8Array(await file.arrayBuffer()); // a browser File
+const figures = createFigureRenderer({ onFont: ({ family, warning }) => console.log(family, warning) });
+const svg = await figures.svg(authors, { fontData });
+```
+
+In Node, use `new Uint8Array(await readFile("figure-font.woff2"))` from `node:fs/promises` instead.
+`fontData` takes precedence over the installed family named by `font`. A file passed or picked this
+way is drawn as given: an italic or bold file stays italic or bold.
+
 In the CLI and the JavaScript API in Node, `font` also takes the name of an installed font family,
 such as `--font Inter` or `font: "Inter"`. The renderer looks for it in each `--font-path` folder
 (`fontPath`, in the order given), then in the system font folders, unless you pass
 `--ignore-system-fonts` (`ignoreSystemFonts: true`). A family in a font path folder wins over the
 same family on the system. The name matches the family a font file gives (its typographic family
-name, else its family name), in any case.
+name, else its family name), in any case and Unicode normalization form.
 
 The CLI prints the file it used to standard error:
 `credit-matrix: font: Inter from /usr/share/fonts/inter/Inter-Regular.ttf`. A JavaScript caller
@@ -94,11 +112,16 @@ passes `onFont` to `createFigureRenderer` to get the same report. A family the r
 stops the export with `FigureFontFileError`; it never falls back silently.
 
 The renderer uses the upright face of the family closest to regular weight, by the CSS rule for
-weight 400, and a static face before a variable one. It reads `.ttf` and `.otf` files, CFF outlines
-included, and the matching face of a `.ttc` or `.otc` collection. It refuses a family installed only
-as `.woff` or `.woff2`: install its `.ttf` or `.otf` build. A variable font draws its default
-instance, so a variable font whose default is not upright weight 400 is refused, and the message
-names the static build to install.
+weight 400, and a static face before a variable one. A variable face counts at the weight its `wght`
+axis reaches nearest 400. It reads `.ttf` and `.otf` files, CFF outlines included, and the matching
+face of a `.ttc` or `.otc` collection. WOFF and WOFF2 files are decoded before embedding; the WOFF2
+decoder loads only when needed.
+
+Variable fonts are instanced before measurement and subsetting: `wght` at 400, `ital` and `slnt` at
+0, where the font has those axes, and `opsz` at the base label size (`fontSize`, in CSS px). Other
+variation axes keep their defaults. A variable font whose `wght`, `ital` or `slnt` range cannot reach
+those values is refused with `FigureFontFileError` (`code: "variable-axis"`). A CFF2 font, as most
+variable `.otf` files are, exports to SVG but not to PDF.
 
 The family draws Latin and every other character it has, except the complex scripts and emoji:
 those keep their Noto faces, since only HarfBuzz shapes them. The built-in faces draw what the
