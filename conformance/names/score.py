@@ -7,7 +7,7 @@
     uv run --script conformance/names/score.py
 
 It reads the same rows as src/core/__tests__/shared-names.test.ts: the display splits not marked ambiguous,
-and the random draw of real names, which fetch_real_names.py puts in .cache/real-names/ first. A family
+and the random draw of real names, which fetch_real_names.py puts in .cache/ first. A family
 name includes its particles, as in that test.
 """
 
@@ -23,7 +23,7 @@ HERE = Path(__file__).parent
 def cases() -> list[tuple[str, str, str]]:
     """(id, display string, expected family name with particles)."""
     people = json.loads((HERE / "people-v3.json").read_text(encoding="utf-8"))
-    real = json.loads((HERE.parents[1] / ".cache/real-names/real-names-v2.json").read_text(encoding="utf-8"))
+    real = json.loads((HERE / ".cache/real-names-v2.json").read_text(encoding="utf-8"))
     rows = [
         (s["display"], s["display"], " ".join(filter(None, [s["csl"].get(k) for k in PARTS])))
         for s in people["display_splits"]

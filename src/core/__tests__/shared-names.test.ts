@@ -34,7 +34,7 @@ type RealName = { id: string; sample: string; given: string; family: string };
 
 // The repository holds where each real name is, not the name: fetch_real_names.py rebuilds the names
 // into this cache. CI's Check job fetches them and sets REQUIRE_REAL_NAMES; elsewhere the test skips until you do.
-const realNamesCache = new URL("../../../.cache/real-names/real-names-v2.json", import.meta.url);
+const realNamesCache = new URL("../../../conformance/names/.cache/real-names-v2.json", import.meta.url);
 const realNames: { names: RealName[] } | undefined = existsSync(realNamesCache)
   ? JSON.parse(readFileSync(realNamesCache, "utf8"))
   : undefined;

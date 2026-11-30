@@ -42,7 +42,7 @@ citesync folds CFF's `name-suffix` into the CodeMeta family name. These are diff
 an `id` (the article's PMC id and the author's 0-based position), the article's licence (CC BY or CC0),
 its OpenAlex `domain`, the `sample` it was drawn in, and `name_sha256`, a hash of the name fields that
 checks a fetched name. `fetch_real_names.py` rebuilds the names from PubMed Central into
-`.cache/real-names/real-names-v2.json`, as the publishers marked them up in JATS (`given`, `family`,
+`.cache/real-names-v2.json` beside it, as the publishers marked them up in JATS (`given`, `family`,
 `name_style`, `prefix`, `suffix`, and any `alternatives` in another script or order):
 
     uv run --script conformance/names/fetch_real_names.py

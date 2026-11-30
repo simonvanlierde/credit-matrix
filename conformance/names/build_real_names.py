@@ -1,4 +1,4 @@
-"""Build real-names-v2.json, and its names in .cache/real-names/, from the census.
+"""Build real-names-v2.json, and its names in .cache/ beside it, from the census.
 
 Run from the census project, which has the database, the bulk files and this script's dependencies:
 

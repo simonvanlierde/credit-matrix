@@ -149,14 +149,14 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: .cache/real-names
+          path: conformance/names/.cache
           key: ${{ runner.os }}-real-names-${{ hashFiles('conformance/names/real-names-v2.json', 'conformance/names/fetch_real_names.py') }}
 
       - name: Cache the real names
         if: github.event_name != 'pull_request'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: .cache/real-names
+          path: conformance/names/.cache
           key: ${{ runner.os }}-real-names-${{ hashFiles('conformance/names/real-names-v2.json', 'conformance/names/fetch_real_names.py') }}
 
       - name: Fetch the real names

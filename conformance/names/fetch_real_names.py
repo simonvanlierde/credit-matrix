@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["lxml>=5"]
 # ///
-"""Fetch the names behind real-names-v2.json from PubMed Central into .cache/real-names/.
+"""Fetch the names behind real-names-v2.json from PubMed Central into .cache/ beside it.
 
     uv run --script conformance/names/fetch_real_names.py
 
@@ -25,9 +25,10 @@ from pathlib import Path
 
 from lxml import etree
 
-ROOT = Path(__file__).resolve().parents[2]
-IDS = ROOT / "conformance/names/real-names-v2.json"
-CACHE = ROOT / ".cache/real-names/real-names-v2.json"
+# Paths are relative to this file, so a copy beside the id file in another repository works unchanged.
+HERE = Path(__file__).resolve().parent
+IDS = HERE / "real-names-v2.json"
+CACHE = HERE / ".cache/real-names-v2.json"
 API = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 BATCH = 100
 PARSER = etree.XMLParser(resolve_entities=False, no_network=True, remove_comments=True, remove_pis=True)
@@ -104,7 +105,7 @@ def main() -> None:
     ids = json.loads(IDS.read_text(encoding="utf-8"))
     ids_sha256 = ids_digest(ids)
     if CACHE.exists() and json.loads(CACHE.read_text(encoding="utf-8")).get("ids_sha256") == ids_sha256:
-        print(f"{CACHE.relative_to(ROOT)} is up to date")
+        print(f"{CACHE} is up to date")
         return
     wanted = sorted({row["id"].split("/")[0] for row in ids["names"]})
     authors = {}
@@ -126,7 +127,7 @@ def main() -> None:
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     doc = {"ids_sha256": ids_sha256, "names": names}
     CACHE.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{len(names)} names from {len(wanted)} articles in {CACHE.relative_to(ROOT)}")
+    print(f"{len(names)} names from {len(wanted)} articles in {CACHE}")
 
 
 if __name__ == "__main__":
