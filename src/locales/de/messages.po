@@ -1438,6 +1438,18 @@ msgstr "Verbreitung im Zeitverlauf"
 msgid "censusAdoptionCaption"
 msgstr "Anteil der Forschungsartikel mit CRediT-Rollen für mindestens eine Autorin oder einen Autor, nach Erscheinungsjahr. {year} erscheint noch, daher ist dieses Stück der Linie gestrichelt."
 
+msgid "censusCompareTitle"
+msgstr "OpenAlex neben dem Zensus"
+
+msgid "censusCompareCaption"
+msgstr "Anteil aller Forschungsartikel mit CRediT-Rollen nach Erscheinungsjahr. Die zweite Linie zählt Artikel mit Rollen in beiden Quellen und gleicher Autorenzahl. Wir haben {queried} von {eligible} geeigneten Artikeln in OpenAlex abgefragt. Geeignete Artikel haben Rollen im Zensus und einen abfragbaren DOI. OpenAlex-Daten (CC0), abgerufen ab {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Zensus"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Rollen in Zensus und OpenAlex"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rollen pro Autor:in"
 

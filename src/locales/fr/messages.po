@@ -1438,6 +1438,18 @@ msgstr "Adoption au fil du temps"
 msgid "censusAdoptionCaption"
 msgstr "Part des articles de recherche avec des rôles CRediT pour au moins un auteur, par année de publication. {year} est encore en cours de publication, d’où son tronçon en pointillés."
 
+msgid "censusCompareTitle"
+msgstr "OpenAlex à côté du recensement"
+
+msgid "censusCompareCaption"
+msgstr "Part de tous les articles de recherche avec des rôles CRediT, par année de publication. La seconde courbe compte les articles avec des rôles dans les deux sources et le même nombre de personnes signataires. Nous avons interrogé OpenAlex pour {queried} des {eligible} articles admissibles. Ces articles ont des rôles dans le recensement et un DOI interrogeable. Données OpenAlex (CC0), récupérées à partir du {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Recensement"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Rôles enregistrés dans le recensement et dans OpenAlex"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rôles par auteur"
 

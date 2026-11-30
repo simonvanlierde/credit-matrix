@@ -1438,6 +1438,18 @@ msgstr "随时间的采用情况"
 msgid "censusAdoptionCaption"
 msgstr "为至少一位作者标明 CRediT 角色的研究论文所占比例，按出版年份。{year} 年的论文仍在陆续发表，因此该段以虚线表示。"
 
+msgid "censusCompareTitle"
+msgstr "OpenAlex 与普查对照"
+
+msgid "censusCompareCaption"
+msgstr "按出版年份统计具有 CRediT 角色的论文占全部研究论文的比例。第二条线统计两个来源均记录了角色且作者人数一致的论文。符合条件的 {eligible} 篇论文中，已在 OpenAlex 查询 {queried} 篇。符合条件的论文在普查中有角色记录，并且 DOI 可查询。OpenAlex 数据（CC0）自 {date} 起获取。"
+
+msgid "censusSeriesCensus"
+msgstr "普查"
+
+msgid "censusSeriesOpenAlex"
+msgstr "普查与 OpenAlex 均记录的角色"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "每位作者的角色数"
 

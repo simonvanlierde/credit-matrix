@@ -216,7 +216,7 @@ def _release(args: argparse.Namespace) -> None:
 def cmd_aggregate(args: argparse.Namespace) -> None:
     out = args.out or ROOT.parent / "public" / "data" / "census.json"
     with store.connect(_db(args), read_only=True) as con:
-        size = aggregate.aggregate(con, out, args.snapshot, partial=args.partial)
+        size = aggregate.aggregate(con, out, args.snapshot, partial=args.partial, openalex_cache=args.openalex_cache)
     print(f"{out}: {size} bytes")
 
 
@@ -727,6 +727,12 @@ def main(argv: list[str] | None = None) -> int:
     cmd = sub.add_parser("aggregate", parents=[snap, db], help="write the counts the app's census page shows")
     cmd.add_argument("--partial", action="store_true", help="aggregate even with unfinished units or no fields")
     cmd.add_argument("--out", type=Path, help="JSON path (default: public/data/census.json in the app)")
+    cmd.add_argument(
+        "--openalex-cache",
+        type=Path,
+        default=DATA / "openalex-roles.jsonl",
+        help="cached OpenAlex responses (default: census/data/openalex-roles.jsonl)",
+    )
     cmd.set_defaults(func=cmd_aggregate)
     cmd = sub.add_parser(
         "norms", parents=[snap, db], help="write role shares per field and author position for the app"

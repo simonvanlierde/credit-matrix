@@ -1438,6 +1438,18 @@ msgstr "Gebruik door de tijd"
 msgid "censusAdoptionCaption"
 msgstr "Aandeel onderzoeksartikelen met CRediT-rollen voor ten minste één auteur, per publicatiejaar. {year} wordt nog gepubliceerd, dus dat stuk van de lijn is gestippeld."
 
+msgid "censusCompareTitle"
+msgstr "OpenAlex naast de census"
+
+msgid "censusCompareCaption"
+msgstr "Aandeel van alle onderzoeksartikelen met CRediT-rollen, per publicatiejaar. De tweede lijn telt artikelen met rollen in beide bronnen en hetzelfde aantal auteurs. We hebben {queried} van de {eligible} geschikte artikelen in OpenAlex opgezocht. Geschikte artikelen hebben rollen in de census en een opvraagbare DOI. OpenAlex-gegevens (CC0), opgehaald vanaf {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Census"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Rollen vastgelegd in de census en in OpenAlex"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rollen per auteur"
 

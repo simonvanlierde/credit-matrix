@@ -1438,6 +1438,18 @@ msgstr "Adopción a lo largo del tiempo"
 msgid "censusAdoptionCaption"
 msgstr "Proporción de artículos de investigación con roles CRediT para al menos un autor, por año de publicación. {year} aún se está publicando, así que su tramo de la línea es discontinuo."
 
+msgid "censusCompareTitle"
+msgstr "OpenAlex junto al censo"
+
+msgid "censusCompareCaption"
+msgstr "Proporción de todos los artículos de investigación con roles CRediT, por año de publicación. La segunda línea cuenta los artículos con roles en ambas fuentes y el mismo número de autores. Consultamos en OpenAlex {queried} de {eligible} artículos elegibles. Son elegibles los artículos con roles en el censo y un DOI que se pueda consultar. Datos de OpenAlex (CC0), obtenidos desde el {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Censo"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Roles registrados en el censo y en OpenAlex"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "Roles por autor"
 

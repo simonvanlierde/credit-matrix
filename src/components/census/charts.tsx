@@ -45,8 +45,11 @@ export function LineChart({
   partialAfter = Number.POSITIVE_INFINITY,
   height = 220,
   compact = false,
+  compare,
 }: {
   points: Point[];
+  /** A second series on the same x values and scale: a thin dotted line, read in the tooltip beside the first. */
+  compare?: Point[];
   /** The top of the scale; the largest y by default. Pass one to share a scale between charts. */
   yMax?: number;
   formatY: (y: number) => string;
@@ -81,6 +84,7 @@ export function LineChart({
   const area = end ? `${line}L${sx(end.x)},${sy(0)}L${sx(first)},${sy(0)}Z` : "";
   const xStep = compact || width < 480 ? 5 : 2;
   const hovered = active === null ? undefined : points[active];
+  const compared = hovered && compare?.find((p) => p.x === hovered.x);
 
   // The readout appears on hover and rests under the pointer: Escape must clear it (WCAG 1.4.13).
   useEffect(() => {
@@ -172,6 +176,16 @@ export function LineChart({
               strokeLinejoin="round"
             />
           )}
+          {compare && (
+            <path
+              d={path(compare)}
+              fill="none"
+              className="stroke-on-surface-variant"
+              strokeWidth={1.5}
+              strokeDasharray="2 3"
+              strokeLinejoin="round"
+            />
+          )}
           {hovered && (
             <line
               x1={sx(hovered.x)}
@@ -213,6 +227,7 @@ export function LineChart({
           }}
         >
           <span className="font-semibold text-on-surface tabular-nums">{formatY(hovered.y)}</span>{" "}
+          {compared && <span className="text-on-surface-variant tabular-nums">/ {formatY(compared.y)} </span>}
           <span className="text-on-surface-variant">{hovered.x}</span>
         </div>
       )}
