@@ -7,7 +7,7 @@
 // steps adding up, not a measurement: never set one just above the build. When a ceiling trips, find what
 // grew, then raise it in its own commit, back to about 20% headroom.
 //
-// Growth: given the last main build's sizes in .bundle-sizes.base.json (CI downloads them), a change that grows
+// Growth: given the sizes of main's build of the base commit in .bundle-sizes.base.json (CI downloads them), a change that grows
 // any group by more than GROWTH_SHARE and GROWTH_MIN_BYTES fails, so a heavy dependency or a figure font in the
 // precache shows up in the PR that adds it. BUNDLE_GROWTH_OK=1 (CI sets it for the `bundle-growth` label)
 // accepts the growth on purpose. Every run writes its sizes to .bundle-sizes.json.
@@ -174,10 +174,11 @@ if (!existsSync(basePath)) {
 }
 const base = JSON.parse(readFileSync(basePath, "utf8")) ?? {};
 const rows = Object.entries(measured).map(([label, bytes]) => {
-  const before = base[label];
-  const grown = before === undefined ? 0 : bytes - before;
+  // A group the base build lacks counts in full, so a new group over GROWTH_MIN_BYTES needs the label too.
+  const before = base[label] ?? 0;
+  const grown = bytes - before;
   const over = grown > Math.max(before * GROWTH_SHARE, GROWTH_MIN_BYTES);
-  const change = before === undefined ? "new" : `${grown >= 0 ? "+" : ""}${kb(grown)}`;
+  const change = label in base ? `${grown >= 0 ? "+" : ""}${kb(grown)}` : "new";
   return { label, bytes, change, over };
 });
 const table = [
@@ -190,7 +191,7 @@ if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMM
 const grownTooMuch = rows.filter(({ over }) => over).map(({ label }) => label);
 if (grownTooMuch.length && process.env.BUNDLE_GROWTH_OK !== "1") {
   console.error(
-    `check-bundle-size: ${grownTooMuch.join(", ")} grew by more than ${GROWTH_SHARE * 100}% and ${kb(GROWTH_MIN_BYTES)} against main. Find what grew; if it is meant to, add the bundle-growth label and re-run. If main's build for this pull request's base was still running, re-run once it finishes.`,
+    `check-bundle-size: ${grownTooMuch.join(", ")} grew by more than ${GROWTH_SHARE * 100}% and ${kb(GROWTH_MIN_BYTES)} against main. Find what grew; if it is meant to, add the bundle-growth label and re-run.`,
   );
   process.exit(1);
 }
