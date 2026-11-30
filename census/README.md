@@ -146,9 +146,7 @@ rule parser's reading, which the paired scores and the label scoring measure.
 - `encoder_assignments` (after `census model apply`): the encoder's pairs for free-text statements;
   an article it found no role in has one row with a null position and role.
 - `openalex_assignments` (after `census openalex`): OpenAlex's CRediT roles for the articles fetched,
-  mapped to author positions by byline order. New rows keep OpenAlex's author count and the cache
-  SHA-256. A label run compares the author count with its label sheet. The export compares it with
-  the census article before publishing a row.
+  mapped to author positions by byline order.
 - `journals`, `journal_keys` and the `article_fields` view (after `fields`): the field holding the
   largest share of each journal's OpenAlex topic counts, matched by ISSN or by a title only one
   journal has. A journal whose top field holds under 45% (PLOS ONE, Scientific Reports) counts as
@@ -258,8 +256,10 @@ OpenAlex's daily budget: $0.10 (1,000 requests) without a key, shared by everyon
 (10,000) with a free key. So `--all` needs `OPENALEX_API_KEY` and, on the free key, about five days
 of reruns; a 429 that says the budget is spent stops the run at once and says when it resets. It
 sends only DOIs, with no email. It needs no `--fresh`: like `model apply`, it writes only
-`openalex_assignments` and the `openalex_roles_*` keys in `meta`. `--all` refreshes the set of rows
-eligible for export from one cache. The comparison table keeps rows from earlier label runs for `score`.
+`openalex_assignments` and the `openalex_roles_*` keys in `meta`. New rows keep OpenAlex's author
+count and the cache SHA-256. A label run checks the author count against its label sheet.
+`--all` refreshes the set of rows eligible for export from one cache. The comparison table keeps
+rows from earlier label runs for `score`.
 
 Given definition-B gold files (JSON Lines of `pmcid` and `label`, see Checked labels), `score` prints
 pair precision, recall and F1 for OpenAlex, the rule parser (`assignments`) and the census as
