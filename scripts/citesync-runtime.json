@@ -1,10 +1,10 @@
 {
-  "version": "0.4.0",
+  "version": "0.6.0",
   "wheels": [
     {
-      "name": "citesync-0.4.0-py3-none-any.whl",
-      "url": "https://files.pythonhosted.org/packages/87/9b/e96dd61a1f3f999d639bbccb8043ddc6e4ab23c6f4246ebdfa5d76479e76/citesync-0.4.0-py3-none-any.whl",
-      "sha256": "ce03f0a4f45d4befefb7c2db5967446ef9e84bda35e11ee335227216e483153e"
+      "name": "citesync-0.6.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/8d/2b/4ea7cadbea0926585f8008e07a9f0fa27496108fa53c482873ec4024bdeb/citesync-0.6.0-py3-none-any.whl",
+      "sha256": "176dfd5ba4214e5df2be74e028f6aafd7bc86aed7437882e233dce727e65a5b7"
     },
     {
       "name": "packaging-26.3-py3-none-any.whl",

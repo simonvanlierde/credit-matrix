@@ -6,9 +6,8 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-// Includes CodeMeta identity fixes and the codemeta-drift 0.4.0 mapping pin.
-const citesync =
-  "citesync @ https://github.com/simonvanlierde/citesync/archive/2a95043eea6864c6692e23d96ea4d58782a0a950.tar.gz";
+// citesync 0.6.0 vendors the codemeta-drift 0.8.0 mapping (see MAPPING_SOURCE).
+const citesync = "citesync==0.6.0";
 const fixture = resolve("src/core/__tests__/fixtures/export-codemeta.json");
 const directories: string[] = [];
 const files = ["codemeta.json", "CITATION.cff", ".zenodo.json"];

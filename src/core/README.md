@@ -373,7 +373,7 @@ covers the package checks and how to update the type snapshot.
 
 `importAny` reads CodeMeta author names and ORCID iDs directly, leaving contribution roles empty.
 CITATION.cff and .zenodo.json need an injected `convertCitation(text, format)` callback that returns
-CodeMeta JSON from citesync. The web app supplies this through a lazy worker running citesync 0.4.0. The worker loads a pinned
+CodeMeta JSON from citesync. The web app supplies this through a lazy worker running citesync 0.6.0. The worker loads a pinned
 Pyodide runtime and checksum-verified Python wheels, both from the web app's own site. The file
 stays in the browser. After a failed download, the file stays available to retry or convert in the
 [citesync playground](https://simonvanlierde.com/citesync/). CodeMeta imports work offline.
