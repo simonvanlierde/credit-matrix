@@ -17,7 +17,6 @@ import json
 import sys
 import time
 import unicodedata
-import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -90,7 +89,7 @@ def fetch(pmcids: list[str]) -> dict[str, etree._Element]:
             with urllib.request.urlopen(API, body, timeout=300) as response:
                 root = etree.fromstring(response.read(), PARSER)
             break
-        except urllib.error.URLError, TimeoutError:
+        except OSError:  # URLError and TimeoutError are both OSErrors
             if attempt == 3:
                 raise
             time.sleep(2**attempt)
