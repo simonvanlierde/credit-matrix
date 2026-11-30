@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The shared name cases move to `conformance/names/people-v2.json`, which adds the particles and suffixes the parser uses, display names a splitter must split, and six ORCID forms people paste. `real-names-v1.json` adds 470 real author names from the census's CC BY articles; the parser misses 8 of their family names, each listed. `people-v1.json` is removed: consumers pin v2. See [the name cases](conformance/names/README.md).
 - A draft can hold a consortium, such as "The COVIDSurg Collaborative", as one contributor. The
   author list has an "Add a group" button; a group takes roles, an optional short name for chips
   and the heatmap, an optional ROR id, optional members and a contact person who answers review
