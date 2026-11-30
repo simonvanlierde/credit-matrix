@@ -1442,7 +1442,7 @@ msgid "censusCompareTitle"
 msgstr "OpenAlex beside the census"
 
 msgid "censusCompareCaption"
-msgstr "Share of research articles with roles for at least one author, in the census and in OpenAlex, by publication year. This is overlap, not accuracy: neither source checks the other. OpenAlex counts only where its author count matches the census, so the gap is statements the census reads that OpenAlex has no usable roles for. OpenAlex data (CC0), fetched 2026-11-25 to 2026-11-30."
+msgstr "Share of research articles with roles for at least one author, in the census and in OpenAlex, by publication year. This is overlap, not accuracy: neither source checks the other. OpenAlex counts only where its author count matches the census, so the gap is statements the census reads that OpenAlex has no usable roles for. OpenAlex data (CC0), fetched from {date}."
 
 msgid "censusSeriesCensus"
 msgstr "Census"

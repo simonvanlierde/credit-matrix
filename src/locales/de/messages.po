@@ -1442,7 +1442,7 @@ msgid "censusCompareTitle"
 msgstr "OpenAlex neben dem Zensus"
 
 msgid "censusCompareCaption"
-msgstr "Anteil der Forschungsartikel mit Rollen für mindestens eine Autorin oder einen Autor, im Zensus und in OpenAlex, nach Erscheinungsjahr. Das ist Überschneidung, keine Genauigkeit: Keine Quelle prüft die andere. OpenAlex zählt nur, wenn die Zahl der Autor:innen mit dem Zensus übereinstimmt; die Lücke sind Erklärungen, die der Zensus liest und für die OpenAlex keine brauchbaren Rollen hat. OpenAlex-Daten (CC0), abgerufen vom 25.11.2026 bis 30.11.2026."
+msgstr "Anteil der Forschungsartikel mit Rollen für mindestens eine Autorin oder einen Autor, im Zensus und in OpenAlex, nach Erscheinungsjahr. Das ist Überschneidung, keine Genauigkeit: Keine Quelle prüft die andere. OpenAlex zählt nur, wenn die Zahl der Autor:innen mit dem Zensus übereinstimmt; die Lücke sind Erklärungen, die der Zensus liest und für die OpenAlex keine brauchbaren Rollen hat. OpenAlex-Daten (CC0), abgerufen ab {date}."
 
 msgid "censusSeriesCensus"
 msgstr "Zensus"

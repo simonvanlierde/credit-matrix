@@ -193,8 +193,9 @@ the bulk files, which are restricted: never upload it.
 
 `census aggregate` writes the counts the app's census page shows to `public/data/census.json` (about
 10 KB, committed): research articles and those with roles per year, roles per author, styles per
-year, articles with OpenAlex roles per year (when `openalex_assignments` exists), fields and the 20 largest publishers in the last full year, the share of authors with roles
-holding each role by byline place. Groups under 1,000 articles are left out, and the years start at the first with 1,000
+year, articles with OpenAlex roles per year (when `census openalex` has fetched), fields and the
+20 largest publishers in the last full year, the share of authors with roles holding each role by
+byline place. Groups under 1,000 articles are left out, and the years start at the first with 1,000
 articles with roles. The last full year is the one before the newest year with 1,000 articles. It
 is CC0, holds no names and no article rows, and records the snapshot, dataset version, code
 commit, parser hash, encoder run and OpenAlex sources date. Like `export`, it refuses an incomplete database unless given `--partial`.

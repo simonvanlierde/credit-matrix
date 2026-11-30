@@ -26,10 +26,10 @@ _RESEARCH = "a.article_type = 'research-article' AND a.style NOT IN ('error', 'm
 
 QUERIES = {
     # OpenAlex roles count only for articles whose author count matches the census: `census openalex` writes
-    # no other rows. This is overlap with the census, never a check of either.
+    # no other rows. with_openalex is a subset of with_roles: overlap with the census, never a check of either.
     "years": f"""
         SELECT a.year, count(*) AS articles, count(*) FILTER (a.n_authors_with_roles > 0) AS with_roles,
-               count(*) FILTER (o.pmcid IS NOT NULL) AS with_openalex,
+               count(*) FILTER (a.n_authors_with_roles > 0 AND o.pmcid IS NOT NULL) AS with_openalex,
                count(*) FILTER (a.n_authors_with_roles > 0 AND a.style <> 'none') AS with_credit,
                round(sum(r.n) / nullif(sum(a.n_authors_with_roles), 0), 2) AS roles_per_author
         FROM census_articles a LEFT JOIN (SELECT pmcid, count(*) AS n FROM census_roles GROUP BY pmcid) r USING (pmcid)
@@ -90,8 +90,9 @@ def aggregate(
             f"{units_finished}/{units_total} units finished, fields {'built' if fielded else 'missing'}:"
             " finish the run and `census fields`, or aggregate with --partial"
         )
-    has_openalex = bool(store.one(con, "SELECT 1 FROM duckdb_tables() WHERE table_name = 'openalex_assignments'"))
     meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+    # Only `census openalex` writes this key; `openalex_assignments` can exist empty without a fetch.
+    has_openalex = "openalex_roles_fetched" in meta
     # The newest year is still being published, so per-field and per-publisher shares use the one before.
     # Newest by volume, not max(year): a few articles dated ahead must not move it.
     (newest,) = store.one(
@@ -119,6 +120,7 @@ def aggregate(
         "license": LICENSE,
         "code_commit": commit(),
         "openalex_sources": meta.get("openalex_sources"),
+        "openalex_roles_fetched": meta.get("openalex_roles_fetched"),
         "parser": meta.get("parser"),
         "encoder": meta.get("encoder"),
         "complete": complete,

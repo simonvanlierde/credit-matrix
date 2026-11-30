@@ -90,17 +90,28 @@ def test_aggregate_counts_without_names(db, tmp_path):
 def test_aggregate_counts_articles_with_openalex_roles(db, tmp_path):
     con = store.connect(db)
     con.execute("CREATE TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)")
-    # PMC1 has two authors' rows and counts once; PMC2 has none in the census but OpenAlex has roles.
+    con.execute("INSERT INTO meta VALUES ('openalex_roles_fetched', '2026-11-26')")
+    # PMC1 has two authors' rows and counts once; PMC2 has none in the census, so OpenAlex's roles do not count.
     con.execute(
         "INSERT INTO openalex_assignments VALUES ('PMC1', 1, 'software'), ('PMC1', 2, 'validation'), ('PMC2', 1, 'software')"
     )
     con.close()
     data = run(db, tmp_path / "census.json", min_articles=1)
     assert [(y["year"], y["with_roles"], y["with_openalex"]) for y in data["years"]] == [
-        (2023, 1, 2),
+        (2023, 1, 1),
         (2024, 2, 0),
         (2025, 0, 0),
     ]
+    assert data["openalex_roles_fetched"] == "2026-11-26"
+
+
+def test_aggregate_omits_openalex_without_a_fetch(db, tmp_path):
+    con = store.connect(db)
+    con.execute("CREATE TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)")
+    con.close()
+    data = run(db, tmp_path / "census.json", min_articles=1)
+    assert all("with_openalex" not in y for y in data["years"])
+    assert data["openalex_roles_fetched"] is None
 
 
 def test_aggregate_fields_publishers_and_floors(db, tmp_path):

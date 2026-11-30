@@ -212,7 +212,10 @@ export function CensusDashboard({ data }: { data: CensusData }) {
           />
         </Section>
 
-        <Section title={t("censusCompareTitle")} caption={t("censusCompareCaption")}>
+        <Section
+          title={t("censusCompareTitle")}
+          caption={t("censusCompareCaption", { date: data.openalex_roles_fetched ?? "" })}
+        >
           <p className="mb-2 flex gap-x-5 text-xs text-on-surface-variant">
             <span className="inline-flex items-center gap-1.5">
               <svg aria-hidden="true" width="18" height="4">

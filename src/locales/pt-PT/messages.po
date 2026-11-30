@@ -1442,7 +1442,7 @@ msgid "censusCompareTitle"
 msgstr "OpenAlex ao lado do censo"
 
 msgid "censusCompareCaption"
-msgstr "Proporção de artigos de investigação com funções para pelo menos um autor, no censo e no OpenAlex, por ano de publicação. É sobreposição, não exatidão: nenhuma fonte verifica a outra. O OpenAlex só conta quando o seu número de autores coincide com o do censo, pelo que a diferença são declarações que o censo lê e para as quais o OpenAlex não tem funções utilizáveis. Dados do OpenAlex (CC0), obtidos de 2026-11-25 a 2026-11-30."
+msgstr "Proporção de artigos de investigação com funções para pelo menos um autor, no censo e no OpenAlex, por ano de publicação. É sobreposição, não exatidão: nenhuma fonte verifica a outra. O OpenAlex só conta quando o seu número de autores coincide com o do censo, pelo que a diferença são declarações que o censo lê e para as quais o OpenAlex não tem funções utilizáveis. Dados do OpenAlex (CC0), obtidos a partir de {date}."
 
 msgid "censusSeriesCensus"
 msgstr "Censo"
