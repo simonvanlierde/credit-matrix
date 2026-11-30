@@ -823,3 +823,28 @@ def test_a_name_with_fewer_given_names_or_another_middle_initial_spelling_still_
         (2, "validation"),
         (3, "methodology"),
     }
+
+
+def test_a_bracketed_name_joins_only_when_its_initials_follow_the_equal_initials():
+    authors = [Author("Anna", "Brown"), Author("Dara", "Evans")]
+    text = "Software: D.E. (A.B.). Validation: A.B."
+    assert parse_statement(text, authors).assignments == {(1, "software"), (0, "validation")}
+    text = "Software, D.E. (Anna Brown)"
+    assert parse_statement(text, authors).assignments == {(1, "software")}
+
+
+def test_a_shorter_name_that_fits_a_compound_surname_of_another_author_stays_unresolved():
+    for authors, text in [
+        ([Author("Ana Maria", "Silva"), Author("Ana", "Silva Costa")], "Ana Silva: software"),
+        ([Author("Liam Paul", "Reyes"), Author("Liam", "Paul Reyes")], "Liam Reyes: software"),
+    ]:
+        assert parse_statement(text, authors).assignments == set()
+
+
+def test_long_runs_of_dots_and_brackets_parse_quickly():
+    import time
+
+    authors = [Author("Ana " + "." * 5000 + "x", "Silva"), Author("Dara", "Evans")]
+    start = time.perf_counter()
+    parse_statement("A. " * 5000 + ". (" * 5000, authors)
+    assert time.perf_counter() - start < 2

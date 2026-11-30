@@ -209,6 +209,13 @@ def _mask(text: str, spans: list[tuple[int, int]]) -> str:
     return "".join([*parts, text[at:]])
 
 
+def _one_surname_word(author: Author) -> set[str]:
+    """Given names with a single word of a compound surname: "Ana Silva" for "Ana Silva Costa". Only used to
+    keep a shorter spelling of another author from claiming the same text."""
+    parts = author.surname.split()
+    return {clean(f"{author.given} {w}") for w in parts} if len(parts) > 1 and author.given else set()
+
+
 def _shorter_names(author: Author) -> set[str]:
     """Full names that leave out some given names or write a middle initial with or without its dot:
     "Eman Younis" and "Anneloes E. Bohte" for "Eman M. G. Younis" and "Anneloes E Bohte". Matched in any case,
@@ -262,6 +269,13 @@ def _opens_with_name(lead_in: str) -> bool:
     return _CAPITAL_RE.search(lead_in, start, colon) is not None
 
 
+def _bracket_name_of(initials: str, name: str) -> bool:
+    """Whether `name` is a full name whose initials are `initials`: "G.M." and "Giovanni Messina"."""
+    words = name.split()
+    letters = "".join(c for c in initials if c.isalpha())
+    return len(words) > 1 and "".join(w[0] for w in words).casefold() == letters.casefold()
+
+
 def _bounded(text: str, start: int, end: int) -> bool:
     """No word character on either side of text[start:end], nor an initial and a dot or dash before it:
     "M. Li" is not inside "X.M. Li" or "X. - M. Li"."""
@@ -311,7 +325,7 @@ def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]]) -> 
         if before.islower() or before in ")]":
             ends.append(m.start())
     ordered = mentions
-    for (_, end, kind, _), (start, nend, next_kind, _) in pairwise(ordered):
+    for (pstart, end, kind, _), (start, nend, next_kind, _) in pairwise(ordered):
         if kind != "A":
             continue
         gap = text[end - 1 : start]
@@ -323,7 +337,7 @@ def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]]) -> 
             after = gap.partition(".")[2]
             if next((c for c in after if c.isalnum()), "").islower() and _NEW_CLAUSE_WORD_RE.search(after) is None:
                 continue
-        elif re.search(r"[,;]|\band\b", gap) or gap == ". (":
+        elif re.search(r"[,;]|\band\b", gap) or (gap == ". (" and _bracket_name_of(text[pstart:end], text[start:nend])):
             # "A.B. Methodology" ends a role-first clause; "EF. AB is the guarantor" starts a new sentence,
             # unless a comma, semicolon or "and" joins the two authors ("C.D. and E.F."), or the second is
             # the full name in brackets that tells apart equal initials ("G.M. (Giovanni Messina)", MDPI).
@@ -423,7 +437,10 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
         for v in _shorter_names(a):
             if (key := (_lower(v), True)) not in variants:
                 shorter.setdefault(key, set()).add(i)
-    variants.update(shorter)
+    # Nor may it equal a shortened form of another author's compound surname: "Ana Silva" for "Ana Maria" Silva
+    # and "Ana" "Silva Costa" stays unresolved.
+    blocked = {_lower(v) for a in authors for v in _one_surname_word(a)}
+    variants.update({k: h for k, h in shorter.items() if k[0] not in blocked})
     lower = _lower(text)
     for (needle, any_case), hits in sorted(variants.items(), key=lambda kv: ("," in kv[0][0], -len(kv[0][0]), kv[0])):
         spans = [(start, start + len(needle)) for start in _find(lower if any_case else text, needle, text)]

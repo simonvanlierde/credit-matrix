@@ -345,6 +345,27 @@ describe("clause ends and initials", () => {
     ]);
   });
 
+  it("joins a bracketed name only when its initials follow the equal initials", () => {
+    const authors = [author("Anna", "Brown"), author("Dara", "Evans")];
+    expect(pairsOf("Software: D.E. (A.B.). Validation: A.B.", authors)).toEqual([
+      [0, "validation"],
+      [1, "software"],
+    ]);
+    expect(pairsOf("Software, D.E. (Anna Brown)", authors)).toEqual([[1, "software"]]);
+  });
+
+  it("leaves a shorter name that fits a compound surname of another author unresolved", () => {
+    expect(pairsOf("Ana Silva: software", [author("Ana Maria", "Silva"), author("Ana", "Silva Costa")])).toEqual([]);
+    expect(pairsOf("Liam Reyes: software", [author("Liam Paul", "Reyes"), author("Liam", "Paul Reyes")])).toEqual([]);
+  });
+
+  it("parses long runs of dots and brackets quickly", () => {
+    const authors = [author(`Ana ${".".repeat(5000)}x`, "Silva"), author("Dara", "Evans")];
+    const start = performance.now();
+    parseStatement("A. ".repeat(5000) + ". (".repeat(5000), authors);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("ends a clause after all authors, whatever the case", () => {
     expect(pairsOf("Methodology, ALL AUTHORS. Software", THREE)).toEqual([
       [0, "methodology"],

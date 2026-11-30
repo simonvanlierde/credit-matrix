@@ -414,6 +414,29 @@ function maskRanges(text: string, ranges: readonly (readonly [number, number, ..
   return out + text.slice(at);
 }
 
+/** Whether `name` is a full name whose initials are `initials`: "G.M." and "Giovanni Messina". */
+function bracketNameOf(initials: string, name: string): boolean {
+  const words = name.split(/\s+/u).filter(Boolean);
+  const first = (w: string) => [...w][0] ?? "";
+  return (
+    words.length > 1 &&
+    words.map(first).join("").toLowerCase() ===
+      [...initials]
+        .filter((c) => /\p{L}/u.test(c))
+        .join("")
+        .toLowerCase()
+  );
+}
+
+/**
+ * Given names with a single word of a compound surname: "Ana Silva" for "Ana Silva Costa". Only used to keep a
+ * shorter spelling of another author from claiming the same text.
+ */
+function oneSurnameWord(author: StatementAuthor): string[] {
+  const parts = author.surname.split(/\s+/u).filter(Boolean);
+  return parts.length > 1 && author.given ? parts.map((w) => clean(`${author.given} ${w}`)) : [];
+}
+
 /**
  * Full names that leave out some given names or write a middle initial with or without its dot: "Eman Younis"
  * and "Anneloes E. Bohte" for "Eman M. G. Younis" and "Anneloes E Bohte". Matched in any case, and only where
@@ -422,9 +445,15 @@ function maskRanges(text: string, ranges: readonly (readonly [number, number, ..
 function shorterNames(author: StatementAuthor): Set<string> {
   const words = author.given.split(/\s+/u).filter(Boolean);
   if (words.length < 2 || !author.surname) return new Set();
-  const letters = (w: string) => [...w.replace(/\.+$/u, "")].length;
+  // A loop, not /\.+$/: that regex is quadratic on a long run of dots followed by another character.
+  const trimDots = (w: string) => {
+    let end = w.length;
+    while (end > 0 && w[end - 1] === ".") end -= 1;
+    return w.slice(0, end);
+  };
+  const letters = (w: string) => [...trimDots(w)].length;
   const dotted = words.map((w) => ([...w].length === 1 && /\p{L}/u.test(w) ? `${w}.` : w)).join(" ");
-  const bare = words.map((w) => (letters(w) === 1 ? w.replace(/\.+$/u, "") : w)).join(" ");
+  const bare = words.map((w) => (letters(w) === 1 ? trimDots(w) : w)).join(" ");
   const givens = new Set([dotted, bare]);
   if (letters(words[0] as string) > 1) givens.add(words[0] as string);
   const own = clean(`${author.given} ${author.surname}`.trim());
@@ -533,7 +562,7 @@ function clauseEnds(text: string, mentions: readonly Mention[]): number[] {
   }
   const ordered = mentions;
   for (let i = 1; i < ordered.length; i += 1) {
-    const [, end, kind] = ordered[i - 1] as Mention;
+    const [prevStart, end, kind] = ordered[i - 1] as Mention;
     if (kind !== "A") continue;
     const [start, nextEnd, nextKind] = ordered[i] as Mention;
     const gap = text.slice(end - 1, start);
@@ -550,7 +579,7 @@ function clauseEnds(text: string, mentions: readonly Mention[]): number[] {
       // ". " between them were one token before they were split ("M.S.B. D.K.; ..."), unless a verb follows
       // the second ("H.M. R.L. wrote ..." starts a sentence).
       JOINED_RE.test(gap) ||
-      gap === ". (" ||
+      (gap === ". (" && bracketNameOf(text.slice(prevStart, end), text.slice(start, nextEnd))) ||
       (gap === ". " && text[start + 1] === "." && !VERB_NEXT_RE.test(text.slice(nextEnd)))
     ) {
       continue;
@@ -694,9 +723,12 @@ export function parseStatement(statement: string, authorList: readonly Statement
   });
   // A shorter spelling is no author's own full name: "Wei Li" stays Wei Li though "Wei Xi Li" shortens to it.
   const own = new Set(variants.keys());
+  // Nor may it equal a shortened form of another author's compound surname: "Ana Silva" for "Ana Maria" Silva
+  // and "Ana" "Silva Costa" stays unresolved.
+  const blocked = new Set(authors.flatMap((a) => oneSurnameWord(a).map(lower)));
   authors.forEach((a, i) => {
     for (const v of shorterNames(a)) {
-      if (!own.has(`1${lower(v)}`)) add(lower(v), true, i);
+      if (!own.has(`1${lower(v)}`) && !blocked.has(lower(v))) add(lower(v), true, i);
     }
   });
   const sortKey = (v: { needle: string; anyCase: boolean }) =>
