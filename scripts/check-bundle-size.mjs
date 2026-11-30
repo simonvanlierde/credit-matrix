@@ -172,7 +172,7 @@ if (!existsSync(basePath)) {
   console.log("check-bundle-size: no .bundle-sizes.base.json, so no growth check.");
   process.exit(0);
 }
-const base = JSON.parse(readFileSync(basePath, "utf8"));
+const base = JSON.parse(readFileSync(basePath, "utf8")) ?? {};
 const rows = Object.entries(measured).map(([label, bytes]) => {
   const before = base[label];
   const grown = before === undefined ? 0 : bytes - before;
@@ -190,7 +190,7 @@ if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMM
 const grownTooMuch = rows.filter(({ over }) => over).map(({ label }) => label);
 if (grownTooMuch.length && process.env.BUNDLE_GROWTH_OK !== "1") {
   console.error(
-    `check-bundle-size: ${grownTooMuch.join(", ")} grew by more than ${GROWTH_SHARE * 100}% and ${kb(GROWTH_MIN_BYTES)} against main. Find what grew; if it is meant to, add the bundle-growth label and re-run.`,
+    `check-bundle-size: ${grownTooMuch.join(", ")} grew by more than ${GROWTH_SHARE * 100}% and ${kb(GROWTH_MIN_BYTES)} against main. Find what grew; if it is meant to, add the bundle-growth label and re-run. If main's build for this pull request's base was still running, re-run once it finishes.`,
   );
   process.exit(1);
 }

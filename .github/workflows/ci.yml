@@ -447,19 +447,26 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # The sizes of main's latest build, so a pull request that grows a bundle by more than the
-      # growth check allows fails here. Labels are read live: a re-run after adding bundle-growth
+      # The sizes of main's build at the pull request's base commit (or main's latest, when that
+      # build is gone), so a pull request that grows a bundle by more than the growth check allows
+      # fails here. Labels are read live: a re-run after adding bundle-growth
       # would otherwise see the labels of the event that started the run.
       - name: Fetch main's bundle sizes
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          for id in $(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -e push -L 5 --json databaseId -q '.[].databaseId'); do
+          base_runs=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -c "$BASE_SHA" -e push -L 1 --json databaseId -q '.[].databaseId')
+          for id in $base_runs $(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -e push -L 5 --json databaseId -q '.[].databaseId'); do
             gh run download "$id" -R "$GITHUB_REPOSITORY" -n bundle-sizes -D "$RUNNER_TEMP/base" && break
           done
-          if [[ -f $RUNNER_TEMP/base/.bundle-sizes.json ]]; then cp "$RUNNER_TEMP/base/.bundle-sizes.json" .bundle-sizes.base.json; fi
+          if [[ -f $RUNNER_TEMP/base/.bundle-sizes.json ]]; then
+            cp "$RUNNER_TEMP/base/.bundle-sizes.json" .bundle-sizes.base.json
+          else
+            echo "::notice::No bundle sizes from a recent main build (none yet, or all older than 90 days), so the growth check skips."
+          fi
           if ! labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels -q '.labels[].name'); then
             echo "::warning::Could not read this pull request's labels, so bundle-growth is not seen."
           elif grep -qx bundle-growth <<<"$labels"; then
