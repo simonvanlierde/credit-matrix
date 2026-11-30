@@ -24,6 +24,7 @@ CC_BY_MIXED = "CC-BY-4.0 AND CC-BY-3.0 AND CC-BY-2.0 AND CC0-1.0"
 OUTPUTS = {
     "articles": ("articles.parquet", "CC0-1.0", "CC0 1.0"),
     "assignments": ("assignments.parquet", "CC0-1.0", "CC0 1.0"),
+    "openalex_assignments": ("openalex_assignments.parquet", "CC0-1.0", "CC0 1.0"),
     "statements": ("statements.parquet", CC_BY_MIXED, "CC BY 4.0, each row keeps its article's licence"),
     "meta": ("meta.json", "CC0-1.0", "CC0 1.0"),
     "readme": ("README.md", "CC0-1.0", "CC0 1.0"),
