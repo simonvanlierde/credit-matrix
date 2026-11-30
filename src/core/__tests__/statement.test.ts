@@ -339,6 +339,40 @@ describe("clause ends and initials", () => {
       [0, "validation"],
       [1, "software"],
     ]);
+    expect(pairsOf("A.C. (Ana Coles): Software; A.C.: Validation", authors)).toEqual([
+      [0, "validation"],
+      [1, "software"],
+    ]);
+  });
+
+  it.each(["(Ana Coles", "[Ana Coles)"])("keeps the initials when the bracketed name is incomplete (%s)", (name) => {
+    const authors = [author("Ann", "Clark"), author("Ana B.", "Coles")];
+    expect(pairsOf(`Software, A.C. ${name}. Validation, A.C.`, authors)).toEqual([
+      [0, "software"],
+      [0, "validation"],
+    ]);
+  });
+
+  it("continues a list of supervisors after a bracketed name", () => {
+    const authors = [author("Ann", "Clark"), author("Ana B.", "Coles"), author("Ada", "Lovelace")];
+    expect(pairsOf("Ann Clark wrote software under the supervision of A.C. (Ana Coles) and A.L.", authors)).toEqual([
+      [0, "software"],
+      [1, "supervision"],
+      [2, "supervision"],
+    ]);
+  });
+
+  it("does not treat a one-word group name in brackets as an expansion of initials", () => {
+    const authors = [author("Sylvia", ""), { given: "", surname: "Sade", group: true }];
+    expect(pairsOf("Software, S. (Sade). Validation, S.", authors)).toEqual([
+      [0, "software"],
+      [0, "validation"],
+    ]);
+  });
+
+  it("keeps spaced initials together when they identify one author", () => {
+    const authors = [author("Rita", "Lopez"), author("René", ""), author("Leo", "")];
+    expect(pairsOf("R. L.: Software", authors)).toEqual([[0, "software"]]);
   });
 
   it("matches the initials of a hyphenated surname to a bracketed name", () => {
@@ -363,6 +397,27 @@ describe("clause ends and initials", () => {
       [2, "validation"],
       [3, "methodology"],
     ]);
+  });
+
+  it("matches a bare middle initial to a name with trailing dots", () => {
+    const authors = [author("Anneloes E.", "Bohte"), author("Mari Q...", "Reed")];
+    expect(pairsOf("Anneloes E Bohte: software. Mari Q Reed: validation.", authors)).toEqual([
+      [0, "software"],
+      [1, "validation"],
+    ]);
+  });
+
+  it("does not shorten multiple given initials to one", () => {
+    const authors = [author("E M", "Chen")];
+    expect(pairsOf("E Chen: software. E. Chen: validation.", authors)).toEqual([]);
+  });
+
+  it("preserves a period in a given-name abbreviation longer than one letter", () => {
+    expect(pairsOf("Mary St John: software", [author("Mary St.", "John")])).toEqual([]);
+  });
+
+  it("does not infer a full name for a row without a surname", () => {
+    expect(pairsOf("ada: software", [author("Ada M", "")])).toEqual([]);
   });
 
   it("joins a bracketed name only when its initials follow the equal initials", () => {
