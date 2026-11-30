@@ -17,7 +17,8 @@ import { gzipSync } from "node:zlib";
 // Measured 2026-11-26: 449.7 kB with the statement review's model checks and their strings.
 // Measured 2026-11-26: 456.9 kB with group contributors: their editor, exporters and strings.
 // Measured 2026-11-30: 458.5 kB with marked 18.2.1.
-const LIMIT_GZIP = 460_000;
+// Measured 2026-11-30: 460.9 kB with the WebMCP registrar and the import path it shares with the dialog.
+const LIMIT_GZIP = 462_000;
 // Measured 2026-11-16: 5.4 kB for docs navigation, tool links, section outlines read from the
 // prerendered HTML, and live examples. Markdown stays prerendered.
 const DOCS_LIMIT_GZIP = 6_000;
@@ -35,6 +36,8 @@ const PRECACHE_LIMIT = 4_400_000;
 // The statement reader's worker (the onnxruntime-web glue and a BPE tokenizer), loaded only when someone asks
 // for the model, never at install. Measured 2026-11-26: 28.2 kB gzip (142.9 kB with transformers.js).
 const READER_LIMIT_GZIP = 35_000;
+// WebMCP tool registration, loaded only when the browser has a model context. Measured 2026-11-30: 3.2 kB gzip.
+const WEBMCP_LIMIT_GZIP = 5_000;
 // The w8 model it downloads from the Hugging Face Hub, as census/model.json records it (the worker refuses a
 // file of another size or hash). Measured 2026-11-26: 75.2 MB; int8 is 70.0 MB, fp32 275 MB.
 const MODEL_LIMIT = 80_000_000;
@@ -66,11 +69,13 @@ const docsFiles = new Set(
 );
 const docs = ({ name }) => docsFiles.has(name);
 const reader = ({ name }) => name.startsWith("statement-reader.worker-");
+const webmcp = ({ name }) => name.startsWith("webmcp-");
 for (const [label, limit, group] of [
-  ["app", LIMIT_GZIP, files.filter((file) => !(figure(file) || docs(file) || reader(file)))],
+  ["app", LIMIT_GZIP, files.filter((file) => !(figure(file) || docs(file) || reader(file) || webmcp(file)))],
   ["figure exporter", FIGURE_LIMIT_GZIP, files.filter(figure)],
   ["docs", DOCS_LIMIT_GZIP, files.filter(docs)],
   ["statement reader", READER_LIMIT_GZIP, files.filter(reader)],
+  ["webmcp", WEBMCP_LIMIT_GZIP, files.filter(webmcp)],
 ]) {
   const gzip = group.reduce((n, { bytes }) => n + gzipSync(bytes, { level: 9 }).length, 0);
   console.log(`check-bundle-size: ${label}: ${kb(gzip)} gzip (limit ${kb(limit)})`);

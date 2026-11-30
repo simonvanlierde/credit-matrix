@@ -18,7 +18,7 @@ import {
   resolveLocaleTag,
 } from "./credit-i18n/index";
 import { loadUiCatalog, makeUiTranslator } from "./credit-i18n/ui-strings";
-import { CREDIT_ROLES } from "./credit-roles";
+import { CREDIT_ROLES, rolesPayload } from "./credit-roles";
 import { toCodemeta } from "./export/codemeta";
 import { toCrossrefContributors } from "./export/crossref";
 import { toCsv } from "./export/csv";
@@ -289,7 +289,7 @@ export async function run(argv: string[]): Promise<string | Uint8Array> {
   }
   if (command === "roles") {
     if (!values.json) return CREDIT_ROLES.map((role) => role.name).join("\n");
-    return JSON.stringify({ schema_version: 1, roles: CREDIT_ROLES }, null, 2);
+    return JSON.stringify(rolesPayload(), null, 2);
   }
   // Other commands ignore a flag they do not use, but --json there would promise JSON and print text.
   if (values.json) throw new UsageError(`${command} has no --json output; only roles does.`);
