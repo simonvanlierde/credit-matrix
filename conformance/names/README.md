@@ -27,9 +27,9 @@ Family-first and unspaced CJK cases supply explicit parts. The corpus does not a
 infer family order from an ambiguous string. Matrix keeps its existing suffix convention;
 citesync folds CFF's `name-suffix` into the CodeMeta family name. These are different contracts.
 
-`real-names-v1.json` holds the 470 author names of the 66 CC BY articles in
+`real-names-v1.json` holds the 470 personal names from the 66 CC BY articles in
 `census/tests/corpus.jsonl`, as the publishers marked them up in JATS, with each article's PMC id
-and licence for attribution. It measures a splitter on real names: CRediT Matrix's parser must find
+and licence for attribution. It excludes one study-group name. CRediT Matrix's parser must find
 at least 98% of the family names. About 2% of real names are a compound family name not led by a
 particle ("Scalize de Oliveira"), which no splitter can tell from the display string.
 

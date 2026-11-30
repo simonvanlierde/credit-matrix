@@ -1,6 +1,7 @@
 // biome-ignore-all lint/correctness/noNodejsModules: the shared conformance corpus lives on disk.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { suffixOf } from "../export/xml";
 import { createAuthor, fromJson, NAME_PARTICLES, NAME_SUFFIXES, normalizeRoster, toJson } from "../index";
 import { parseNameParts } from "../parse-authors";
 
@@ -35,6 +36,7 @@ describe("shared structured-name corpus", () => {
         row.given.replace(/\./g, ""),
         row.family,
       ]);
+      expect(suffixOf(createAuthor(row.display))).toBe(row.suffix);
     });
   }
   it("finds the family name of at least 98% of real names", () => {
