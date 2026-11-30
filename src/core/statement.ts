@@ -415,6 +415,23 @@ function maskRanges(text: string, ranges: readonly (readonly [number, number, ..
 }
 
 /**
+ * Full names that leave out some given names or write a middle initial with or without its dot: "Eman Younis"
+ * and "Anneloes E. Bohte" for "Eman M. G. Younis" and "Anneloes E Bohte". Matched in any case, and only where
+ * no author's full name is the same (see `parseStatement`).
+ */
+function shorterNames(author: StatementAuthor): Set<string> {
+  const words = author.given.split(/\s+/u).filter(Boolean);
+  if (words.length < 2 || !author.surname) return new Set();
+  const letters = (w: string) => [...w.replace(/\.+$/u, "")].length;
+  const dotted = words.map((w) => ([...w].length === 1 && /\p{L}/u.test(w) ? `${w}.` : w)).join(" ");
+  const bare = words.map((w) => (letters(w) === 1 ? w.replace(/\.+$/u, "") : w)).join(" ");
+  const givens = new Set([dotted, bare]);
+  if (letters(words[0] as string) > 1) givens.add(words[0] as string);
+  const own = clean(`${author.given} ${author.surname}`.trim());
+  return new Set([...givens].map((g) => clean(`${g} ${author.surname}`)).filter((v) => v !== own));
+}
+
+/**
  * Full names, matched in any case: "Ann Smith", "Smith Ann", "Smith, Ann". And initials forms,
  * matched as written: Vancouver style "Smith AB" / "Smith A.B." / "Smith, A.B.", initials first
  * "AB Smith" / "A.B. Smith", and hyphenated given names as "Kim J-H" or "J.-H. Kim".
@@ -528,10 +545,12 @@ function clauseEnds(text: string, mentions: readonly Mention[]): number[] {
       if (/^[^\p{L}\p{N}]*\p{Lowercase}/u.test(after) && !NEW_CLAUSE_WORD_RE.test(after)) continue;
     } else if (
       // "A.B. Methodology" ends a role-first clause; "EF. AB is the guarantor" starts a new sentence,
-      // unless a comma, semicolon or "and" joins the two authors ("C.D. and E.F."). Two initials with only
+      // unless a comma, semicolon or "and" joins the two authors ("C.D. and E.F."), or the second is the full
+      // name in brackets that tells apart equal initials ("G.M. (Giovanni Messina)", MDPI). Two initials with only
       // ". " between them were one token before they were split ("M.S.B. D.K.; ..."), unless a verb follows
       // the second ("H.M. R.L. wrote ..." starts a sentence).
       JOINED_RE.test(gap) ||
+      gap === ". (" ||
       (gap === ". " && text[start + 1] === "." && !VERB_NEXT_RE.test(text.slice(nextEnd)))
     ) {
       continue;
@@ -672,6 +691,13 @@ export function parseStatement(statement: string, authorList: readonly Statement
       else add(v, false, i);
     }
     for (const v of short) add(v, false, i);
+  });
+  // A shorter spelling is no author's own full name: "Wei Li" stays Wei Li though "Wei Xi Li" shortens to it.
+  const own = new Set(variants.keys());
+  authors.forEach((a, i) => {
+    for (const v of shorterNames(a)) {
+      if (!own.has(`1${lower(v)}`)) add(lower(v), true, i);
+    }
   });
   const sortKey = (v: { needle: string; anyCase: boolean }) =>
     [v.needle.includes(",") ? 1 : 0, -[...v.needle].length, v.needle, v.anyCase ? 1 : 0] as const;

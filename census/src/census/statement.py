@@ -209,6 +209,19 @@ def _mask(text: str, spans: list[tuple[int, int]]) -> str:
     return "".join([*parts, text[at:]])
 
 
+def _shorter_names(author: Author) -> set[str]:
+    """Full names that leave out some given names or write a middle initial with or without its dot:
+    "Eman Younis" and "Anneloes E. Bohte" for "Eman M. G. Younis" and "Anneloes E Bohte". Matched in any case,
+    and only where no author's full name is the same (see `parse_statement`)."""
+    words = author.given.split()
+    if len(words) < 2 or not author.surname:
+        return set()
+    dotted = " ".join(w + "." if len(w) == 1 and w.isalpha() else w for w in words)
+    bare = " ".join(w.rstrip(".") if len(w.rstrip(".")) == 1 else w for w in words)
+    given = {dotted, bare, *([words[0]] if len(words[0].rstrip(".")) > 1 else [])}
+    return {clean(f"{g} {author.surname}") for g in given} - {clean(author.name)}
+
+
 def _name_variants(author: Author) -> tuple[set[str], set[str]]:
     """Full names, matched in any case: "Ann Smith", "Smith Ann", "Smith, Ann". And initials forms,
     matched as written: Vancouver style "Smith AB" / "Smith A.B." / "Smith, A.B.", initials first
@@ -310,9 +323,10 @@ def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]]) -> 
             after = gap.partition(".")[2]
             if next((c for c in after if c.isalnum()), "").islower() and _NEW_CLAUSE_WORD_RE.search(after) is None:
                 continue
-        elif re.search(r"[,;]|\band\b", gap):
+        elif re.search(r"[,;]|\band\b", gap) or gap == ". (":
             # "A.B. Methodology" ends a role-first clause; "EF. AB is the guarantor" starts a new sentence,
-            # unless a comma, semicolon or "and" joins the two authors ("C.D. and E.F.").
+            # unless a comma, semicolon or "and" joins the two authors ("C.D. and E.F."), or the second is
+            # the full name in brackets that tells apart equal initials ("G.M. (Giovanni Messina)", MDPI).
             continue
         elif gap == ". " and text[start + 1 : start + 2] == "." and not _verb_follows(text, nend):
             # Two initials with only ". " between them were one token before they were split ("M.S.B. D.K.;
@@ -403,6 +417,13 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
             variants.setdefault((_lower(v), True) if " " in v else (v, False), set()).add(i)
         for v in short:
             variants.setdefault((v, False), set()).add(i)
+    # A shorter spelling is no author's own full name: "Wei Li" stays Wei Li though "Wei Xi Li" shortens to it.
+    shorter: dict[tuple[str, bool], set[int]] = {}
+    for i, a in enumerate(authors):
+        for v in _shorter_names(a):
+            if (key := (_lower(v), True)) not in variants:
+                shorter.setdefault(key, set()).add(i)
+    variants.update(shorter)
     lower = _lower(text)
     for (needle, any_case), hits in sorted(variants.items(), key=lambda kv: ("," in kv[0][0], -len(kv[0][0]), kv[0])):
         spans = [(start, start + len(needle)) for start in _find(lower if any_case else text, needle, text)]

@@ -796,3 +796,30 @@ def test_supervisor_list_stops_before_the_next_subject(text):
         (2, "investigation"),
         (3, "writing-original-draft"),
     ]
+
+
+def test_a_full_name_in_brackets_after_equal_initials_names_the_author():
+    # MDPI writes "G.M. (Giovanni Messina)" when two authors share initials.
+    authors = [Author("Gabriella", "Marsala"), Author("Giovanni", "Messina"), Author("Rita", "Pace")]
+    text = "Conceptualization, G.M. (Giovanni Messina) and R.P.; software, G.M. (Gabriella Marsala)."
+    assert parse_statement(text, authors).assignments == {
+        (1, "conceptualization"),
+        (2, "conceptualization"),
+        (0, "software"),
+    }
+
+
+def test_a_name_with_fewer_given_names_or_another_middle_initial_spelling_still_names_the_author():
+    authors = [
+        Author("Eman M. G.", "Younis"),
+        Author("Anneloes E", "Bohte"),
+        Author("Wei", "Li"),
+        Author("Wei Xi", "Li"),
+    ]
+    text = "Eman Younis: supervision. Anneloes E. Bohte: software. Wei Li: validation. Wei Xi Li: methodology."
+    assert parse_statement(text, authors).assignments == {
+        (0, "supervision"),
+        (1, "software"),
+        (2, "validation"),
+        (3, "methodology"),
+    }

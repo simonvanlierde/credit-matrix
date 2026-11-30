@@ -319,6 +319,32 @@ describe("clause ends and initials", () => {
     expect(pairsOf("Conceptualization [lead]. AP: Software.", AUTHORS)).toEqual([[0, "software"]]);
   });
 
+  it("reads a full name in brackets after equal initials as the author", () => {
+    const authors = [author("Gabriella", "Marsala"), author("Giovanni", "Messina"), author("Rita", "Pace")];
+    const text = "Conceptualization, G.M. (Giovanni Messina) and R.P.; software, G.M. (Gabriella Marsala).";
+    expect(pairsOf(text, authors)).toEqual([
+      [0, "software"],
+      [1, "conceptualization"],
+      [2, "conceptualization"],
+    ]);
+  });
+
+  it("reads a name with fewer given names or another middle initial spelling as the author", () => {
+    const authors = [
+      author("Eman M. G.", "Younis"),
+      author("Anneloes E", "Bohte"),
+      author("Wei", "Li"),
+      author("Wei Xi", "Li"),
+    ];
+    const text = "Eman Younis: supervision. Anneloes E. Bohte: software. Wei Li: validation. Wei Xi Li: methodology.";
+    expect(pairsOf(text, authors)).toEqual([
+      [0, "supervision"],
+      [1, "software"],
+      [2, "validation"],
+      [3, "methodology"],
+    ]);
+  });
+
   it("ends a clause after all authors, whatever the case", () => {
     expect(pairsOf("Methodology, ALL AUTHORS. Software", THREE)).toEqual([
       [0, "methodology"],
