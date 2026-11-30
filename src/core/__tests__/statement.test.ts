@@ -322,11 +322,31 @@ describe("clause ends and initials", () => {
   it("reads a full name in brackets after equal initials as the author", () => {
     const authors = [author("Gabriella", "Marsala"), author("Giovanni", "Messina"), author("Rita", "Pace")];
     const text = "Conceptualization, G.M. (Giovanni Messina) and R.P.; software, G.M. (Gabriella Marsala).";
-    expect(pairsOf(text, authors)).toEqual([
+    const withBare = `${text} Validation, G.M.`;
+    expect(pairsOf(withBare, authors)).toEqual([
       [0, "software"],
       [1, "conceptualization"],
       [2, "conceptualization"],
     ]);
+    const { unresolved, unmatched } = parseStatement(withBare, authors);
+    expect(unresolved).toEqual(["G.M."]);
+    expect(unmatched).toEqual([{ token: "G.M.", candidates: [0, 1], roles: ["Validation"] }]);
+  });
+
+  it("gives a bracketed name precedence over the initials", () => {
+    const authors = [author("Ann", "Clark"), author("Ana B.", "Coles")];
+    expect(pairsOf("Software, A.C. (Ana Coles). Validation, A.C.", authors)).toEqual([
+      [0, "validation"],
+      [1, "software"],
+    ]);
+  });
+
+  it("matches the initials of a hyphenated surname to a bracketed name", () => {
+    const authors = [author("Ada M.", "Harper-West"), author("Anna Mae", "Hall-Wright")];
+    expect(run("Software, A.M.H.-W. (Ada M. Harper-West).", authors)).toEqual({
+      pairs: [[0, "software"]],
+      unresolved: [],
+    });
   });
 
   it("reads a name with fewer given names or another middle initial spelling as the author", () => {
@@ -357,6 +377,10 @@ describe("clause ends and initials", () => {
   it("leaves a shorter name that fits a compound surname of another author unresolved", () => {
     expect(pairsOf("Ana Silva: software", [author("Ana Maria", "Silva"), author("Ana", "Silva Costa")])).toEqual([]);
     expect(pairsOf("Liam Reyes: software", [author("Liam Paul", "Reyes"), author("Liam", "Paul Reyes")])).toEqual([]);
+    expect(pairsOf("Ana Silva: software", [author("Ana Maria", "Silva"), author("Ana Julia", "Silva Costa")])).toEqual(
+      [],
+    );
+    expect(pairsOf("Ana Silva: software", [author("Ana Maria", "Silva"), author("Ana", "Silva-Costa")])).toEqual([]);
   });
 
   it("parses long runs of dots and brackets quickly", () => {

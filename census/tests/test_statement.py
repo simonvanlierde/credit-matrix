@@ -802,11 +802,26 @@ def test_a_full_name_in_brackets_after_equal_initials_names_the_author():
     # MDPI writes "G.M. (Giovanni Messina)" when two authors share initials.
     authors = [Author("Gabriella", "Marsala"), Author("Giovanni", "Messina"), Author("Rita", "Pace")]
     text = "Conceptualization, G.M. (Giovanni Messina) and R.P.; software, G.M. (Gabriella Marsala)."
-    assert parse_statement(text, authors).assignments == {
+    parsed = parse_statement(text + " Validation, G.M.", authors)
+    assert parsed.assignments == {
         (1, "conceptualization"),
         (2, "conceptualization"),
         (0, "software"),
     }
+    assert parsed.unresolved == ["G.M."]
+
+
+def test_a_bracketed_name_takes_precedence_over_the_initials():
+    authors = [Author("Ann", "Clark"), Author("Ana B.", "Coles")]
+    parsed = parse_statement("Software, A.C. (Ana Coles). Validation, A.C.", authors)
+    assert parsed.assignments == {(1, "software"), (0, "validation")}
+
+
+def test_a_bracketed_name_matches_initials_of_a_hyphenated_surname():
+    authors = [Author("Ada M.", "Harper-West"), Author("Anna Mae", "Hall-Wright")]
+    parsed = parse_statement("Software, A.M.H.-W. (Ada M. Harper-West).", authors)
+    assert parsed.assignments == {(0, "software")}
+    assert parsed.unresolved == []
 
 
 def test_a_name_with_fewer_given_names_or_another_middle_initial_spelling_still_names_the_author():
@@ -837,6 +852,8 @@ def test_a_shorter_name_that_fits_a_compound_surname_of_another_author_stays_unr
     for authors, text in [
         ([Author("Ana Maria", "Silva"), Author("Ana", "Silva Costa")], "Ana Silva: software"),
         ([Author("Liam Paul", "Reyes"), Author("Liam", "Paul Reyes")], "Liam Reyes: software"),
+        ([Author("Ana Maria", "Silva"), Author("Ana Julia", "Silva Costa")], "Ana Silva: software"),
+        ([Author("Ana Maria", "Silva"), Author("Ana", "Silva-Costa")], "Ana Silva: software"),
     ]:
         assert parse_statement(text, authors).assignments == set()
 

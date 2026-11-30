@@ -416,34 +416,15 @@ function maskRanges(text: string, ranges: readonly (readonly [number, number, ..
 
 /** Whether `name` is a full name whose initials are `initials`: "G.M." and "Giovanni Messina". */
 function bracketNameOf(initials: string, name: string): boolean {
-  const words = name.split(/\s+/u).filter(Boolean);
-  return (
-    words.length > 1 &&
-    words.map(first).join("").toLowerCase() ===
-      [...initials]
-        .filter((c) => /\p{L}/u.test(c))
-        .join("")
-        .toLowerCase()
-  );
+  const words = name.split(/[\s-]+/u).filter(Boolean);
+  const letters = [...initials].filter((c) => /\p{L}/u.test(c)).join("");
+  return words.length > 1 && fold(words.map(first).join("")) === fold(letters);
 }
 
-/**
- * Given names with a single word of a compound surname: "Ana Silva" for "Ana Silva Costa". Only used to keep a
- * shorter spelling of another author from claiming the same text.
- */
-function oneSurnameWord(author: StatementAuthor): string[] {
-  const parts = author.surname.split(/\s+/u).filter(Boolean);
-  return parts.length > 1 && author.given ? parts.map((w) => clean(`${author.given} ${w}`)) : [];
-}
-
-/**
- * Full names that leave out some given names or write a middle initial with or without its dot: "Eman Younis"
- * and "Anneloes E. Bohte" for "Eman M. G. Younis" and "Anneloes E Bohte". Matched in any case, and only where
- * no author's full name is the same (see `parseStatement`).
- */
-function shorterNames(author: StatementAuthor): Set<string> {
-  const words = author.given.split(/\s+/u).filter(Boolean);
-  if (words.length < 2 || !author.surname) return new Set();
+/** Given names as written, with or without dots on initials, or shortened to the first full name. */
+function givenSpellings(given: string): Set<string> {
+  const words = given.split(/\s+/u).filter(Boolean);
+  if (words.length < 2) return new Set([given]);
   // A loop, not /\.+$/: that regex is quadratic on a long run of dots followed by another character.
   const trimDots = (w: string) => {
     let end = w.length;
@@ -453,10 +434,24 @@ function shorterNames(author: StatementAuthor): Set<string> {
   const letters = (w: string) => [...trimDots(w)].length;
   const dotted = words.map((w) => ([...w].length === 1 && /\p{L}/u.test(w) ? `${w}.` : w)).join(" ");
   const bare = words.map((w) => (letters(w) === 1 ? trimDots(w) : w)).join(" ");
-  const givens = new Set([dotted, bare]);
-  if (letters(words[0] as string) > 1) givens.add(words[0] as string);
-  const own = clean(`${author.given} ${author.surname}`.trim());
-  return new Set([...givens].map((g) => clean(`${g} ${author.surname}`)).filter((v) => v !== own));
+  const spellings = new Set([given, dotted, bare]);
+  if (letters(words[0] as string) > 1) spellings.add(words[0] as string);
+  return spellings;
+}
+
+/** Reserve each part of a compound surname so another author cannot claim an ambiguous spelling. */
+function oneSurnameWord(author: StatementAuthor): string[] {
+  const [, , parts] = cachedParts(author);
+  if (parts.length < 2 || !author.given) return [];
+  return [...givenSpellings(author.given)].flatMap((g) => parts.map((w) => clean(`${g} ${w}`)));
+}
+
+/** Full names that leave out some given names or change their dots, e.g. "Eman Younis". */
+function shorterNames(author: StatementAuthor): Set<string> {
+  if (!author.surname) return new Set();
+  const names = new Set([...givenSpellings(author.given)].map((g) => clean(`${g} ${author.surname}`)));
+  names.delete(clean(`${author.given} ${author.surname}`.trim()));
+  return names;
 }
 
 /**
@@ -561,7 +556,7 @@ function clauseEnds(text: string, mentions: readonly Mention[]): number[] {
   }
   const ordered = mentions;
   for (let i = 1; i < ordered.length; i += 1) {
-    const [prevStart, end, kind] = ordered[i - 1] as Mention;
+    const [, end, kind] = ordered[i - 1] as Mention;
     if (kind !== "A") continue;
     const [start, nextEnd, nextKind] = ordered[i] as Mention;
     const gap = text.slice(end - 1, start);
@@ -573,12 +568,10 @@ function clauseEnds(text: string, mentions: readonly Mention[]): number[] {
       if (/^[^\p{L}\p{N}]*\p{Lowercase}/u.test(after) && !NEW_CLAUSE_WORD_RE.test(after)) continue;
     } else if (
       // "A.B. Methodology" ends a role-first clause; "EF. AB is the guarantor" starts a new sentence,
-      // unless a comma, semicolon or "and" joins the two authors ("C.D. and E.F."), or the second is the full
-      // name in brackets that tells apart equal initials ("G.M. (Giovanni Messina)", MDPI). Two initials with only
+      // unless a comma, semicolon or "and" joins the two authors ("C.D. and E.F."). Two initials with only
       // ". " between them were one token before they were split ("M.S.B. D.K.; ..."), unless a verb follows
       // the second ("H.M. R.L. wrote ..." starts a sentence).
       JOINED_RE.test(gap) ||
-      (gap === ". (" && bracketNameOf(text.slice(prevStart, end), text.slice(start, nextEnd))) ||
       (gap === ". " && text[start + 1] === "." && !VERB_NEXT_RE.test(text.slice(nextEnd)))
     ) {
       continue;
@@ -740,6 +733,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
     }
     return 0;
   });
+  const bracketNames = new Map<number, Mention>();
   let lowered = lower(text);
   for (const { needle, anyCase, hits } of ordered) {
     const masked: [number, number][] = [];
@@ -747,7 +741,9 @@ export function parseStatement(statement: string, authorList: readonly Statement
     for (const start of find(anyCase ? lowered : text, needle, text)) {
       const end = start + needle.length;
       if (hits.size === 1) {
-        mentions.push([start, end, "A", [...hits][0] as number]);
+        const mention: Mention = [start, end, "A", [...hits][0] as number];
+        if (original.slice(start - 2, start) === " (" && original[end] === ")") bracketNames.set(start, mention);
+        mentions.push(mention);
       } else {
         mentions.push([
           start,
@@ -775,6 +771,14 @@ export function parseStatement(statement: string, authorList: readonly Statement
   for (const m of text.matchAll(INITIALS_RE)) {
     const token = m[0].trim();
     if (!isUpper(first(token))) continue;
+    // "G.M. (Giovanni Messina)" names one person, even when the bare initials fit someone else.
+    const start = m.index + m[0].length + 2;
+    const bracket = bracketNames.get(start);
+    if (bracket && bracketNameOf(token, original.slice(start, bracket[1]))) {
+      bracket[0] = m.index;
+      bracket[1] += 1;
+      continue;
+    }
     let hits = resolved.get(token);
     if (!hits) {
       hits = initialsCandidates(token, authors);
