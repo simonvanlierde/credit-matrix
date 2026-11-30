@@ -1438,6 +1438,18 @@ msgstr "Adoption over time"
 msgid "censusAdoptionCaption"
 msgstr "Share of research articles with CRediT roles for at least one author, by publication year. {year} is still being published, so its stretch of the line is dashed."
 
+msgid "censusCompareTitle"
+msgstr "OpenAlex beside the census"
+
+msgid "censusCompareCaption"
+msgstr "Share of research articles with roles for at least one author, in the census and in OpenAlex, by publication year. This is overlap, not accuracy: neither source checks the other. OpenAlex counts only where its author count matches the census, so the gap is statements the census reads that OpenAlex has no usable roles for. OpenAlex data (CC0), fetched 2026-11-25 to 2026-11-30."
+
+msgid "censusSeriesCensus"
+msgstr "Census"
+
+msgid "censusSeriesOpenAlex"
+msgstr "OpenAlex"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "Roles per author"
 

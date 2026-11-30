@@ -1438,6 +1438,18 @@ msgstr "採用の推移"
 msgid "censusAdoptionCaption"
 msgstr "少なくとも 1 人の著者に CRediT の役割がある研究論文の割合（出版年別）。{year} 年の論文はまだ出版が続いているため、その区間は破線です。"
 
+msgid "censusCompareTitle"
+msgstr "センサスと OpenAlex の比較"
+
+msgid "censusCompareCaption"
+msgstr "少なくとも 1 人の著者に役割がある研究論文の割合を、センサスと OpenAlex について出版年別に示します。これは重なりであり、正確さではありません。どちらの情報源も他方を検証していません。OpenAlex は著者数がセンサスと一致する場合のみ数えるため、差は、センサスが読み取れる一方で OpenAlex に使える役割がない記述です。OpenAlex のデータ（CC0）、取得日は 2026-11-25 から 2026-11-30。"
+
+msgid "censusSeriesCensus"
+msgstr "センサス"
+
+msgid "censusSeriesOpenAlex"
+msgstr "OpenAlex"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "著者あたりの役割数"
 

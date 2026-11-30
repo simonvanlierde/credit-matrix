@@ -87,6 +87,22 @@ def test_aggregate_counts_without_names(db, tmp_path):
     assert ("conceptualization", "all") not in shares  # PMC4 has two authors
 
 
+def test_aggregate_counts_articles_with_openalex_roles(db, tmp_path):
+    con = store.connect(db)
+    con.execute("CREATE TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)")
+    # PMC1 has two authors' rows and counts once; PMC2 has none in the census but OpenAlex has roles.
+    con.execute(
+        "INSERT INTO openalex_assignments VALUES ('PMC1', 1, 'software'), ('PMC1', 2, 'validation'), ('PMC2', 1, 'software')"
+    )
+    con.close()
+    data = run(db, tmp_path / "census.json", min_articles=1)
+    assert [(y["year"], y["with_roles"], y["with_openalex"]) for y in data["years"]] == [
+        (2023, 1, 2),
+        (2024, 2, 0),
+        (2025, 0, 0),
+    ]
+
+
 def test_aggregate_fields_publishers_and_floors(db, tmp_path):
     with_fields(db)
     data = run(db, tmp_path / "census.json", min_articles=2)

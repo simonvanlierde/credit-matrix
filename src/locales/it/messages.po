@@ -1438,6 +1438,18 @@ msgstr "Adozione nel tempo"
 msgid "censusAdoptionCaption"
 msgstr "Quota di articoli di ricerca con ruoli CRediT per almeno un autore, per anno di pubblicazione. Il {year} è ancora in corso di pubblicazione, perciò il suo tratto di linea è tratteggiato."
 
+msgid "censusCompareTitle"
+msgstr "OpenAlex accanto al censimento"
+
+msgid "censusCompareCaption"
+msgstr "Quota di articoli di ricerca con ruoli per almeno un autore, nel censimento e in OpenAlex, per anno di pubblicazione. È una sovrapposizione, non un’accuratezza: nessuna fonte verifica l’altra. OpenAlex conta solo se il suo numero di autori coincide con quello del censimento, quindi la differenza sono dichiarazioni che il censimento legge e per cui OpenAlex non ha ruoli utilizzabili. Dati OpenAlex (CC0), recuperati dal 2026-11-25 al 2026-11-30."
+
+msgid "censusSeriesCensus"
+msgstr "Censimento"
+
+msgid "censusSeriesOpenAlex"
+msgstr "OpenAlex"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "Ruoli per autore"
 

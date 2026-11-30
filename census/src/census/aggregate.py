@@ -19,15 +19,21 @@ MIN_ARTICLES = 1000
 series also starts at the first year with this many articles with tagged or CRediT-worded roles, which keeps
 out the years before CRediT existed: narrative statements, which the encoder reads into roles, go back further."""
 TOP_PUBLISHERS = 20
+NO_OPENALEX = "(SELECT NULL::VARCHAR AS pmcid WHERE false)"
+"""Stands in for `openalex_assignments` in a database without it: the years then carry no `with_openalex`."""
 
 _RESEARCH = "a.article_type = 'research-article' AND a.style NOT IN ('error', 'missing', 'retry')"
 
 QUERIES = {
+    # OpenAlex roles count only for articles whose author count matches the census: `census openalex` writes
+    # no other rows. This is overlap with the census, never a check of either.
     "years": f"""
         SELECT a.year, count(*) AS articles, count(*) FILTER (a.n_authors_with_roles > 0) AS with_roles,
+               count(*) FILTER (o.pmcid IS NOT NULL) AS with_openalex,
                count(*) FILTER (a.n_authors_with_roles > 0 AND a.style <> 'none') AS with_credit,
                round(sum(r.n) / nullif(sum(a.n_authors_with_roles), 0), 2) AS roles_per_author
         FROM census_articles a LEFT JOIN (SELECT pmcid, count(*) AS n FROM census_roles GROUP BY pmcid) r USING (pmcid)
+             LEFT JOIN (SELECT DISTINCT pmcid FROM {{openalex}}) o USING (pmcid)
         WHERE {_RESEARCH} AND a.year IS NOT NULL GROUP BY a.year HAVING count(*) >= $min ORDER BY a.year""",
     "styles": f"""
         SELECT a.year, a.style, count(*) AS articles FROM census_articles a
@@ -84,6 +90,7 @@ def aggregate(
             f"{units_finished}/{units_total} units finished, fields {'built' if fielded else 'missing'}:"
             " finish the run and `census fields`, or aggregate with --partial"
         )
+    has_openalex = bool(store.one(con, "SELECT 1 FROM duckdb_tables() WHERE table_name = 'openalex_assignments'"))
     meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
     # The newest year is still being published, so per-field and per-publisher shares use the one before.
     # Newest by volume, not max(year): a few articles dated ahead must not move it.
@@ -99,7 +106,8 @@ def aggregate(
         if key == "fields" and not fielded:
             return []
         params = {k: v for k, v in {"year": year, "min": min_articles}.items() if f"${k}" in QUERIES[key]}
-        rel = con.execute(QUERIES[key], params)
+        sql = QUERIES[key].replace("{openalex}", "openalex_assignments" if has_openalex else NO_OPENALEX)
+        rel = con.execute(sql, params)
         columns = [d[0] for d in rel.description]
         return [dict(zip(columns, row, strict=True)) for row in rel.fetchall()]
 
@@ -118,6 +126,9 @@ def aggregate(
         "focus_year": year,
         **{key: rows(key) for key in QUERIES},
     }
+    if not has_openalex:
+        for row in data["years"]:
+            del row["with_openalex"]
     first = min((row["year"] for row in data["years"] if row.pop("with_credit") >= min_articles), default=None)
     data["years"] = [row for row in data["years"] if first is not None and row["year"] >= first]
     years = {row["year"] for row in data["years"]}

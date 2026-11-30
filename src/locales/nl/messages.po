@@ -1438,6 +1438,18 @@ msgstr "Gebruik door de tijd"
 msgid "censusAdoptionCaption"
 msgstr "Aandeel onderzoeksartikelen met CRediT-rollen voor ten minste één auteur, per publicatiejaar. {year} wordt nog gepubliceerd, dus dat stuk van de lijn is gestippeld."
 
+msgid "censusCompareTitle"
+msgstr "OpenAlex naast de census"
+
+msgid "censusCompareCaption"
+msgstr "Aandeel onderzoeksartikelen met rollen voor ten minste één auteur, in de census en in OpenAlex, per publicatiejaar. Dit is overlap, geen nauwkeurigheid: geen van beide bronnen controleert de ander. OpenAlex telt alleen mee als het aantal auteurs met de census overeenkomt, dus het verschil bestaat uit verklaringen die de census leest en waarvoor OpenAlex geen bruikbare rollen heeft. OpenAlex-gegevens (CC0), opgehaald van 2026-11-25 tot 2026-11-30."
+
+msgid "censusSeriesCensus"
+msgstr "Census"
+
+msgid "censusSeriesOpenAlex"
+msgstr "OpenAlex"
+
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rollen per auteur"
 

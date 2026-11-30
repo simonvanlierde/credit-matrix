@@ -78,6 +78,7 @@ export function CensusDashboard({ data }: { data: CensusData }) {
   const yearLabel = (year: number) => (year > partialAfter ? `${year} ${t("censusPartial")}` : year);
   const focus = years.find((y) => y.year === focusYear);
   const adoption = years.map((y) => ({ x: y.year, y: y.with_roles / y.articles }));
+  const openalex = years.map((y) => ({ x: y.year, y: y.with_openalex / y.articles }));
   const perAuthor = years.flatMap((y) => (y.roles_per_author === null ? [] : [{ x: y.year, y: y.roles_per_author }]));
   const total = new Map(years.map((y) => [y.year, y.articles]));
   const styleSeries = Object.fromEntries(
@@ -207,6 +208,50 @@ export function CensusDashboard({ data }: { data: CensusData }) {
               count(y.with_roles),
               pct(y.with_roles / y.articles, 1),
               y.roles_per_author === null ? "–" : format.number(y.roles_per_author),
+            ])}
+          />
+        </Section>
+
+        <Section title={t("censusCompareTitle")} caption={t("censusCompareCaption")}>
+          <p className="mb-2 flex gap-x-5 text-xs text-on-surface-variant">
+            <span className="inline-flex items-center gap-1.5">
+              <svg aria-hidden="true" width="18" height="4">
+                <line x1="0" x2="18" y1="2" y2="2" className="stroke-primary" strokeWidth={2} />
+              </svg>
+              {t("censusSeriesCensus")}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <svg aria-hidden="true" width="18" height="4">
+                <line
+                  x1="0"
+                  x2="18"
+                  y1="2"
+                  y2="2"
+                  className="stroke-on-surface-variant"
+                  strokeWidth={1.5}
+                  strokeDasharray="2 3"
+                />
+              </svg>
+              {t("censusSeriesOpenAlex")}
+            </span>
+          </p>
+          <LineChart
+            points={adoption}
+            compare={openalex}
+            yMax={Math.max(...adoption.map((p) => p.y), ...openalex.map((p) => p.y))}
+            formatY={pct}
+            label={t("censusCompareTitle")}
+            description={`${t("censusSeriesCensus")}: ${trend(adoption, pct)} ${t("censusSeriesOpenAlex")}: ${trend(openalex, pct)}`}
+            partialAfter={partialAfter}
+          />
+          <TableToggle
+            summary={t("censusShowTable")}
+            label={t("censusTableLabel", { chart: t("censusCompareTitle") })}
+            columns={[t("censusYear"), t("censusSeriesCensus"), t("censusSeriesOpenAlex")]}
+            rows={years.map((y) => [
+              yearLabel(y.year),
+              pct(y.with_roles / y.articles, 1),
+              pct(y.with_openalex / y.articles, 1),
             ])}
           />
         </Section>
