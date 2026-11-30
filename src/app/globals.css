@@ -770,6 +770,12 @@ html[data-welcome-skip] dialog[data-first-run]:not([open]) {
   animation: guide-pulse 1.6s var(--ease-out, ease-out) 3;
 }
 
+/* The sheet toggle sits in the screen corner, where an outer ring would be cut off. */
+:root[data-guide="copy"] #inspector [data-guide-target="copy"][aria-expanded] {
+  outline-offset: -4px;
+  animation: none;
+}
+
 @keyframes guide-pulse {
   70% {
     outline-color: transparent;

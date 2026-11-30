@@ -97,4 +97,7 @@ it("rings the toggle for the guide's Copy step only while the sheet hides Copy s
   fireEvent.click(toggle);
   expect(toggle.dataset.guideTarget).toBe("copy");
   expect(document.activeElement).toBe(toggle);
+  fireEvent.click(toggle);
+  act(() => useContributionStore.setState({ inspectorTab: "team" }));
+  expect(toggle.dataset.guideTarget).toBe("copy");
 });

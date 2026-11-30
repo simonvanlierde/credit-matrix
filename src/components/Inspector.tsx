@@ -168,8 +168,8 @@ export function Inspector() {
           aria-expanded={sheetOpen}
           aria-controls={`inspector-panel-${tab}`}
           aria-label={t("a11yInspectorToggle")}
-          // The guide's Copy step rings the toggle while the sheet hides Copy statement.
-          data-guide-target={sheetOpen ? undefined : "copy"}
+          // The guide's Copy step rings the toggle whenever Copy statement is not on screen.
+          data-guide-target={sheetOpen && tab === "statement" ? undefined : "copy"}
           onClick={(event) => {
             // Safari does not focus a clicked button, so focus could stay in the panel this hides.
             event.currentTarget.focus();

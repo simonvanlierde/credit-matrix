@@ -31,7 +31,6 @@ describe("workspace view state", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(width < 48rem)" }));
     store().openReview("a1");
     expect(store().inspectorOpen).toBe(true);
-    vi.unstubAllGlobals();
   });
 
   it("opens the Review tab on one contributor", () => {
