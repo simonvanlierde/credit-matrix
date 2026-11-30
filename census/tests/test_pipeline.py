@@ -1,5 +1,6 @@
 import ast
 import gzip
+import json
 import os
 import urllib.error
 from email.message import Message
@@ -208,7 +209,7 @@ def test_export_leaves_names_out_and_keeps_only_open_statements(tmp_path):
             ],
         )
         counts = export.export(con, tmp_path / "out", "test", partial=True)
-        assert counts == {"articles": 2, "assignments": 4, "statements": 1}
+        assert counts == {"articles": 2, "assignments": 4, "openalex_assignments": 0, "statements": 1}
         assert con.sql(f"SELECT pmcid FROM '{tmp_path}/out/statements.parquet'").fetchall() == [("PMC1",)]
         assert con.sql(
             f"SELECT orcid FROM '{tmp_path}/out/assignments.parquet' WHERE pmcid = 'PMC1' ORDER BY author_position"
@@ -319,7 +320,7 @@ def test_export_names_the_bulk_files_it_came_from(tmp_path):
         export.export(con, tmp_path / "out", "test", partial=True)
     meta = (tmp_path / "out" / "meta.json").read_text()
     assert '"files": "1"' in meta and '"files_digest"' in meta
-    assert "openalex_roles" not in meta  # scoring data, not exported
+    assert "openalex_roles_fetched" in meta  # the extract's date is provenance
 
 
 def pmc(pmcid: str) -> rows.Rows:
@@ -385,3 +386,25 @@ def test_bulk_article_without_a_pmcid_id_falls_back_to_the_pmc_number():
     for child in element.iterfind("front/article-meta/article-id"):
         child.text = "x"
     assert rows.rows_for_element(element, "all", "u") is None  # nothing to key it by
+
+
+def test_export_flags_where_openalex_agrees(tmp_path):
+    ids = {"PMC1": b">PMC1<", "PMC2": b">PMC2<", "PMC3": b">PMC3<", "PMC4": b">PMC4<"}
+    with store.connect(tmp_path / "oa.duckdb") as con:
+        store.insert(con, [store.rows_for(p, "all", TAGGED.replace(b">PMC1<", b)) for p, b in ids.items()])
+        census = {
+            p: con.execute("SELECT author_position, role FROM assignments WHERE pmcid = ?", [p]).fetchall() for p in ids
+        }
+        assert all(len(pairs) == 2 for pairs in census.values())
+        con.execute("CREATE TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)")
+        # PMC1 matches, PMC2 lacks a pair, PMC3 has an extra one, PMC4 was not answered.
+        rows = [("PMC1", *pair) for pair in census["PMC1"]] + [("PMC2", *census["PMC2"][0])]
+        rows += [("PMC3", *pair) for pair in census["PMC3"]] + [("PMC3", 1, "supervision")]
+        con.executemany("INSERT INTO openalex_assignments VALUES (?, ?, ?)", rows)
+        con.execute("INSERT INTO meta VALUES ('openalex_roles_sha256', 'ab')")
+        counts = export.export(con, tmp_path / "out", "test", partial=True)
+        agrees = dict(con.sql(f"SELECT pmcid, openalex_agrees FROM '{tmp_path}/out/articles.parquet'").fetchall())
+    assert agrees == {"PMC1": True, "PMC2": False, "PMC3": False, "PMC4": None}
+    assert counts["openalex_assignments"] == len(rows)
+    meta = json.loads((tmp_path / "out" / "meta.json").read_text())
+    assert meta["provenance"]["openalex_roles_sha256"] == "ab"

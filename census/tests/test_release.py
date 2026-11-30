@@ -54,6 +54,7 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
         "attribution.md",
         "inputs.csv",
         "meta.json",
+        "openalex_assignments.parquet",
         "readme.md",
         "statements.parquet",
     ]

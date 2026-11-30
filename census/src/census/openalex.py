@@ -8,6 +8,7 @@ differs from the census's.
 """
 
 import datetime
+import hashlib
 import http.client
 import json
 import re
@@ -215,6 +216,10 @@ def write(con: duckdb.DuckDBPyConnection, articles: dict[str, tuple[str | None, 
         if dates:
             con.execute("INSERT OR REPLACE INTO meta VALUES ('openalex_roles_fetched', ?)", [min(dates)])
             con.execute("INSERT OR REPLACE INTO meta VALUES ('openalex_roles_requests', ?)", [str(len(lines))])
+            # Pins the extract: the cache only grows by appending, so its hash names the state this write read.
+            with cache.open("rb") as fh:
+                digest = hashlib.file_digest(fh, "sha256").hexdigest()
+            con.execute("INSERT OR REPLACE INTO meta VALUES ('openalex_roles_sha256', ?)", [digest])
         con.commit()
     except BaseException:
         con.rollback()

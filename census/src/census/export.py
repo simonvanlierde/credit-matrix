@@ -30,7 +30,12 @@ OPEN_LICENCE = (
     r"(?i)creativecommons\.org/licenses/by/|creativecommons\.org/publicdomain/zero/|^\s*cc[ -]?by\s*\d|^\s*cc0\b"
 )
 
-LICENSES = {"articles.parquet": "CC0-1.0", "assignments.parquet": "CC0-1.0", "statements.parquet": "CC-BY-4.0"}
+LICENSES = {
+    "articles.parquet": "CC0-1.0",
+    "assignments.parquet": "CC0-1.0",
+    "openalex_assignments.parquet": "CC0-1.0",
+    "statements.parquet": "CC-BY-4.0",
+}
 
 README = """# CRediT census: {name}
 
@@ -68,6 +73,7 @@ One row per article that parsed.
 | source_unit | string | Europe PMC bulk file the article was read from, or null |
 | version | int32 | PMC article version (bucket sources), or null |
 | xml_sha256 | string | sha256 of the article XML (bucket sources), or null |
+| openalex_agrees | bool | OpenAlex's roles equal this dataset's, see below; null without usable OpenAlex roles |
 
 `field` is the field holding the largest share of the journal's topic counts in OpenAlex,
 `Multidisciplinary` (in `domain` too) when that share is under {multidisciplinary}, and null when the
@@ -103,6 +109,18 @@ One row per author and role.
 | author_position | int32 | the author's place in the byline, from 1, consortium members not counted |
 | role | string | CRediT role slug from credit.niso.org, e.g. `writing-review-editing` (14 values) |
 | orcid | string | bare ORCID (`0000-0002-1825-0097`) when the article gives one, else null |
+
+## openalex_assignments.parquet (CC0-1.0)
+
+OpenAlex's own per-author roles (CC0, from its contributor roles of 2026-11-23), fetched by DOI on the
+date in `meta.json` under `provenance.openalex_roles_fetched`, with the sha256 of the fetched extract
+in `provenance.openalex_roles_sha256`. Same columns as assignments.parquet without `orcid`. Roles
+outside the 14 CRediT values are left out.
+
+OpenAlex's roles count as an answer only for an article whose author count there equals `n_authors`
+here; an article it has no roles for, lacks, or counts differently has no rows. `openalex_agrees` in
+articles.parquet is true when those rows are exactly this dataset's (author, role) pairs for the
+article, false when they differ in any pair, and null when the article has no rows.
 
 ## statements.parquet (CC-BY-4.0)
 
@@ -142,12 +160,23 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
     join = "LEFT JOIN article_fields f USING (pmcid)" if fielded else ""
     queries = {
         "articles": f"""
+            WITH differs AS (
+                SELECT DISTINCT coalesce(c.pmcid, o.pmcid) AS pmcid
+                FROM census_roles c FULL JOIN openalex_assignments o
+                  ON c.pmcid = o.pmcid AND c.author_position = o.author_position AND c.role = o.role
+                WHERE c.pmcid IS NULL OR o.pmcid IS NULL
+            ), answered AS (SELECT DISTINCT pmcid FROM openalex_assignments)
             SELECT a.pmcid, a.doi, a.year, a.publisher, a.journal, {field}, a.article_type, a.style, a.reader,
-                   a.n_authors, a.n_authors_with_roles, a.license, a.source_unit, a.version, a.xml_sha256
-            FROM census_articles a {join} WHERE a.style NOT IN ('error', 'missing', 'retry') ORDER BY a.pmcid""",
+                   a.n_authors, a.n_authors_with_roles, a.license, a.source_unit, a.version, a.xml_sha256,
+                   CASE WHEN o.pmcid IS NULL THEN NULL ELSE d.pmcid IS NULL END AS openalex_agrees
+            FROM census_articles a {join} LEFT JOIN answered o USING (pmcid) LEFT JOIN differs d USING (pmcid)
+            WHERE a.style NOT IN ('error', 'missing', 'retry') ORDER BY a.pmcid""",
         "assignments": """
             SELECT s.pmcid, s.author_position, s.role, a.orcids[s.author_position] AS orcid
             FROM census_roles s JOIN articles a USING (pmcid) ORDER BY ALL""",
+        "openalex_assignments": """
+            SELECT pmcid, author_position, role FROM openalex_assignments
+            WHERE pmcid IN (SELECT pmcid FROM articles) ORDER BY ALL""",
         "statements": f"""
             SELECT pmcid, license, style, statement FROM articles
             WHERE statement IS NOT NULL AND regexp_matches(coalesce(license, ''), '{OPEN_LICENCE}')
@@ -161,9 +190,7 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
             path = tmp / f"{table}.parquet"
             con.execute(f"COPY ({query}) TO '{path}' (FORMAT parquet)")
             (counts[table],) = store.one(con, f"SELECT count(*) FROM read_parquet('{path}')") or (0,)
-        # The OpenAlex roles are scoring data, never exported: their meta keys are not this export's provenance.
-        sql = "SELECT key, value FROM meta WHERE NOT starts_with(key, 'openalex_roles_') ORDER BY key"
-        provenance = dict(con.execute(sql).fetchall())
+        provenance = dict(con.execute("SELECT key, value FROM meta ORDER BY key").fetchall())
         # One digest over every finished unit's file hash: names the exact bulk files the data came from.
         (units, digest) = store.one(
             con,

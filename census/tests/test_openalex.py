@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import urllib.error
@@ -275,6 +276,7 @@ def test_write_records_the_oldest_fetch_date_and_the_lines_of_this_write(tmp_pat
         openalex.write(con, {"P1": ("10.1/a", 1), "P2": ("10.1/b", 1)}, cache)
         meta = dict(con.execute("SELECT * FROM meta").fetchall())
     assert (meta["openalex_roles_fetched"], meta["openalex_roles_requests"]) == ("2026-11-01", "2")
+    assert meta["openalex_roles_sha256"] == hashlib.sha256(cache.read_bytes()).hexdigest()
 
 
 def test_paired_f1_differences_and_their_interval():

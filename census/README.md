@@ -147,7 +147,7 @@ rule parser's reading, which the paired scores and the label scoring measure.
   an article it found no role in has one row with a null position and role.
 - `openalex_assignments` (after `census openalex`): OpenAlex's CRediT roles for the articles fetched,
   mapped to author positions by byline order. Only articles with roles have rows; an article whose
-  OpenAlex author count differs from `n_authors` has none. The census's figures never read it.
+  OpenAlex author count differs from `n_authors` has none. The census's figures never read it; the export publishes it.
 - `journals`, `journal_keys` and the `article_fields` view (after `fields`): the field holding the
   largest share of each journal's OpenAlex topic counts, matched by ISSN or by a title only one
   journal has. A journal whose top field holds under 45% (PLOS ONE, Scientific Reports) counts as
@@ -159,14 +159,20 @@ rule parser's reading, which the paired scores and the label scoring measure.
 - `units`: each bulk file or manifest chunk read, with its sha256, article count and whether it is
   finished.
 - `meta`: the source, schema version, parser hash, the applied encoder run, inventory date, the OpenAlex snapshot date
-  and code hash the fields came from, and the oldest fetch date and request count of the last
-  `census openalex` write.
+  and code hash the fields came from, and the oldest fetch date, request count and cache sha256 of the
+  last `census openalex` write.
 
 The database is local working data with author names in it. `census export` writes the public
 dataset to `data/export/<snapshot>/`:
 
 - `articles.parquet` and `assignments.parquet`: role facts and bare ORCIDs, CC0. These hold no
   author names.
+- `openalex_assignments.parquet`: OpenAlex's own CRediT roles (CC0) for the articles fetched with
+  `census openalex`, by author position, counted only where OpenAlex's author count equals
+  `n_authors`. `articles.parquet` has an `openalex_agrees` column: true when OpenAlex's pairs equal the
+  census's, false when any differ, null when OpenAlex has no usable roles. `meta.json` pins the
+  extract's fetch date, request count and sha256 (`openalex_roles_*`); rerun `census openalex` on the
+  full cache before an export to record the sha256.
 - `articles.parquet` has a `reader` column (`tags`, `rules`, `encoder` or null) saying who read an
   article's roles.
 - `statements.parquet`: the verbatim statement text of CC BY and CC0 articles only, each with its
