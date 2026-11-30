@@ -55,14 +55,6 @@ def use_roles(con: duckdb.DuckDBPyConnection) -> None:
         con.execute(
             "CREATE OR REPLACE TEMP TABLE encoder_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)"
         )
-    (fetched,) = store.one(con, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'openalex_assignments'") or (
-        0,
-    )
-    if not fetched:
-        con.execute(
-            "CREATE OR REPLACE TEMP TABLE openalex_assignments"
-            " (pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER)"
-        )
     con.execute(
         f"""
         CREATE OR REPLACE TEMP VIEW census_roles AS

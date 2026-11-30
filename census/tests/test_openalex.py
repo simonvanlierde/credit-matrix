@@ -9,7 +9,7 @@ import duckdb
 import pytest
 from test_modelset import make_db
 
-from census import cli, labels, net, openalex, store
+from census import cli, export, labels, net, openalex, store
 from census.rows import Rows
 
 ROLE = "https://openalex.org/contributor-roles/"
@@ -238,7 +238,8 @@ def test_write_maps_by_position_and_keeps_the_schema_pin(api, tmp_path):
         counts = openalex.write(con, articles | {"P5": (None, 1), "P6": ("10.1/y", 1)}, cache)
         rows = con.execute("SELECT * FROM openalex_assignments ORDER BY ALL").fetchall()
         meta = dict(con.execute("SELECT * FROM meta").fetchall())
-    assert rows == [("P1", 1, "software", 2), ("P1", 2, "writing-review-editing", 2)]
+    digest = hashlib.sha256(cache.read_bytes()).hexdigest()
+    assert rows == [("P1", 1, "software", 2, digest), ("P1", 2, "writing-review-editing", 2, digest)]
     assert counts == {
         "with roles": 1,
         "no roles": 1,
@@ -255,18 +256,19 @@ def test_write_maps_by_position_and_keeps_the_schema_pin(api, tmp_path):
     cache.unlink()
     openalex.fetch(["10.1/a", "10.1/x"], cache)
     with store.connect(db) as con:  # a second write replaces the rows of the articles it is given
-        con.execute("INSERT INTO openalex_assignments VALUES ('P9', 1, 'resources', NULL)")
+        con.execute("INSERT INTO openalex_assignments VALUES ('P9', 1, 'resources', NULL, NULL)")
         openalex.write(con, {"P1": ("10.1/a", 2), "P4": ("10.1/x", 1)}, cache)
         rows = con.execute("SELECT * FROM openalex_assignments ORDER BY ALL").fetchall()
+    digest = hashlib.sha256(cache.read_bytes()).hexdigest()
     assert rows == [
-        ("P1", 1, "software", 2),
-        ("P1", 2, "writing-review-editing", 2),
-        ("P4", 1, "software", 1),
-        ("P9", 1, "resources", None),
+        ("P1", 1, "software", 2, digest),
+        ("P1", 2, "writing-review-editing", 2, digest),
+        ("P4", 1, "software", 1, digest),
+        ("P9", 1, "resources", None, None),
     ]
 
 
-def test_write_records_the_oldest_fetch_date_and_the_lines_of_this_write(tmp_path):
+def test_write_records_the_oldest_fetch_date_and_full_cache_request_count(tmp_path):
     cache = tmp_path / "roles.jsonl"
     old = line(["10.1/a"], [["10.1/a", 1, [[1, "software"]]]], "2026-11-01")
     cache.write_text(line(["10.1/b"], [], "2026-11-20") + old + line(["10.1/c"], [], "2026-11-02"), encoding="utf-8")
@@ -275,8 +277,28 @@ def test_write_records_the_oldest_fetch_date_and_the_lines_of_this_write(tmp_pat
     with store.connect(db) as con:
         openalex.write(con, {"P1": ("10.1/a", 1), "P2": ("10.1/b", 1)}, cache)
         meta = dict(con.execute("SELECT * FROM meta").fetchall())
-    assert (meta["openalex_roles_fetched"], meta["openalex_roles_requests"]) == ("2026-11-01", "2")
+    assert (meta["openalex_roles_fetched"], meta["openalex_roles_requests"]) == ("2026-11-01", "3")
     assert meta["openalex_roles_sha256"] == hashlib.sha256(cache.read_bytes()).hexdigest()
+
+
+def test_export_requires_one_cache_for_published_roles(tmp_path):
+    old, new = tmp_path / "old.jsonl", tmp_path / "new.jsonl"
+    old.write_text(line(["10.1/a"], [["10.1/a", 1, [[1, "software"]]]]))
+    new.write_text(line(["10.1/b"], [["10.1/b", 1, [[1, "resources"]]]]))
+    a: dict[str, tuple[str | None, int]] = {"PMC1": ("10.1/a", 1)}
+    b: dict[str, tuple[str | None, int]] = {"PMC2": ("10.1/b", 1)}
+    out = tmp_path / "out"
+    with make_db(tmp_path / "c.duckdb", [article(1, "10.1/a", 1, []), article(2, "10.1/b", 1, [])]) as con:
+        openalex.write(con, a, old)
+        openalex.write(con, b, new)
+        assert con.sql("SELECT pmcid FROM openalex_assignments ORDER BY pmcid").fetchall() == [("PMC1",), ("PMC2",)]
+        with pytest.raises(ValueError, match="different OpenAlex caches"):
+            export.export(con, out, "test", partial=True)
+        openalex.write(con, b, new, full_refresh=True)
+        assert con.sql("SELECT pmcid FROM openalex_assignments ORDER BY pmcid").fetchall() == [("PMC1",), ("PMC2",)]
+        assert export.export(con, out, "test", partial=True)["openalex_assignments"] == 1
+    meta = json.loads((out / "meta.json").read_text())
+    assert meta["provenance"]["openalex_roles_sha256"] == hashlib.sha256(new.read_bytes()).hexdigest()
 
 
 def test_paired_f1_differences_and_their_interval():
@@ -395,7 +417,7 @@ def test_cli_exits_2_when_another_process_holds_the_database(api, tmp_path, monk
     make_db(db, [article(1, "10.1/a", 2, [(1, "software")])]).close()
     api(WORKS)
 
-    def busy(*args):
+    def busy(*args, **kwargs):
         raise duckdb.IOException('Could not set lock on file "c.duckdb": Conflicting lock is held')
 
     monkeypatch.setattr(openalex, "write", busy)
