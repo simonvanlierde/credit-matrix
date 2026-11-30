@@ -11,7 +11,17 @@ export function useModalDialog(dialog: HTMLDialogElement | null, open: boolean) 
     if (open && !dialog.open) {
       dialog.showModal();
       // showModal() focuses the first control; a dialog can name its primary action instead.
-      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+      // preventScroll keeps the dialog at its heading on short screens instead of jumping past it.
+      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus({ preventScroll: true });
+      dialog.scrollTop = 0;
+      // On a short screen that control can sit below the fold, a hidden focus (WCAG 2.4.11); the
+      // dialog's title takes focus instead, as the APG dialog pattern does for long content.
+      const focused = document.activeElement;
+      const title = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
+      if (focused && title && focused.getBoundingClientRect().bottom > dialog.getBoundingClientRect().bottom) {
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+      }
     } else if (!open && dialog.open) dialog.close();
   }, [dialog, open]);
 }

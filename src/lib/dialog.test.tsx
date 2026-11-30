@@ -33,12 +33,32 @@ describe("useModalDialog", () => {
     expect(dialog.close).toHaveBeenCalledTimes(1);
   });
 
-  it("focuses the control marked data-autofocus once open", () => {
+  it("focuses the control marked data-autofocus without scrolling past the top", () => {
     const dialog = fakeDialog();
     dialog.innerHTML = '<button type="button">Close</button><button type="button" data-autofocus>Start</button>';
+    dialog.scrollTop = 40;
+    const target = dialog.querySelector<HTMLElement>("[data-autofocus]");
+    if (!target) throw new Error("Expected autofocus control");
+    const focusSpy = vi.spyOn(target, "focus");
     document.body.append(dialog);
     renderHook(() => useModalDialog(dialog as unknown as HTMLDialogElement, true));
     expect(document.activeElement?.textContent).toBe("Start");
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+    expect(dialog.scrollTop).toBe(0);
+    dialog.remove();
+  });
+
+  it("focuses the title instead when the marked control sits below the fold", () => {
+    const dialog = fakeDialog();
+    dialog.setAttribute("aria-labelledby", "fold-title");
+    dialog.innerHTML = '<h2 id="fold-title">Welcome</h2><button type="button" data-autofocus>Start</button>';
+    const target = dialog.querySelector<HTMLElement>("[data-autofocus]");
+    if (!target) throw new Error("Expected autofocus control");
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ height: 500 }));
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ y: 520, height: 40 }));
+    document.body.append(dialog);
+    renderHook(() => useModalDialog(dialog as unknown as HTMLDialogElement, true));
+    expect(document.activeElement?.id).toBe("fold-title");
     dialog.remove();
   });
 

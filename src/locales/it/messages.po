@@ -1057,6 +1057,9 @@ msgstr "Scarica {format}"
 msgid "a11yInspector"
 msgstr "Dichiarazione, team, revisione e prassi nelle pubblicazioni"
 
+msgid "a11yInspectorToggle"
+msgstr "Mostra o nascondi il pannello"
+
 msgid "tabTeam"
 msgstr "Team"
 

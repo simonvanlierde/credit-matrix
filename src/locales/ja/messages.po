@@ -1057,6 +1057,9 @@ msgstr "{format} をダウンロード"
 msgid "a11yInspector"
 msgstr "声明・チーム・確認・出版論文の傾向"
 
+msgid "a11yInspectorToggle"
+msgstr "パネルの表示と非表示"
+
 msgid "tabTeam"
 msgstr "チーム"
 

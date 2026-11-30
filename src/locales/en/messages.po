@@ -1057,6 +1057,9 @@ msgstr "Download {format}"
 msgid "a11yInspector"
 msgstr "Statement, team, review and published practice"
 
+msgid "a11yInspectorToggle"
+msgstr "Show or hide the panel"
+
 msgid "tabTeam"
 msgstr "Team"
 
