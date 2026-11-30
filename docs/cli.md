@@ -5,7 +5,8 @@ statement, an export, or a link that asks one contributor to check their roles. 
 [the example file](#the-example-file) and show real output.
 
 The CLI is for scripts and tools. If you write a manuscript by hand, the
-[app](https://credit.duinlab.nl) does the same jobs without a terminal.
+[app](https://credit.duinlab.nl) does the same jobs without a terminal. An agent in the user's browser
+uses the app's WebMCP tools instead: see [Interfaces](interface.md#webmcp).
 
 ## Install and run
 

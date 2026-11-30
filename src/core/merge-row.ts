@@ -15,7 +15,7 @@ import { relinkGroups } from "./parse-authors";
  * This is for your own import. A reply is matched by its claimed id alone. An incoming group's
  * links to a re-keyed person follow that person's new id.
  */
-const nameKey = (author: Contributor) => author.name.trim().replace(/\s+/g, " ").toLowerCase();
+export const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 export function keepKnownIds(current: Contributor[], incoming: Contributor[]): Contributor[] {
   const free = new Map(current.map((author) => [author.id, author]));
@@ -51,7 +51,7 @@ function samePerson(a: Contributor, b: Contributor): boolean {
   // A group and a person never match, even when the name does.
   if (a.kind !== b.kind) return false;
   if (orcidOf(a) && orcidOf(b)) return orcidOf(a) === orcidOf(b);
-  return nameKey(a) === nameKey(b);
+  return nameKey(a.name) === nameKey(b.name);
 }
 
 /**
