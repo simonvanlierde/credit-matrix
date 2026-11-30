@@ -109,6 +109,11 @@ export const CREDIT_ROLES = [
 
 export type CreditRoleName = (typeof CREDIT_ROLES)[number]["name"];
 
+/** The roles as machine-readable output gives them (`roles --json`, the list_roles tool); docs/cli.md#roles holds the `schema_version` rule. */
+export function rolesPayload() {
+  return { schema_version: 1, roles: CREDIT_ROLES } as const;
+}
+
 /** Lookup a role by name. Throws if the name is not a valid CRediT role. */
 export function getRoleByName(name: string): (typeof CREDIT_ROLES)[number] {
   const role = CREDIT_ROLES.find((r) => r.name === name);

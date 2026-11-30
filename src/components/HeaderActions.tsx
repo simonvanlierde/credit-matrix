@@ -1,13 +1,13 @@
 import { Check, CircleAlert, Link2, Send, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DraftPicker } from "@/components/DraftPicker";
-import { ImportModal, type ImportMode, type LinkFailure, type PendingImport } from "@/components/ImportModal";
+import { ImportModal, type LinkFailure } from "@/components/ImportModal";
 import { dismissStatus, type Status, showStatus } from "@/components/StatusBanner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { type Contributor, decodeShareHash, importAnswers, type OrcidProof, type ShareData } from "@/core";
+import { type Contributor, decodeShareHash, type OrcidProof, type ShareData } from "@/core";
 import { isAllBinary } from "@/core/author";
-import { keepKnownIds, newContributors } from "@/core/merge-row";
 import { announce } from "@/lib/announce";
+import { applyImport } from "@/lib/apply-import";
 import { discardOrcidReturn, isOrcidReturn, verifyIncoming } from "@/lib/orcid-sign-in";
 import { buildShareUrl, shareFailureKey } from "@/lib/share";
 import { useTranslations } from "@/lib/translations";
@@ -56,7 +56,6 @@ export function HeaderActions() {
   const applyAskPatch = useContributionStore((s) => s.applyAskPatch);
   const setRecentReply = useContributionStore((s) => s.setRecentReply);
   const openReview = useContributionStore((s) => s.openReview);
-  const setSelfId = useContributionStore((s) => s.setSelfId);
   const decodedOnMount = useRef(false);
   // Counts arrivals, so only the newest reply's strip takes the row mark down when it leaves.
   const replyReceipt = useRef(0);
@@ -369,72 +368,6 @@ export function HeaderActions() {
   }
 
   /**
-   * Write an import, then confirm it with Undo. Undo restores the draft only while the roster, its
-   * asks, the "you" mark and the title are still the ones this wrote: an ask sent or a title edited
-   * since would be thrown away with it. Errors surface in ImportModal, which keeps the dialog open
-   * on failure.
-   */
-  function handleImport(
-    { authors: importedAuthors, title: importedTitle, asks, selfId, toolchain }: PendingImport,
-    mode: ImportMode,
-  ) {
-    const before = useContributionStore.getState();
-    const { authors: current, asks: held } = before;
-    let count: number;
-    if (mode === "add") {
-      // Rows already here stay as they are, with their asks; only the contributors the draft lacks join,
-      // with the file's answers for them, checked as a replace checks them.
-      const added = newContributors(current, importedAuthors);
-      const answers = asks ? importAnswers([], added, added, {}, { asks }).asks : undefined;
-      loadAuthors([...current, ...added], answers ? { ...held, ...answers } : undefined);
-      count = added.length;
-    } else {
-      // Re-imported contributors keep their ids, so their open asks still match.
-      const mapped = keepKnownIds(current, importedAuthors);
-      const answers = importAnswers(current, importedAuthors, mapped, held, { asks, selfId });
-      loadAuthors(mapped, answers.asks, answers.selfId);
-      if (toolchain !== undefined) useContributionStore.setState({ toolchain });
-      // Only the DOI path brings a title. Guard on it rather than on emptiness,
-      // so a record with no title still clears a stale one from the last import.
-      if (importedTitle !== undefined) setTitle(importedTitle);
-      count = useContributionStore.getState().authors.length;
-    }
-    const applied = useContributionStore.getState();
-    // Only an import that set the toolchain owns it: a tool picked after a plain import must not block Undo.
-    const setsToolchain = mode === "replace" && toolchain !== undefined;
-    const unchanged = () => {
-      const now = useContributionStore.getState();
-      return (
-        now.authors === applied.authors &&
-        now.asks === applied.asks &&
-        now.selfId === applied.selfId &&
-        now.title === applied.title &&
-        (!setsToolchain || now.toolchain === applied.toolchain)
-      );
-    };
-    showStatus({
-      kind: "success",
-      message: t(mode === "add" ? "importAddedContributors" : "importedContributors", { count }),
-      actions: [
-        {
-          label: t("undo"),
-          onAct: () => {
-            if (!unchanged()) {
-              showStatus({ kind: "error", message: t("importUndoStale") });
-              return;
-            }
-            loadAuthors(before.authors, before.asks);
-            setSelfId(before.selfId);
-            setTitle(before.title);
-            if (setsToolchain) useContributionStore.setState({ toolchain: before.toolchain });
-            announce(t("annImportUndone"));
-          },
-        },
-      ],
-    });
-  }
-
-  /**
    * Add a pasted statement's roles in one write. Undo restores the roster only while it is still
    * the one this wrote: after an edit or a draft switch it would throw away newer work.
    */
@@ -564,7 +497,7 @@ export function HeaderActions() {
       <ImportModal
         open={importOpen}
         existingContributorCount={authorCount}
-        onImport={handleImport}
+        onImport={(next, mode) => applyImport(next, mode, t)}
         onLink={handleLink}
         authors={importAuthors}
         graded={graded}
