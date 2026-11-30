@@ -405,10 +405,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [check]
-    # actions: read lets a pull request download main's bundle sizes.
+    # actions: read lets a pull request download main's bundle sizes; pull-requests: read lets it
+    # read the bundle-growth label even if the repository goes private.
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     if: ${{ !cancelled() && needs.check.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -458,7 +460,9 @@ jobs:
             gh run download "$id" -R "$GITHUB_REPOSITORY" -n bundle-sizes -D "$RUNNER_TEMP/base" && break
           done
           if [[ -f $RUNNER_TEMP/base/.bundle-sizes.json ]]; then cp "$RUNNER_TEMP/base/.bundle-sizes.json" .bundle-sizes.base.json; fi
-          if gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels -q '.labels[].name' | grep -qx bundle-growth; then
+          if ! labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels -q '.labels[].name'); then
+            echo "::warning::Could not read this pull request's labels, so bundle-growth is not seen."
+          elif grep -qx bundle-growth <<<"$labels"; then
             echo "BUNDLE_GROWTH_OK=1" >> "$GITHUB_ENV"
           fi
 
