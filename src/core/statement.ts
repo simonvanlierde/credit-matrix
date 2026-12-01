@@ -156,6 +156,9 @@ function findRoles(text: string): [number, number, string][] {
   const bare = ([start, end, slug]: [number, number, string]) =>
     slug === "writing-original-draft" && end - start === BARE_WRITING;
   if (roles.some(bare) && !roles.some((r) => DISTINCT.has(r[2]) && !bare(r))) return roles.filter((r) => !bare(r));
+  // Beside an explicit original draft, bare "writing" is the other writing role.
+  if (roles.some((r) => r[2] === "writing-original-draft" && !bare(r)))
+    return roles.map((r) => (bare(r) ? [r[0], r[1], "writing-review-editing"] : r));
   return roles;
 }
 

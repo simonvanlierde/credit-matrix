@@ -132,7 +132,8 @@ House rules on top of NISO:
   defines degrees only where several people share a role, so a degree for a lone adviser is ours.
 - "Writing, Review, and Editing" and "writing review editing" without a dash give review & editing,
   and original draft as well unless the statement names someone else for the original draft. Bare
-  "writing" as a role in a CRediT list ("Writing, A.B. and C.D.") is original draft.
+  "writing" as a role in a CRediT list ("Writing, A.B. and C.D.") is original draft, or review &
+  editing when the statement also names "writing - original draft".
 - Making a material that others test (films, samples) and nothing else is resources, not
   investigation.
 - JAMA headings: "Concept and design" gives conceptualization and methodology, "Acquisition,

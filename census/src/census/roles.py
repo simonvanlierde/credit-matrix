@@ -77,11 +77,19 @@ def names_credit(text: str) -> bool:
 
 def find_roles(text: str) -> list[tuple[int, int, str]]:
     """(start, end, slug) for each role named in `clean`ed text, in order. Bare "writing" counts only in text
-    that also uses CRediT's own wording: "data collection, writing, and revision" is an ICMJE-style list."""
+    that also uses CRediT's own wording: "data collection, writing, and revision" is an ICMJE-style list. Beside
+    an explicit original draft, it means review and editing."""
     roles = [(m.start(), m.end(), _SLUGS[m.lastindex - 1]) for m in ROLE_RE.finditer(text) if m.lastindex]
     bare = [_bare(r) for r in roles]
     if any(bare) and not any(slug in _DISTINCT and not b for (_, _, slug), b in zip(roles, bare, strict=True)):
         return [r for r, b in zip(roles, bare, strict=True) if not b]
+    if any(bare) and any(
+        slug == "writing-original-draft" and not b for (_, _, slug), b in zip(roles, bare, strict=True)
+    ):
+        # Beside an explicit original draft, bare "writing" is the other writing role.
+        return [
+            (s, e, "writing-review-editing") if b else (s, e, slug) for (s, e, slug), b in zip(roles, bare, strict=True)
+        ]
     return roles
 
 

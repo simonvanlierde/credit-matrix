@@ -158,6 +158,21 @@ describe("parseStatement", () => {
     ]);
   });
 
+  it.each([
+    "Writing - original draft, A.P.; writing, N.Z.",
+    "A.P.: writing - original draft. N.Z.: conceptualization, writing.",
+    "Writing - original draft, X.Y.; writing, N.Z.",
+  ])("reads bare 'writing' beside an explicit original draft as review and editing: %s", (text) => {
+    expect(pairsOf(text, AUTHORS).filter(([i]) => i === 1)).toEqual(
+      text.includes("conceptualization")
+        ? [
+            [1, "conceptualization"],
+            [1, "writing-review-editing"],
+          ]
+        : [[1, "writing-review-editing"]],
+    );
+  });
+
   it("reads bare 'writing' as a role label only beside CRediT wording", () => {
     expect(pairsOf("Conceptualization, A.P.; writing, N.Z.", AUTHORS)).toEqual([
       [0, "conceptualization"],

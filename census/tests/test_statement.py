@@ -95,6 +95,13 @@ def test_writing_wordings():
     assert not parse_statement("A.P. and N.Z.: study design, data collection, writing.", AUTHORS).assignments
     parsed = parse_statement("Conceptualization, A.P.; N.Z. did the analysis and writing.", AUTHORS)
     assert roles_of(parsed, 1) == set()
+    # Beside an explicit original draft, bare "writing" is the review and editing.
+    for text in (
+        "Writing - original draft, A.P.; writing, N.Z.",
+        "A.P.: writing - original draft. N.Z.: conceptualization, writing.",
+        "Writing - original draft, X.Y.; writing, N.Z.",
+    ):
+        assert roles_of(parse_statement(text, AUTHORS), 1) - {"conceptualization"} == {"writing-review-editing"}, text
 
 
 def test_semicolon_and_continues_a_name_list():
