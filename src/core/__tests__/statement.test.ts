@@ -1921,3 +1921,33 @@ it.each(["Writing - review and editing", "Supervision"])("does not treat a BOM-s
     [2, role === "Supervision" ? "supervision" : "writing-review-editing"],
   ]);
 });
+
+it.each(["all authors", "all other authors"])("keeps role-first inline collective scope for %s", (collective) => {
+  expect(
+    pairsOf(`Software: A.B. worked on it and ${collective}: validation.`, [
+      author("Anna", "Bell"),
+      author("Carl", "Dunn"),
+    ]),
+  ).toEqual([
+    [0, "software"],
+    [1, "software"],
+  ]);
+});
+
+it.each([
+  { text: "A.B., C.Yi. D.E. contributed to software.", expected: [0, 4, 5] },
+  { text: "A.B., C.Yi. D.E.: software.", expected: [5] },
+  { text: "A.B., C.D. Anna Bell contributed to software.", expected: [0] },
+  { text: "Anna Bell Carl Dunn, E.F. G.H. contributed to software.", expected: [0, 1, 2, 3] },
+  { text: "Software: A.B., C.D.: validation.", expected: [0, 1] },
+])("keeps author-list boundaries in $text", ({ text, expected }) => {
+  const authors = [
+    author("Anna", "Bell"),
+    author("Carl", "Dunn"),
+    author("Eva", "Fox"),
+    author("Grace", "Hall"),
+    author("Carl", "Yi"),
+    author("Dana", "Evans"),
+  ];
+  expect(run(text, authors)).toEqual({ pairs: expected.map((i) => [i, "software"]), unresolved: [] });
+});
