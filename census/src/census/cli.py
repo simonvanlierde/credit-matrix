@@ -16,6 +16,7 @@ import re
 import sys
 import time
 from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
@@ -38,8 +39,10 @@ from census import (
     runinfo,
     snapshot,
     store,
+    trim,
 )
 from census.reports import REPORTS
+from census.rows import parse_file
 
 ROOT = Path(__file__).resolve().parents[2]  # census/, so commands work from any directory
 SNAPSHOTS = ROOT / "snapshots"
@@ -146,9 +149,15 @@ def cmd_bulk(args: argparse.Namespace) -> None:
         # replace files, and the hashes written at the end show which content was read.
         files = bulk.list_files()
         _write_files(pin_file, files)
-    for tmp in args.cache.glob("*.tmp"):  # half downloads of a killed run
+    for tmp in args.cache.glob("*.xml.gz.*.tmp"):  # half downloads of a killed run
         tmp.unlink(missing_ok=True)
     source = bulk.BulkSource(files, args.cache)
+    if unchecked := [u for u, row in source.trimmed.items() if store.PARSER_VERSION not in row["parser"].split()]:
+        print(
+            f"warning: {len(unchecked)} trimmed copies, e.g. {unchecked[0]}, were never checked against parser"
+            f" {store.PARSER_VERSION}; while the originals exist, `census trim --out {args.cache}` checks them",
+            file=sys.stderr,
+        )
     counts = pipeline.run(source, db, args.processes, args.limit)
     with store.connect(db, read_only=True) as con:
         hashes = dict(con.execute("SELECT unit, sha256 FROM units WHERE finished").fetchall())
@@ -157,6 +166,96 @@ def cmd_bulk(args: argparse.Namespace) -> None:
     _write_files(pin_file, [{**f, "sha256": f.get("sha256") or hashes.get(f["unit"], "")} for f in files])
     print(f"{len(hashes)}/{len(files)} files read: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
     _check_finished(db, counts)
+
+
+def cmd_trim(args: argparse.Namespace) -> None:
+    pin_file = SNAPSHOTS / f"{args.snapshot}.files.csv"
+    if not pin_file.exists():
+        raise Failure(f"no {pin_file}; trim the files of a snapshot `census bulk` has read")
+    with pin_file.open(newline="", encoding="utf-8") as f:
+        pinned = {row["unit"]: row["sha256"] for row in csv.DictReader(f)}
+    if unpinned := [unit for unit, digest in pinned.items() if not digest]:
+        raise Failure(f"{len(unpinned)} files in {pin_file} have no sha256, e.g. {unpinned[0]}")
+    if args.out.resolve() == args.cache.resolve():
+        raise Failure("--out must be a new directory: trim never writes into the cache it reads")
+    args.out.mkdir(parents=True, exist_ok=True)
+    with trim.output_lock(args.out):
+        _trim_snapshot(args, pinned)
+
+
+def _trim_snapshot(args: argparse.Namespace, pinned: dict[str, str]) -> None:
+    rows = trim.manifest(args.out)
+    ready = set()
+    for unit, digest in pinned.items():
+        path = args.out / unit
+        if (
+            (row := rows.get(unit)) is not None
+            and row["sha256"] == digest
+            and path.is_file()
+            and trim.sha256(path) == row["trimmed_sha256"]
+        ):
+            ready.add(unit)
+    todo = sorted(pinned.keys() - ready)
+    if missing := [u for u in todo if not (args.cache / u).exists()]:
+        raise Failure(f"{len(missing)} pinned files are not in {args.cache}, e.g. {missing[0]}")
+    failed = 0
+    jobs = [(args.cache / u, args.out, pinned[u]) for u in todo]
+    with pipeline._InProcess() if args.processes == 0 else ProcessPoolExecutor(args.processes) as pool:
+        for n, row in enumerate(pool.map(_trim_one, jobs), 1):
+            if isinstance(row, str):
+                failed += 1
+                print(row, file=sys.stderr, flush=True)
+                continue
+            unit = row["unit"]
+            rows[unit] = row
+            ready.add(unit)
+            trim.write_manifest(args.out, rows)
+            print(
+                f"{n}/{len(todo)} {row['unit']}: {int(row['bytes']):,} -> {int(row['trimmed_bytes']):,} bytes",
+                flush=True,
+            )
+        # A copy made under an older parser is parsed again beside its original, and the manifest lists
+        # each parser it matched under; `census bulk` warns about a copy this parser never matched.
+        stale = [rows[u] for u in sorted(ready) if store.PARSER_VERSION not in rows[u]["parser"].split()]
+        jobs = [(args.cache / r["unit"], args.out / r["unit"], r) for r in stale]
+        for n, row in enumerate(pool.map(_recheck_one, jobs), 1):
+            if isinstance(row, str):
+                failed += 1
+                print(row, file=sys.stderr, flush=True)
+                continue
+            rows[row["unit"]] = row
+            trim.write_manifest(args.out, rows)
+            print(f"{n}/{len(jobs)} {row['unit']}: parses as its original under {store.PARSER_VERSION}", flush=True)
+    full = sum(int(rows[u]["bytes"]) for u in ready)
+    small = sum(int(rows[u]["trimmed_bytes"]) for u in ready)
+    print(f"{len(ready)}/{len(pinned)} files trimmed in {args.out}: {full / 1e9:.1f} GB -> {small / 1e9:.1f} GB")
+    if failed:
+        raise Unfinished(f"{failed} files failed; see above. The originals stay the cache for those.")
+
+
+def _trim_one(job: tuple[Path, Path, str]) -> dict[str, str] | str:
+    """The file's manifest row, or what went wrong: one bad file (not the pinned one, corrupt, parsing
+    differently) stops no other."""
+    try:
+        return trim.trim_unit(*job)
+    except Exception as error:
+        return f"{job[0].name}: {type(error).__name__}: {error}"
+
+
+def _recheck_one(job: tuple[Path, Path, dict[str, str]]) -> dict[str, str] | str:
+    """The copy's manifest row with this parser added, once both files are the ones listed and parse to the
+    same rows; otherwise what went wrong."""
+    src, copy, row = job
+    try:
+        if (digest := trim.sha256(src)) != row["sha256"]:
+            raise ValueError(f"the original hashes to {digest}, not the {row['sha256']} in {trim.MANIFEST}")
+        if (digest := trim.sha256(copy)) != row["trimmed_sha256"]:
+            raise ValueError(f"the copy hashes to {digest}, not the {row['trimmed_sha256']} in {trim.MANIFEST}")
+        if parse_file(src, src.name) != parse_file(copy, src.name):
+            raise ValueError(f"the copy parses differently from its original under parser {store.PARSER_VERSION}")
+    except Exception as error:
+        return f"{src.name}: {type(error).__name__}: {error}"
+    return {**row, "parser": f"{row['parser']} {store.PARSER_VERSION}"}
 
 
 def _write_files(path: Path, files: list[dict[str, str]]) -> None:
@@ -696,6 +795,16 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="where the bulk files are kept (about 169 GB)")
     cmd.add_argument("--limit", type=int, help="read at most this many unread files, to try a run")
     cmd.set_defaults(func=cmd_bulk)
+    cmd = sub.add_parser(
+        "trim",
+        parents=[snap],
+        help="copy the bulk files with only what the parser reads (about a sixth of the size), each checked"
+        " to parse the same; a rerun checks the copies again under a new parser",
+    )
+    cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="the original bulk files, only read")
+    cmd.add_argument("--out", type=Path, default=DATA / "bulk-trim", help="where the trimmed copies go")
+    cmd.add_argument("--processes", type=int, default=16, help="files trimmed at once (0: in this process)")
+    cmd.set_defaults(func=cmd_trim)
     cmd = sub.add_parser("fields", parents=[snap, db], help="add journal fields from OpenAlex")
     cmd.add_argument("--sources", default=fields.OPENALEX_SOURCES, help="OpenAlex sources Parquet")
     cmd.set_defaults(func=cmd_fields)
@@ -716,7 +825,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     cmd.add_argument("--partial", action="store_true", help="release even with unfinished units or no fields")
     cmd.add_argument("--out", type=Path, help="new directory (default: census/data/release/<snapshot>)")
-    cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="where the bulk files are kept")
+    cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="the bulk files, or their `census trim` copies")
     cmd.add_argument(
         "--work", type=Path, help="sourceledger's raw copies and log (default: census/data/ledger/<snapshot>)"
     )

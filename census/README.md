@@ -49,6 +49,17 @@ about 9,000 articles), 16 files at a time, each downloaded once and parsed as it
 `--limit 2` reads just two files to try it. `export` takes `--partial` to write an incomplete
 database or one without fields.
 
+`uv run census trim` copies the bulk files into `data/bulk-trim/` (about 28 GB), keeping only what the
+parser reads: front matter, back matter without references, and the body sections the statement search
+can pick. It keeps a copy only when it parses to the same rows as its original, and lists each copy in
+`data/bulk-trim/trimmed.csv` with its original's size and sha256, so `census bulk --cache data/bulk-trim`
+and `census release --cache data/bulk-trim` (with or without `--verify`) still check the pinned originals. It never writes to
+`data/bulk/`. A rerun checks the requested snapshot's pins and rebuilds missing or damaged copies
+from the pinned originals. If `census bulk` fills in a missing copy with the exact original, the cache
+can hold both kinds of file. After a parser change, rerun `census trim`. It parses each copy again
+beside its original and adds the parser to `trimmed.csv`. `census bulk` warns about copies the current
+parser never matched. A parser that reads more of the body needs the originals, and Europe PMC keeps no old files.
+
 ### Interrupted or changed parser
 
 - **Interrupted run:** repeat the same command without `--fresh`. Finished files are kept and the
@@ -222,7 +233,7 @@ whose terms forbid redistribution, so it is hashed but never copied into the rel
 limited to CC BY and CC0 articles by the export's filter. `census release --verify` re-reads the folder
 against its hashes and re-hashes the bulk files in `--cache`, and exits 1 when any file or input changed.
 It needs the optional group: `uv sync --group release` (the `dev` group has it). sourceledger copies every
-recorded file twice (about 340 GB for the full corpus), so release a small database for now. A release goes into a new `--out`: a rerun needs another one. A
+recorded file twice: about 340 GB for the full corpus from `data/bulk`, about 52 GB from `data/bulk-trim`. A release goes into a new `--out`: a rerun needs another one. A
 killed run leaves a `.<snapshot>.part` folder next to it, safe to delete. `--work` holds the raw copies of
 the bulk files, which are restricted: never upload it.
 

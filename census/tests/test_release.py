@@ -3,7 +3,7 @@ import hashlib
 import pytest
 from helpers import article, contrib
 
-from census import cli, release, store
+from census import cli, release, store, trim
 
 pytest.importorskip("sourceledger")
 
@@ -142,3 +142,71 @@ def test_statements_licence_names_every_version_the_rows_keep(setup):
     release.release(con, out, "t", cache, tmp / "ledger", partial=True)
     package = (out / "datapackage.json").read_text()
     assert "CC-BY-3.0" in package and "CC-BY-2.0" in package
+
+
+@pytest.fixture
+def trimmed_cache(setup):
+    _, cache, tmp = setup
+    original = (cache / "PMC1_PMC2.xml.gz").read_bytes()
+    trimmed, copy = tmp / "bulk-trim", b"<trimmed>"
+    trimmed.mkdir()
+    (trimmed / "PMC1_PMC2.xml.gz").write_bytes(copy)
+    trim.write_manifest(
+        trimmed,
+        {
+            "PMC1_PMC2.xml.gz": {
+                "unit": "PMC1_PMC2.xml.gz",
+                "bytes": str(len(original)),
+                "sha256": hashlib.sha256(original).hexdigest(),
+                "trimmed_bytes": str(len(copy)),
+                "trimmed_sha256": hashlib.sha256(copy).hexdigest(),
+                "trim_code": "x",
+                "parser": "x",
+            },
+        },
+    )
+    return trimmed
+
+
+def test_release_builds_from_a_trimmed_cache_and_verify_checks_it_against_the_originals(setup, trimmed_cache):
+    con, cache, tmp = setup
+    out = tmp / "release"
+    original = (cache / "PMC1_PMC2.xml.gz").read_bytes()
+    trimmed = trimmed_cache
+    release.release(con, out, "t", trimmed, tmp / "ledger", partial=True)
+    assert (out / "data" / "inputs.csv").read_text().splitlines()[1].endswith(hashlib.sha256(original).hexdigest())
+    assert release.verify(out, trimmed) == [] and release.verify(out, cache) == []
+    (trimmed / "PMC1_PMC2.xml.gz").write_bytes(b"<trimmed!>")
+    [problem] = release.verify(out, trimmed)
+    assert "PMC1_PMC2.xml.gz: trimmed copy hashes to" in problem
+    with pytest.raises(ValueError, match="trimmed copy hashes to"):
+        release.release(con, tmp / "again", "t", trimmed, tmp / "ledger", partial=True)
+
+
+def test_release_verifies_a_restored_original_in_the_trimmed_cache(setup, trimmed_cache):
+    con, cache, tmp = setup
+    unit = "PMC1_PMC2.xml.gz"
+    (trimmed_cache / unit).write_bytes((cache / unit).read_bytes())
+    out = tmp / "release"
+    release.release(con, out, "t", trimmed_cache, tmp / "ledger", partial=True)
+    assert release.verify(out, trimmed_cache) == []
+
+
+@pytest.mark.parametrize("use_trimmed", [False, True])
+def test_release_checks_the_bytes_sourceledger_records(setup, trimmed_cache, monkeypatch, use_trimmed):
+    con, cache, tmp = setup
+    sl = release._sourceledger()
+    record = sl.record
+
+    def replace_before_record(source, path, **kwargs):
+        if source["id"].startswith("bulk-"):
+            replacement = path.with_suffix(".replacement")
+            replacement.write_bytes(b"changed after the census check")
+            replacement.replace(path)
+        return record(source, path, **kwargs)
+
+    monkeypatch.setattr(sl, "record", replace_before_record)
+    out = tmp / "release"
+    with pytest.raises(ValueError, match="hashes to"):
+        release.release(con, out, "t", trimmed_cache if use_trimmed else cache, tmp / "ledger", partial=True)
+    assert not out.exists()

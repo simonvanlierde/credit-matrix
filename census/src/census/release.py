@@ -6,13 +6,12 @@ sourceledger is the optional `release` dependency group.
 """
 
 import csv
-import hashlib
 import shutil
 from pathlib import Path
 
 import duckdb
 
-from census import export
+from census import export, trim
 from census.bulk import BASE
 
 REPO = "https://github.com/simonvanlierde/credit-matrix"
@@ -46,8 +45,9 @@ def release(
 ) -> dict[str, int]:
     """Write the sourceledger release folder `out` and return the export's row counts.
 
-    `cache` holds the bulk files, `work` the sourceledger project (its raw copies and fetch log). Raises
-    ValueError for a unit whose file is missing from `cache`, or whose hash no longer matches the database.
+    `cache` holds the bulk files or their `census trim` copies, `work` the sourceledger project (its raw
+    copies and fetch log). Raises ValueError for a unit whose file is missing from `cache`, or whose hash
+    (its original's, for a trimmed copy) no longer matches the database.
     """
     sl = _sourceledger()
     work.mkdir(parents=True, exist_ok=True)
@@ -81,13 +81,16 @@ def release(
         + "\n"
     )
     raw, processed, log = work / "data" / "raw", work / "data" / "processed", work / "data" / "fetches.jsonl"
+    trimmed = trim.manifest(cache)
     for source, (unit, _, digest) in zip(inputs, units, strict=True):
         path = cache / unit
         if not path.is_file():
             raise ValueError(f"{unit} is not in {cache}")
-        record = sl.record(source, path, raw=raw, log=log)
-        if record.sha256 != digest:
-            raise ValueError(f"{unit} hashes to {record.sha256}, not the {digest} in the database")
+        _, seen, on_disk = trim.fingerprints(path, trimmed, digest)
+        if seen != digest:
+            raise ValueError(f"{unit} hashes to {seen}, not the {digest} in the database")
+        # A trimmed copy is recorded as is: the release names no restricted file's hash outside inputs.csv.
+        sl.record({**source, "sha256": on_disk}, path, raw=raw, log=log)
     for source in outputs:
         sl.record(source, stage / Path(source["url"]).name, raw=raw, log=log)
     sources = inputs + outputs
@@ -136,23 +139,25 @@ def _output(key: str, snapshot: str) -> dict:
 
 def verify(out: Path, cache: Path) -> list[str]:
     """Problems with a release folder: its files against datapackage.json, then each bulk file in `cache`
-    against the sha256 in the release's inputs.csv."""
+    (or the original behind each trimmed copy) against the sha256 in the release's inputs.csv."""
     sl = _sourceledger()
     problems = sl.verify(out)
     try:
         problems += sl.check_release(out)[0]  # SHA256SUMS and the metadata files: catches a stray file
     except (sl.ValidatorMissing, sl.ValidatorCouldNotRun) as error:
         problems.append(f"release not fully checked: {error}")
+    trimmed = trim.manifest(cache)  # a trimmed copy answers for its original's hash
     with (out / "data" / INPUTS).open(newline="") as fh:
         for row in csv.DictReader(fh):
             path = cache / row["unit"]
             if not path.is_file():
                 problems.append(f"{row['unit']}: not in {cache}")
-            elif (digest := _sha256(path)) != row["sha256"]:
+                continue
+            try:
+                _, digest, _ = trim.fingerprints(path, trimmed, row["sha256"])
+            except ValueError as error:
+                problems.append(f"{row['unit']}: {error}")
+                continue
+            if digest != row["sha256"]:
                 problems.append(f"{row['unit']}: input changed, sha256 {digest}, release says {row['sha256']}")
     return problems
-
-
-def _sha256(path: Path) -> str:
-    with path.open("rb") as fh:
-        return hashlib.file_digest(fh, "sha256").hexdigest()
