@@ -170,8 +170,9 @@ dataset to `data/export/<snapshot>/`:
   `census openalex`, by author position, counted only where OpenAlex's author count equals
   `n_authors`. `articles.parquet` has an `openalex_agrees` column: true when OpenAlex's pairs equal the
   census's, false when any differ, null when OpenAlex has no usable roles. The export skips older
-  OpenAlex rows without cache fingerprints. If the rows come from different caches, export asks you
-  to rerun `census openalex --all` with the full cache. When the file contains rows, `meta.json`
+  OpenAlex rows without cache fingerprints, and a full export refuses a database where every row
+  lacks one. If the rows come from different caches, or none has a fingerprint, export asks you to
+  rerun `census openalex --all` with the full cache. When the file contains rows, `meta.json`
   records the cache's oldest fetch date, request count and SHA-256 (`openalex_roles_*`).
 - `articles.parquet` has a `reader` column (`tags`, `rules`, `encoder` or null) saying who read an
   article's roles.
