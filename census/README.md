@@ -625,6 +625,10 @@ the source statements and ordered bylines. `apply` and `compare` check those has
 directory and the current database. Move parts from an older writer aside and rerun prediction before
 loading or comparing them. `--limit 1000` reads only the first 1,000 articles into its own directory.
 
+`truncated` is true on a prediction when the encoder cut the statement to fit. JSONL prediction
+records and corpus parts keep it even when the encoder found no roles. `apply` preserves it in
+`encoder_assignments`. Use the flag to identify partial reads when auditing missed roles.
+
 `apply` loads the run into the database (see "Who reads the roles"). `compare` prints three tables and writes them to `predictions/encoder-<name>-corpus-comparison.json`:
 research articles with roles per year, the share of authors holding each role by byline position,
 and per publisher how far the rule parser and the encoder agree. On `oa-2026-10` Ettin-68M read

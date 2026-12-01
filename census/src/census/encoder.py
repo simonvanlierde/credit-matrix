@@ -170,41 +170,41 @@ def _log(log: Path, record: dict[str, Any]) -> None:
         f.write(json.dumps(record) + "\n")
 
 
-Reader = Callable[[list[dict[str, Any]]], tuple[list[list[list[float]]], int]]
-"""Rows -> per article, per author, the role probabilities; and how many statements were cut."""
+Reader = Callable[[list[dict[str, Any]]], tuple[list[list[list[float]]], set[int]]]
+"""Rows -> per article, per author, the role probabilities; and indexes of statements cut to fit."""
 
 
 def predict(run: Path, items: Iterable[dict[str, Any]], out: Path, device: str, batch_size: int = 32) -> int:
-    """Write one line {"pmcid", "pairs"} per item with the run's best checkpoint and threshold, in the format
-    `run_zero_shot` writes. Returns the number of articles."""
+    """Write one line with pmcid, pairs and truncation status per item. Returns the number of articles."""
     from census import onepass
 
     read, threshold, max_length = onepass.reader(run, device, batch_size)
     rows = list(items)
     probs, cut = read(rows)
     if cut:
-        print(f"{cut} of {len(rows)} statements cut to {max_length} tokens", file=sys.stderr)
+        print(f"{len(cut)} of {len(rows)} statements cut to {max_length} tokens", file=sys.stderr)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as f:
-        for row, p in zip(rows, probs, strict=True):
-            f.write(json.dumps({"pmcid": row["pmcid"], "pairs": sorted(decode(p, threshold))}) + "\n")
+        for i, (row, p) in enumerate(zip(rows, probs, strict=True)):
+            record = {"pmcid": row["pmcid"], "pairs": sorted(decode(p, threshold)), "truncated": i in cut}
+            f.write(json.dumps(record) + "\n")
     return len(rows)
 
 
-def pair_rows(pmcids: list[str], pairs: list[Pairs]) -> dict[str, list[Any]]:
-    """Columns pmcid, author_position, role: a row per pair, and one row with no position or role for an
-    article given no role, so the file also says which articles were read."""
-    columns: dict[str, list[Any]] = {"pmcid": [], "author_position": [], "role": []}
-    for pmcid, found in zip(pmcids, pairs, strict=True):
+def pair_rows(pmcids: list[str], pairs: list[Pairs], cut: set[int]) -> dict[str, list[Any]]:
+    """A row per pair, including article truncation. An article with no pair gets a row with a null role."""
+    columns: dict[str, list[Any]] = {"pmcid": [], "author_position": [], "role": [], "truncated": []}
+    for i, (pmcid, found) in enumerate(zip(pmcids, pairs, strict=True)):
         for position, role in sorted(found) or [(None, None)]:
             columns["pmcid"].append(pmcid)
             columns["author_position"].append(position)
             columns["role"].append(role)
+            columns["truncated"].append(i in cut)
     return columns
 
 
-# Bump this when model inputs or decoding change.
-CORPUS_VERSION = b"onepass-corpus-v1"
+# Bump this when model inputs, decoding or the part schema change.
+CORPUS_VERSION = b"onepass-corpus-v2"
 
 
 def _model_fingerprint(run: Path) -> bytes:
@@ -264,7 +264,9 @@ def predict_corpus(
     model = _model_fingerprint(run)
     read, threshold, max_length = onepass.reader(run, device, batch_size)
     out.mkdir(parents=True, exist_ok=True)
-    schema = pa.schema([("pmcid", pa.string()), ("author_position", pa.int32()), ("role", pa.string())])
+    schema = pa.schema(
+        [("pmcid", pa.string()), ("author_position", pa.int32()), ("role", pa.string()), ("truncated", pa.bool_())]
+    )
     start, done, seen = time.monotonic(), 0, 0
     for n, rows in enumerate(chunks):
         seen += len(rows)
@@ -275,7 +277,7 @@ def predict_corpus(
             continue
         probs, cut = read(rows)
         table = pa.table(
-            pair_rows([r["pmcid"] for r in rows], [decode(p, threshold) for p in probs]),
+            pair_rows([r["pmcid"] for r in rows], [decode(p, threshold) for p in probs], cut),
             schema=schema.with_metadata(fingerprints),
         )
         with tempfile.NamedTemporaryFile(dir=out, suffix=".tmp") as pending:
@@ -288,7 +290,7 @@ def predict_corpus(
         rate = done / (time.monotonic() - start)
         left = (total - seen) / rate / 60
         print(
-            f"{part.name}: {seen} of {total} articles ({cut} cut to {max_length} tokens),"
+            f"{part.name}: {seen} of {total} articles ({len(cut)} cut to {max_length} tokens),"
             f" {rate:.0f} articles/s, {left:.0f} min left",
             flush=True,
         )

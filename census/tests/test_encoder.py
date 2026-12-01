@@ -100,11 +100,12 @@ def tiny_model(path):
 
 
 def test_pair_rows_keep_articles_given_no_role():
-    columns = encoder.pair_rows(["A", "B"], [{(2, "software"), (1, "validation")}, set()])
+    columns = encoder.pair_rows(["A", "B"], [{(2, "software"), (1, "validation")}, set()], {1})
     assert columns == {
         "pmcid": ["A", "A", "B"],
         "author_position": [1, 2, None],
         "role": ["validation", "software", None],
+        "truncated": [False, False, True],
     }
 
 

@@ -275,9 +275,9 @@ def reader(run: Path, device: str, batch_size: int = 32) -> tuple[encoder.Reader
     tokenizer = AutoTokenizer.from_pretrained(run / "checkpoint")
     model = _model(torch, _load_seq(run / "checkpoint")).to(device)
 
-    def read(rows: list[dict[str, Any]]) -> tuple[list[list[list[float]]], int]:
+    def read(rows: list[dict[str, Any]]) -> tuple[list[list[list[float]]], set[int]]:
         encoded = Encoded(tokenizer, rows, config["max_length"], config["marker"])
-        return _probabilities(torch, model, encoded, batch_size, device), len(encoded.truncated)
+        return _probabilities(torch, model, encoded, batch_size, device), encoded.truncated
 
     return read, threshold, config["max_length"]
 

@@ -41,7 +41,7 @@ def apply_encoder(
     try:
         parts = encoder.checked_corpus_parts(con, directory, run, limit)
         con.execute(
-            "CREATE OR REPLACE TABLE encoder_assignments AS SELECT pmcid, author_position, role"
+            "CREATE OR REPLACE TABLE encoder_assignments AS SELECT pmcid, author_position, role, truncated"
             f" FROM read_parquet(?) WHERE pmcid IN (SELECT pmcid FROM articles WHERE {ENCODER_READS})",
             [parts],
         )

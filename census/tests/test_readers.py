@@ -39,7 +39,7 @@ def fake_run(run):
     return run
 
 
-def write_parts(con, path, run, pairs: dict):
+def write_parts(con, path, run, pairs: dict, cut=()):
     """An article with no role has one row with a null position and role."""
     rows = [(p, *pair) for p, found in pairs.items() for pair in (found or [(None, None)])]
     pmcid, position, role = (list(column) for column in zip(*rows, strict=True))
@@ -51,6 +51,7 @@ def write_parts(con, path, run, pairs: dict):
                 "pmcid": pa.array(pmcid),
                 "author_position": pa.array(position, pa.int32()),
                 "role": pa.array(role, pa.string()),
+                "truncated": [p in cut for p in pmcid],
             }
         ).replace_schema_metadata(metadata),
         path,
@@ -155,9 +156,11 @@ def test_apply_command_works_on_a_database_another_parser_built(tmp_path, monkey
     parts.mkdir(parents=True)
     run = fake_run(tmp_path / "model" / "oa-2026-10" / "runs" / "run-1")
     with duckdb.connect(str(db)) as con:
-        write_parts(con, parts / "part-00000.parquet", run, {"PMC3": [(1, "software")], "PMC4": []})
+        write_parts(con, parts / "part-00000.parquet", run, {"PMC3": [(1, "software")], "PMC4": []}, cut=("PMC4",))
     assert cli.main(argv) == 0
     assert "2 statements, 1 pairs" in capsys.readouterr().out
+    with duckdb.connect(str(db), read_only=True) as con:
+        assert con.execute("SELECT pmcid, role FROM encoder_assignments WHERE truncated").fetchall() == [("PMC4", None)]
     argv[1] = "compare"
     assert cli.main(argv) == 0
     assert "per year" in capsys.readouterr().out
