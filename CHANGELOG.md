@@ -89,7 +89,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- The name parser reads "Ana de Sousa Santos" with the compound surname "de Sousa Santos", as publishers mark up such names, but keeps devotional given names whole ("Maria de Fátima Silva"). It also reads "Junior" and "Júnior" as a suffix, so "José da Silva Júnior" has the surname "da Silva", not "Júnior". `name_parts` in `people-v3.json` gains `junior` and `given_name_ends`, which the package exports as `NAME_GIVEN_ENDS`, and the Typst package splits names the same way. A share link that left out a contributor's name parts, because they matched the old parse, now opens with the new one.
+- The name parser reads "Ana de Sousa Santos" with the compound surname "de Sousa Santos", as publishers mark up such names, but keeps devotional given names whole ("Maria de Fátima Silva"). It also reads "Junior" and "Júnior" as a suffix, so "José da Silva Júnior" has the surname "da Silva", not "Júnior". `name_parts` in `people-v3.json` gains `junior` and `given_name_ends`, which the package exports as `NAME_GIVEN_ENDS`, and the Typst package splits names the same way. `display_splits` gains "Fernando de Castro Rodríguez" and three "Family, Given" names, one with a suffix after a second comma. A share link that left out a contributor's name parts, because they matched the old parse, now opens with the new one.
 - A family name written with a Unicode hyphen (U+2010 or U+2011), such as "Skłodowska‐Curie", keeps its hyphen; the parser used to drop it and join the two names.
 - The statement parser keeps a role after initials followed by a lower-case word ("E.B. contributed
   to the writing of the original draft"), reads "(authors 5-48: R.A., ...)" as those authors, and

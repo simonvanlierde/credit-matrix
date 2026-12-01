@@ -329,6 +329,29 @@
       }
     },
     {
+      "display": "van Leeuwenhoek, Antonie",
+      "csl": {
+        "given": "Antonie",
+        "non-dropping-particle": "van",
+        "family": "Leeuwenhoek"
+      }
+    },
+    {
+      "display": "Lovelace, Ada",
+      "csl": {
+        "given": "Ada",
+        "family": "Lovelace"
+      }
+    },
+    {
+      "display": "Carberry, Josiah, Jr.",
+      "csl": {
+        "given": "Josiah",
+        "family": "Carberry",
+        "suffix": "Jr."
+      }
+    },
+    {
       "display": "Santiago Ramón y Cajal",
       "csl": {
         "given": "Santiago",
