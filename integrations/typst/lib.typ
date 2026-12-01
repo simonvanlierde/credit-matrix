@@ -48,6 +48,15 @@
 #let _fold(word) = lower(word.normalize(form: "nfd").replace(regex("\p{M}"), ""))
 #let _is-suffix(word) = _fold(word).replace(regex("\.$"), "") in _data.suffixes
 #let _clean(text) = text.replace(regex("[^\p{L}\p{M}'’ʼ\-\s・·\x{200C}\x{200D}]"), "").trim()
+// core's nameWords: run-together initials apart ("F.R." is "F", "R").
+#let _name-words(text) = {
+  let dotted-initials = regex("^(?:\p{L}\p{M}*\.-?)+\p{L}\p{M}*\.?,?$")
+  let split = text.replace(regex("\S+"), m => {
+    let word = m.text
+    if word.match(dotted-initials) == none { word } else { word.replace(regex("\.(\p{L})"), dot => ". " + dot.captures.at(0)) }
+  })
+  _words(_clean(split))
+}
 #let _surname-core(surname) = {
   let words = _words(surname)
   let start = words.position(w => not _is-particle(w))
@@ -74,16 +83,20 @@
 #let _is-given-part(text) = {
   if text.match(_orcid) != none { return false }
   let words = _words(text)
-  words.len() > 0 and words.len() <= 3 and words.all(w => w.match(regex("^\p{L}[\p{L}\p{M}'’ʼ-]*\.?$")) != none)
+  words.len() > 0 and words.len() <= 3 and words.all(w => w.match(regex("^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|\p{L}\.(?:-?\p{L}\.?)*)$")) != none)
 }
 
 #let _name-parts(name) = {
   let halves = _drop-comma-suffix(name).split(",").map(p => p.trim()).filter(p => p != "")
   if halves.len() == 2 and _is-surname-part(halves.at(0)) and _is-given-part(halves.at(1)) {
-    let given = _words(_clean(halves.at(1)))
+    let given = _name-words(halves.at(1))
     return (first: given.at(0, default: ""), middle: given.at(1, default: ""), surname: _clean(halves.at(0)))
   }
-  let parts = _words(_clean(name))
+  // The last word keeps its dots together: a credential ("M.D.", "Ph.D.") is one word, not initials.
+  let words = _words(name)
+  let parts = if words.len() == 0 { () } else {
+    _name-words(words.slice(0, -1).join(" ", default: "")) + _words(_clean(words.last()))
+  }
   if parts.len() < 2 { return (first: parts.at(0, default: ""), middle: "", surname: "") }
   let end = if parts.len() > 2 and _is-suffix(parts.last()) { parts.len() - 1 } else { parts.len() }
   let start = end - 1
@@ -155,21 +168,24 @@
 // The export's stored parts, when they still fit the name: core's consistentNameParts.
 #let _stored-fit(name, first, middle, last) = {
   if _drop-comma-suffix(name) != name { return false }
-  let w(text) = _words(_clean(text))
-  let (named, f, m, l) = (w(name), w(first), w(middle), w(last))
-  let opens(whole, part) = part.len() <= whole.len() and whole.slice(0, part.len()) == part
-  let suffixed = named.len() > 2 and _is-suffix(named.last()) and l.at(-1, default: none) != named.last()
-  let all = if suffixed { named.slice(0, -1) } else { named }
-  let between = all.slice(calc.min(f.len(), all.len()), calc.max(calc.min(f.len(), all.len()), all.len() - l.len()))
-  let fits = (
-    f.len() > 0
-      and f.len() + l.len() <= all.len()
-      and opens(all, f)
-      and opens(all.rev(), l.rev())
-      and opens(between, m)
-      and (l.len() > 0 or between.len() == m.len())
-  )
-  fits or (f.len() > 0 and l.len() > 0 and named.join("") == (l + f + m).join(""))
+  // Parts stored before run-together initials were split ("JRR" for "J.R.R. Tolkien") still fit.
+  let parts-fit(w) = {
+    let (named, f, m, l) = (w(name), w(first), w(middle), w(last))
+    let opens(whole, part) = part.len() <= whole.len() and whole.slice(0, part.len()) == part
+    let suffixed = named.len() > 2 and _is-suffix(named.last()) and l.at(-1, default: none) != named.last()
+    let all = if suffixed { named.slice(0, -1) } else { named }
+    let between = all.slice(calc.min(f.len(), all.len()), calc.max(calc.min(f.len(), all.len()), all.len() - l.len()))
+    let fits = (
+      f.len() > 0
+        and f.len() + l.len() <= all.len()
+        and opens(all, f)
+        and opens(all.rev(), l.rev())
+        and opens(between, m)
+        and (l.len() > 0 or between.len() == m.len())
+    )
+    fits or (f.len() > 0 and l.len() > 0 and named.join("") == (l + f + m).join(""))
+  }
+  parts-fit(text => _words(_clean(text))) or parts-fit(_name-words)
 }
 
 // One person as (name, initials, ack, levels: (slug: level), equal, corresponding), from an inline dict

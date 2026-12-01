@@ -7,6 +7,7 @@ import {
   createAuthor,
   deduplicateAuthorInitials,
   isSuffix,
+  nameWords,
   normalizeRoster,
   parseAuthorText,
   parseNameParts,
@@ -474,6 +475,40 @@ describe("name parsing edge cases", () => {
     expect(parseNameParts("Curie, Marie,")).toEqual({ firstName: "Marie", middleName: "", surname: "Curie" });
     expect(parseNameParts("Curie, Marie  Anne")).toEqual({ firstName: "Marie", middleName: "Anne", surname: "Curie" });
     expect(parseNameParts("Grace  Ann Hopper")).toEqual({ firstName: "Grace", middleName: "Ann", surname: "Hopper" });
+  });
+
+  it("checks the whole dotted word and keeps combining marks on initials", () => {
+    expect(nameWords("St.M.D. M.Smith A\u0332.B\u0332.")).toEqual(["StMD", "MSmith", "A\u0332", "B\u0332"]);
+  });
+
+  it("splits dotted initials and keeps other dotted words whole", () => {
+    expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    expect(parseNameParts("Curie, M.S")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    expect(parseNameParts("Curie, M.S.K.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    // A dotted credential at the end stays one word, as before initials were split.
+    expect(parseNameParts("Ada Lovelace M.D.").surname).toBe("MD");
+    expect(parseNameParts("Ada Lovelace Ph.D.").surname).toBe("PhD");
+    expect(parseNameParts("Ada Lovelace, M.D.").surname).toBe("MD");
+    expect(parseNameParts("Ada Lovelace M.D.   ").surname).toBe("MD");
+    expect(parseNameParts("J.R.R. 123")).toEqual({ firstName: "J", middleName: "R", surname: "R" });
+    // A trailing hyphen is no initial.
+    expect(parseNameParts("Smith, J.-")).toEqual({ firstName: "Smith", middleName: "", surname: "J-" });
+    expect(parseNameParts("St.Clair Patterson")).toEqual({
+      firstName: "StClair",
+      middleName: "",
+      surname: "Patterson",
+    });
+    expect(parseNameParts("Jane St.John Jr.")).toEqual({ firstName: "Jane", middleName: "", surname: "StJohn" });
+    expect(parseNameParts("J.R.R. Tolkien")).toEqual({ firstName: "J", middleName: "R", surname: "Tolkien" });
+    expect(parseNameParts("Sartre, J.-P.")).toEqual({ firstName: "J-P", middleName: "", surname: "Sartre" });
+    expect(splitNameList("Curie, M.S., Hopper, G.B.")).toEqual(["Curie, M.S.", "Hopper, G.B."]);
+    const [curie] = normalizeRoster(parseAuthorText("Curie, M.S."));
+    expect(curie).toMatchObject({ firstName: "M", middleName: "S", surname: "Curie", initials: "MSC" });
+    // Parts saved before initials were split still fit the name, so a saved roster keeps its initials.
+    const [tolkien] = normalizeRoster([
+      createAuthor("J.R.R. Tolkien", { firstName: "JRR", middleName: "", surname: "Tolkien" }),
+    ]);
+    expect(tolkien).toMatchObject({ firstName: "JRR", initials: "JT" });
   });
 
   it("gives no name parts for a name without letters", () => {
