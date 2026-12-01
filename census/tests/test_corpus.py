@@ -47,3 +47,11 @@ def test_f1_against_tags_holds():
     f1 = 2 * precision * recall / (precision + recall)
     print(f"corpus micro F1 {f1:.4f} (precision {precision:.4f}, recall {recall:.4f})")
     assert f1 >= F1_FLOOR
+
+
+_WRITING = json.loads(PATH.with_name("writing-cases.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", _WRITING["cases"], ids=[c["statement"] for c in _WRITING["cases"]])
+def test_writing_rule_parity(case):
+    assert run({**case, "authors": _WRITING["authors"]}) == (case["expected"], case["expected_unresolved"])
