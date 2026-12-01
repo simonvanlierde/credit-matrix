@@ -9,7 +9,7 @@ from pathlib import Path
 
 import duckdb
 
-from census import readers, store
+from census import labels, readers, store
 from census.export import DATASET_VERSION, commit
 from census.fields import has_fields
 
@@ -60,8 +60,27 @@ FROM authors GROUP BY field, position
 """
 
 
-def build(con: duckdb.DuckDBPyConnection, snapshot: str, min_articles: int = MIN_ARTICLES) -> dict:
-    """The norms as one JSON-ready dict. Raises ValueError on a database without fields."""
+def checked(con: duckdb.DuckDBPyConnection, path: Path) -> tuple[float | None, int]:
+    """The weighted share of hand-labelled articles whose census roles are all right, and how many
+    articles were labelled. `path` is a label CSV with its key beside it (README "Human check").
+    Raises ValueError without the key: every row would weigh 1, and the share would not be weighted."""
+    if not (key := labels.key_path(path)).exists():
+        raise ValueError(f"{key}: no key beside {path.name}, so the share cannot be weighted")
+    ids = [r["pmcid"] for r in labels.read_rows(path)]
+    predicted: dict[str, set[tuple[int, str]]] = {}
+    for pmcid, position, role in con.execute(
+        "SELECT pmcid, author_position, role FROM census_roles WHERE pmcid IN (SELECT unnest(?))", [ids]
+    ).fetchall():
+        predicted.setdefault(pmcid, set()).add((position, role))
+    rows = labels.score(con, path, "all", predictions=predicted)
+    return (rows[0][5], rows[0][1]) if rows else (None, 0)
+
+
+def build(
+    con: duckdb.DuckDBPyConnection, snapshot: str, min_articles: int = MIN_ARTICLES, labelled: Path | None = None
+) -> dict:
+    """The norms as one JSON-ready dict, with the hand check over `labelled` when given. Raises
+    ValueError on a database without fields."""
     if not has_fields(con):
         raise ValueError("no fields in this database; run `census fields` first")
     readers.use_roles(con)
@@ -84,17 +103,15 @@ def build(con: duckdb.DuckDBPyConnection, snapshot: str, min_articles: int = MIN
             fields[field]["shares"][position] = [round(n / authors, 3) for n in counts]
     meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
     (files_date,) = store.one(con, "SELECT max(listed_date) FROM units WHERE finished") or (None,)
-    # The parser against publisher tags over every tagged article: the `(all)` row `census report` prints.
-    paired = store.one(con, "SELECT f1, articles FROM paired_scores WHERE publisher = '(all)'")
-    f1, f1_articles = paired or (None, 0)
+    exact, n = checked(con, labelled) if labelled else (None, 0)
     return {
         "snapshot": snapshot,
         "dataset_version": DATASET_VERSION,
         "code_commit": commit(),
         "files_date": files_date and files_date[:10],
         "openalex_sources": meta.get("openalex_sources"),
-        "parser_f1": f1,
-        "parser_f1_articles": f1_articles,
+        "checked_exact": exact,
+        "checked_articles": n,
         "min_articles": min_articles,
         "min_authors": MIN_AUTHORS,
         "positions": list(POSITIONS),

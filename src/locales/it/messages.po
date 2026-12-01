@@ -1087,8 +1087,8 @@ msgstr "Il settore salvato, <name>{field}</name>, non ha dati in questa istantan
 msgid "normsCoverage"
 msgstr "{articles, number} articoli di ricerca ad accesso aperto in <name>{field}</name> con ruoli CRediT, dai file di Europe PMC del {date}. Si contano gli autori con almeno un ruolo."
 
-msgid "normsUnvalidated"
-msgstr "I ruoli sono stati letti automaticamente e non controllati a mano: su {tagged, number} articoli i cui editori etichettano anche i ruoli, il parser concorda con le etichette con un punteggio F1 di {f1} (1 è perfetto)."
+msgid "normsChecked"
+msgstr "I ruoli sono stati letti automaticamente. Una persona ha controllato {articles, number} articoli scelti a caso rispetto alle dichiarazioni che pubblicano: la quota di articoli con tutti i ruoli giusti è {exact}, ponderata per quanto è comune ogni tipo di dichiarazione."
 
 msgid "normsYourPosition"
 msgstr "La tua posizione in questa bozza: {position, select, single {autore unico} first {primo autore} middle {autore intermedio} other {ultimo autore}}."
@@ -1427,7 +1427,7 @@ msgid "censusAccuracyTitle"
 msgstr "Quanto sono accurate queste cifre"
 
 msgid "censusAccuracy"
-msgstr "Ho verificato il modello che legge le dichiarazioni in testo libero su {articles} articoli con cui non è stato addestrato. Rispetto a etichette di riferimento, il suo punteggio F1 è {worded} per le dichiarazioni che usano i nomi dei ruoli CRediT e {narrative} per quelle in prosa (1 significa che ogni ruolo è trovato e nessuno è sbagliato). Le etichette di riferimento vengono da esecuzioni di modelli linguistici, non da una persona. I ruoli che gli editori etichettano sono presi così come sono, e nessuno ha verificato quelle etichette."
+msgstr "Ho verificato il modello che legge le dichiarazioni in testo libero su {articles} articoli con cui non è stato addestrato. Rispetto a etichette di riferimento, il suo punteggio F1 è {worded} per le dichiarazioni che usano i nomi dei ruoli CRediT e {narrative} per quelle in prosa (1 significa che ogni ruolo è trovato e nessuno è sbagliato). Le etichette di riferimento vengono da esecuzioni di modelli linguistici, non da una persona. Per gli articoli i cui editori etichettano i ruoli, il censimento legge invece la dichiarazione pubblicata, perché le etichette spesso la contraddicono."
 
 msgid "censusIncomplete"
 msgstr "Questa istantanea è incompleta: alcuni file sorgente non sono stati letti, o alcune riviste non hanno ancora un settore."
@@ -1628,7 +1628,7 @@ msgid "censusHowTitle"
 msgstr "Come il censimento legge le dichiarazioni"
 
 msgid "censusHowRules"
-msgstr "Se l’editore etichetta i ruoli di ogni autore nell’XML JATS, il censimento prende le etichette. Se i ruoli sono testo libero accanto a ogni autore, li legge un parser a regole, che conta solo i termini CRediT."
+msgstr "Se l’editore etichetta i ruoli di ogni autore nell’XML JATS e pubblica anche una dichiarazione dei contributi, un parser a regole legge la dichiarazione; il censimento tiene le etichette solo se il parser trova meno autori di quanti ne nominano. Se i ruoli sono testo libero accanto a ogni autore, li legge lo stesso parser, che conta solo i termini CRediT."
 
 msgid "censusHowModel"
 msgstr "Ogni altra dichiarazione in testo libero è letta da un encoder affinato, Ettin-68M, il modello per browser del censimento. Legge le dichiarazioni con i nomi dei ruoli CRediT e anche quelle in prosa, come «designed the study», da cui il parser a regole non ricava alcun ruolo. Su 200 articoli con cui non è stato addestrato, il suo punteggio F1 è 0,97 con i termini CRediT e 0,96 con la prosa, contro 0,86 e 0,00 del parser a regole."
