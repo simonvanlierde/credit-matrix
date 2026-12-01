@@ -434,6 +434,8 @@ def test_complete_export_refuses_openalex_roles_without_a_digest(tmp_path, table
         with pytest.raises(ValueError, match="no digest"):
             export.export(con, tmp_path / "out", "test")
         assert export.export(con, tmp_path / "partial", "test", partial=True)["openalex_assignments"] == 0
+        con.execute("DELETE FROM openalex_assignments")
+        assert export.export(con, tmp_path / "emptied", "test")["openalex_assignments"] == 0
 
 
 def test_export_remains_readable_with_a_legacy_openalex_table(tmp_path):

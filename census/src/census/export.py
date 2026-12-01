@@ -256,7 +256,8 @@ def _openalex_rows(con: duckdb.DuckDBPyConnection, digest: str | None, *, partia
             "CREATE OR REPLACE TEMP VIEW oa_rows AS"
             " SELECT NULL::VARCHAR AS pmcid, NULL::INTEGER AS author_position, NULL::VARCHAR AS role WHERE false"
         )
-        unstamped = "SELECT 1 FROM duckdb_tables() WHERE table_name = 'openalex_assignments' AND estimated_size > 0"
+        exists = store.one(con, "SELECT 1 FROM duckdb_tables() WHERE table_name = 'openalex_assignments'")
+        unstamped = "SELECT 1 FROM openalex_assignments LIMIT 1" if exists else "SELECT 1 WHERE false"
     else:
         con.execute(
             """CREATE OR REPLACE TEMP VIEW oa_rows AS
