@@ -9,6 +9,7 @@ import {
   createAuthor,
   fromJson,
   generateStatement,
+  NAME_GIVEN_ENDS,
   NAME_PARTICLES,
   NAME_SUFFIXES,
   normalizeRoster,
@@ -16,7 +17,7 @@ import {
 } from "@/core";
 import { cast } from "@/core/__tests__/cast";
 import * as i18n from "@/core/i18n";
-import { createGroup, deduplicateAuthorInitials, groupInitials } from "@/core/parse-authors";
+import { createGroup, deduplicateAuthorInitials, groupInitials, parseNameParts } from "@/core/parse-authors";
 import { heatmapRecipe } from "@/lib/heatmap-recipe";
 import { DEFAULT_HEATMAP_SETTINGS } from "@/lib/heatmap-settings";
 import { renderTypstTranslations } from "../../scripts/build-typst-translations.mjs";
@@ -26,7 +27,9 @@ const dir = fileURLToPath(new URL(".", import.meta.url));
 it("keeps translations.json in step with the core catalogs", async () => {
   const committed = readFileSync(new URL("translations.json", import.meta.url), "utf8");
   // Regenerate with: pnpm --filter credit-matrix build && node scripts/build-typst-translations.mjs
-  expect(committed).toBe(await renderTypstTranslations(i18n, CREDIT_ROLES, { NAME_PARTICLES, NAME_SUFFIXES }));
+  expect(committed).toBe(
+    await renderTypstTranslations(i18n, CREDIT_ROLES, { NAME_PARTICLES, NAME_SUFFIXES, NAME_GIVEN_ENDS }),
+  );
 });
 
 it("names the same version in typst.toml and the README's import line", () => {
@@ -313,6 +316,22 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "Hasan Ibn al-Haytham",
       ...NAME_SUFFIXES.flatMap((suffix) => [`Charles Darwin ${suffix}`, `Charles Darwin ${suffix.toUpperCase()}.`]),
       "Darwin Jr., Charles",
+      "Ana de Sousa Santos",
+      "Lucía de la Cruz Pérez",
+      "Maria de Fátima Silva",
+      "Ana de J. Silva",
+      "José da Silva Júnior",
+      "Silva Júnior, José",
+      "Curie, M.S.",
+      "Curie, M.S",
+      "Smith, J.-",
+      "Ada Lovelace M.D.",
+      "Ada Lovelace Ph.D.",
+      "J.R.R.",
+      "St.Clair Patterson",
+      "Jane St.John Jr.",
+      "Sartre, J.-P.",
+      "J.R.R. Tolkien",
       "Darwin, Charles, Jr.",
       "Hopper, Grace Brewster Murray",
       "Hopper, A B C D",
@@ -346,6 +365,31 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
     ]);
   });
 
+  it("splits names into the parts the app gives them", () => {
+    // Initials hide where a surname starts, so compare the parts themselves.
+    const corpus = JSON.parse(readFileSync(new URL("../../conformance/names/people-v4.json", import.meta.url), "utf8"));
+    const names: string[] = [
+      ...corpus.display_splits.map((row: { display: string }) => row.display),
+      "Ana Paula de Sousa Santos",
+      "Lucía de la Cruz Pérez",
+      "José da Silva Pires Júnior",
+      "Maria das Gracas Cardoso",
+      "María de los Ángeles Pérez",
+      "Ana De Sousa Santos",
+      "Ada Lovelace M.D.",
+      "Curie, M.S.",
+    ];
+    const typ = (text: string) => JSON.stringify(text).replace(/\\u([0-9a-fA-F]{4})/g, "\\u{$1}");
+    const run = typst("eval", `import "lib.typ": *; (${names.map((name) => `_name-parts(${typ(name)})`).join(", ")},)`);
+    expect(run.status, run.stderr).toBe(0);
+    expect(JSON.parse(run.stdout)).toEqual(
+      names.map((name) => {
+        const { firstName, middleName, surname } = parseNameParts(name);
+        return { first: firstName, middle: middleName, surname };
+      }),
+    );
+  });
+
   it("gives each group the chip text the app gives it", () => {
     const names = ["The COVIDSurg Collaborative", "COVIDSurg", "The Lancet", "The", "新冠协作组", "Study Group 2"];
     const calls = names.map((name) => `_group-initials(${JSON.stringify(name)}, none)`);
@@ -362,6 +406,8 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       ["Ada Berg", "Ada", "", ""],
       ["Grace Hopper", "Ada", "", "Berg"],
       ["王小明", "小明", "", "王"],
+      ["J.R.R. Tolkien", "JRR", "", "Tolkien"],
+      ["M.S. Curie", "M", "S", "Curie"],
     ];
     const exported = rows.map(([name, firstName, middleName, surname]) =>
       createAuthor(name, { firstName, middleName, surname }),
@@ -377,7 +423,7 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
     );
     expect(run.status, run.stderr).toBe(0);
     expect(JSON.parse(run.stdout)).toEqual([normalizeRoster(exported).map((a) => a.initials), ["AL", "ALo", "ALe"]]);
-    expect(normalizeRoster(exported).map((a) => a.initials)).toEqual(["AG", "AB", "GH", "小王"]);
+    expect(normalizeRoster(exported).map((a) => a.initials)).toEqual(["AG", "AB", "GH", "小王", "JT", "MSC"]);
   });
 
   it("refuses a contributor whose name has no letter, as the app does", () => {

@@ -8,7 +8,7 @@ import { createAuthor } from "../parse-authors";
 
 const software = [{ role: "Software" as const, score: 100 }];
 const corpus: { cases: { display: string; matrix: Partial<Contributor>; codemeta: object }[] } = JSON.parse(
-  readFileSync("conformance/names/people-v3.json", "utf8"),
+  readFileSync("conformance/names/people-v4.json", "utf8"),
 );
 
 describe("CodeMeta attribution", () => {

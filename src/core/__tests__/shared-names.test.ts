@@ -4,11 +4,19 @@ import process from "node:process";
 import Ajv from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { suffixOf } from "../export/xml";
-import { createAuthor, fromJson, NAME_PARTICLES, NAME_SUFFIXES, normalizeRoster, toJson } from "../index";
+import {
+  createAuthor,
+  fromJson,
+  NAME_GIVEN_ENDS,
+  NAME_PARTICLES,
+  NAME_SUFFIXES,
+  normalizeRoster,
+  toJson,
+} from "../index";
 import { parseNameParts } from "../parse-authors";
 
 const corpus = JSON.parse(
-  readFileSync(new URL("../../../conformance/names/people-v3.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../../conformance/names/people-v4.json", import.meta.url), "utf8"),
 ) as {
   version: number;
   orcid_cases: { input: string; normalized: string; checksum_valid: boolean }[];
@@ -18,7 +26,7 @@ const corpus = JSON.parse(
     matrix: { firstName: string; middleName: string; surname: string; initials: string };
     orcid?: string;
   }[];
-  name_parts: { particles: string[]; suffixes: string[] };
+  name_parts: { particles: string[]; suffixes: string[]; given_name_ends: string[] };
   display_splits: { display: string; csl: CslName; ambiguous?: true }[];
 };
 
@@ -43,24 +51,29 @@ const read = (name: string) =>
   JSON.parse(readFileSync(new URL(`../../../conformance/names/${name}`, import.meta.url), "utf8"));
 
 describe("shared structured-name corpus", () => {
-  it("reads the supported corpus version", () => expect(corpus.version).toBe(3));
-  for (const name of ["people-v3", "real-names-v2"]) {
+  it("reads the supported corpus version", () => expect(corpus.version).toBe(4));
+  for (const name of ["people-v3", "people-v4", "real-names-v2"]) {
     it(`matches ${name}.schema.json`, () => {
       const validate = new Ajv({ allErrors: true }).compile(read(`${name}.schema.json`));
       expect(validate(read(`${name}.json`)), JSON.stringify(validate.errors)).toBe(true);
     });
   }
   it("publishes the particles and suffixes the parser uses", () => {
-    expect(corpus.name_parts).toEqual({ particles: [...NAME_PARTICLES], suffixes: [...NAME_SUFFIXES] });
+    expect(corpus.name_parts).toEqual({
+      particles: [...NAME_PARTICLES],
+      suffixes: [...NAME_SUFFIXES],
+      given_name_ends: [...NAME_GIVEN_ENDS],
+    });
   });
   for (const row of corpus.display_splits.filter((split) => !split.ambiguous)) {
     it(`splits ${row.display}`, () => {
       const { firstName, middleName, surname } = parseNameParts(row.display);
       const { given, family, suffix = "" } = row.csl;
-      // The parser keeps both kinds of particle in the surname and drops the dots from given names.
+      // The parser keeps both kinds of particle in the surname, drops the dots from given names, and
+      // keeps one middle name ("Li Da Wei Zhang" is Li, Da, Zhang).
       const particles = [row.csl["dropping-particle"], row.csl["non-dropping-particle"]].filter(Boolean);
       expect([[firstName, middleName].filter(Boolean).join(" "), surname]).toEqual([
-        given.replace(/\./g, ""),
+        given.replace(/\./g, "").split(" ").slice(0, 2).join(" "),
         [...particles, family].join(" "),
       ]);
       expect(suffixOf(createAuthor(row.display))).toBe(suffix);
@@ -78,7 +91,6 @@ describe("shared structured-name corpus", () => {
       .map(({ id }) => id);
     expect(missed).toEqual([
       "PMC10038173/1",
-      "PMC10502160/1",
       "PMC10504507/6",
       "PMC11086058/3",
       "PMC11087943/0",
@@ -87,7 +99,6 @@ describe("shared structured-name corpus", () => {
       "PMC11402895/2",
       "PMC11862288/0",
       "PMC12437187/2",
-      "PMC12603606/2",
       "PMC12603744/5",
       "PMC12608969/0",
       "PMC13153061/2",
@@ -109,7 +120,6 @@ describe("shared structured-name corpus", () => {
       "PMC9672670/2",
       "PMC9672898/4",
       "PMC9679518/1",
-      "PMC9806817/1",
     ]);
   });
   for (const row of corpus.orcid_cases) {

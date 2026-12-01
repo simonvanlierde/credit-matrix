@@ -29,6 +29,14 @@ import { CREDIT_ROLES } from "./credit-roles";
  *                   "Anne DE LA CRUZ" → "DE LA CRUZ"), as the
  *                   "van der Berg, Anne" form already reads it
  *  - Middle token → middleName (first of any tokens left between the two)
+ *  - A lower-case particle two words before the end starts a compound surname
+ *    ("Ana de Sousa Santos" → "de Sousa Santos"); a capitalised one only in an
+ *    all-capitals name ("Li Da Wei Zhang" → "Zhang"), and none before a
+ *    devotional given-name end (`NAME_GIVEN_ENDS`: "Maria de Fátima Silva")
+ *  - A trailing suffix (`NAME_SUFFIXES`, any accent: "Jr.", "Júnior") ends the
+ *    name, not the surname
+ *  - Run-together initials split ("J.R.R." → "J", "R", "R"), but the last word
+ *    keeps its dots, so a credential ("M.D.") stays one word
  *
  * A single-token name (e.g. "Madonna") yields a firstName with empty
  * middleName and surname. That is intentional, not an error.
@@ -44,9 +52,7 @@ export function parseNameParts(name: string): {
     .filter(Boolean);
   if (commaParts.length === 2 && isSurnamePart(commaParts[0] ?? "") && isGivenNamePart(commaParts[1] ?? "")) {
     const surname = cleanNamePart(commaParts[0] ?? "");
-    const givenParts = cleanNamePart(commaParts[1] ?? "")
-      .split(/\s+/)
-      .filter(Boolean);
+    const givenParts = nameWords(commaParts[1] ?? "");
     return {
       firstName: givenParts[0] ?? "",
       middleName: givenParts.length > 1 ? (givenParts[1] ?? "") : "",
@@ -56,14 +62,26 @@ export function parseNameParts(name: string): {
 
   // Keep the straight apostrophe plus the typographic (U+2019) and modifier
   // (U+02BC) variants that iOS/Word autocorrect emit, so "O'Brien" survives.
-  const cleaned = cleanNamePart(name);
-  const parts = cleaned.split(/\s+/).filter(Boolean);
+  // The last word keeps its dots together: a credential ("M.D.", "Ph.D.") is one word, not initials.
+  const parts = name.includes(".") ? lastWordWhole(name) : nameWords(name);
 
   // Where the surname starts: the last token, pulled back over particles,
   // never into the first name.
   // A generational suffix ends the name, not the surname ("King Jr.").
   const end = parts.length > 2 && isSuffix(parts.at(-1) ?? "") ? parts.length - 1 : parts.length;
   let surnameStart = Math.max(end - 1, 1);
+  // "Ana de Sousa Santos": a particle two words before the end starts a compound surname, as
+  // publishers mark up Iberian names, unless it is part of a given name ("Maria de Fátima Silva").
+  const lead = end - 3;
+  if (
+    lead >= 1 &&
+    isParticle(parts[lead] ?? "") &&
+    // "Li Da Wei Zhang": a capitalised particle may be a given name, unless the whole name is in capitals.
+    (parts[lead] === parts[lead]?.toLowerCase() || parts.join(" ") === parts.join(" ").toUpperCase()) &&
+    !isGivenNameEnd(parts[lead + 1] ?? "") &&
+    !parts.slice(lead + 1, end).some((part) => /^\p{L}\p{M}*$/u.test(part))
+  )
+    surnameStart = lead;
   while (surnameStart > 1 && isParticle(parts[surnameStart - 1] ?? "")) surnameStart -= 1;
 
   const firstName = parts[0] ?? "";
@@ -71,6 +89,13 @@ export function parseNameParts(name: string): {
   const middleName = surnameStart > 1 ? (parts[1] ?? "") : "";
 
   return { firstName, middleName, surname };
+}
+
+/** `nameWords` of a name whose last word keeps its dots. */
+function lastWordWhole(name: string): string[] {
+  const words = name.trim().split(/\s+/);
+  const last = words.pop() ?? "";
+  return [...nameWords(words.join(" ")), cleanNamePart(last)].filter(Boolean);
 }
 
 /** A name part with the punctuation and digits `parseNameParts` drops removed. */
@@ -445,28 +470,33 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
   if (![firstName, middleName, surname].every((part) => typeof part === "string")) return undefined;
   // The word order below reads an inverted name with a suffix front to back, so it re-parses.
   if (splitCommaSuffix(name)[1]) return undefined;
-  const words = (text: string) => cleanNamePart(text).split(/\s+/).filter(Boolean);
   const opens = (whole: string[], part: string[]) => part.every((word, i) => whole[i] === word);
-  const [named, first, middle, last] = [name, firstName, middleName, surname].map(words) as [
-    string[],
-    string[],
-    string[],
-    string[],
-  ];
-  // A generational suffix ends the name, not the surname, as in `parseNameParts`,
-  // unless the stored surname has it ("King Jr.").
-  const suffixed = named.length > 2 && isSuffix(named.at(-1) ?? "") && last.at(-1) !== named.at(-1);
-  const all = suffixed ? named.slice(0, -1) : named;
-  const between = all.slice(first.length, all.length - last.length);
-  const fits =
-    first.length > 0 &&
-    first.length + last.length <= all.length &&
-    opens(all, first) &&
-    opens([...all].reverse(), [...last].reverse()) &&
-    opens(between, middle) &&
-    (last.length > 0 || between.length === middle.length);
-  const familyFirst = first.length > 0 && last.length > 0 && named.join("") === [...last, ...first, ...middle].join("");
-  return fits || familyFirst ? { firstName, middleName, surname } : undefined;
+  // Parts stored before run-together initials were split ("JRR" for "J.R.R. Tolkien") still fit.
+  const partsFit = (words: (text: string) => string[]) => {
+    const [named, first, middle, last] = [name, firstName, middleName, surname].map(words) as [
+      string[],
+      string[],
+      string[],
+      string[],
+    ];
+    // A generational suffix ends the name, not the surname, as in `parseNameParts`,
+    // unless the stored surname has it ("King Jr.").
+    const suffixed = named.length > 2 && isSuffix(named.at(-1) ?? "") && last.at(-1) !== named.at(-1);
+    const all = suffixed ? named.slice(0, -1) : named;
+    const between = all.slice(first.length, all.length - last.length);
+    const fits =
+      first.length > 0 &&
+      first.length + last.length <= all.length &&
+      opens(all, first) &&
+      opens([...all].reverse(), [...last].reverse()) &&
+      opens(between, middle) &&
+      (last.length > 0 || between.length === middle.length);
+    const familyFirst =
+      first.length > 0 && last.length > 0 && named.join("") === [...last, ...first, ...middle].join("");
+    return fits || familyFirst;
+  };
+  const cleanWords = (text: string) => cleanNamePart(text).split(/\s+/).filter(Boolean);
+  return partsFit(cleanWords) || partsFit(nameWords) ? { firstName, middleName, surname } : undefined;
 }
 
 /**
@@ -511,11 +541,15 @@ export const NAME_PARTICLES: readonly string[] = [
 const PARTICLES = new Set(NAME_PARTICLES);
 
 /** Generational suffixes that end a name rather than the surname ("Martin Luther King Jr."). */
-export const NAME_SUFFIXES: readonly string[] = ["jr", "sr", "ii", "iii"];
+export const NAME_SUFFIXES: readonly string[] = ["jr", "sr", "ii", "iii", "junior"];
 
-/** A generational suffix, with or without its dot, in any case. */
+/** A generational suffix, with or without its dot, in any case and with any accent ("Júnior"). */
 export function isSuffix(word: string): boolean {
-  return NAME_SUFFIXES.includes(word.toLowerCase().replace(/\.$/, ""));
+  return NAME_SUFFIXES.includes(withoutAccents(word).toLowerCase().replace(/\.$/, ""));
+}
+
+function withoutAccents(word: string): string {
+  return word.normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 /**
@@ -530,6 +564,45 @@ export function splitCommaSuffix(name: string): [string, string] {
   const words = surname.split(/\s+/);
   const suffix = words.pop() ?? "";
   return words.length > 0 && isSuffix(suffix) ? [`${words.join(" ")}, ${given}`, suffix] : [name, ""];
+}
+
+/**
+ * The words that end a devotional given name after a particle ("Maria de Fátima", "María del
+ * Pilar", "Maria das Graças"), without accents: such a particle starts no compound surname.
+ */
+export const NAME_GIVEN_ENDS: readonly string[] = [
+  "angeles",
+  "belen",
+  "carmen",
+  "carmo",
+  "cassia",
+  "concepcion",
+  "conceicao",
+  "deus",
+  "dios",
+  "dolores",
+  "dores",
+  "fatima",
+  "graca",
+  "gracas",
+  "guadalupe",
+  "lourdes",
+  "lurdes",
+  "luz",
+  "mar",
+  "mercedes",
+  "montserrat",
+  "nazare",
+  "penha",
+  "pilar",
+  "rocio",
+  "rosario",
+  "socorro",
+];
+const GIVEN_NAME_ENDS = new Set(NAME_GIVEN_ENDS);
+
+function isGivenNameEnd(word: string): boolean {
+  return GIVEN_NAME_ENDS.has(withoutAccents(word).toLowerCase());
 }
 
 /** A surname particle, in any case and with any apostrophe ("Van", "van’t"). */
@@ -555,11 +628,26 @@ function isSurnamePart(text: string): boolean {
   return words.every(isParticle);
 }
 
-/** A given-name fragment: up to three words, each a name or an initial ("J.", "Marie"). */
+/** A given-name fragment: up to three words, each a name or initials ("J.", "F.R.", "Marie"). */
 function isGivenNamePart(text: string): boolean {
   if (ORCID_INPUT_REGEX.test(text)) return false;
   const words = text.split(/\s+/).filter(Boolean);
-  return words.length > 0 && words.length <= 3 && words.every((word) => /^\p{L}[\p{L}\p{M}'’ʼ-]*\.?$/u.test(word));
+  return (
+    words.length > 0 &&
+    words.length <= 3 &&
+    words.every((word) => /^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|\p{L}\.(?:-?\p{L}\.?)*)$/u.test(word))
+  );
+}
+
+/** The words of a name part, cleaned, with run-together initials apart ("F.R." is "F", "R"). */
+export function nameWords(text: string): string[] {
+  // Most names have no dot; skip the per-word test for them.
+  let dotted = text;
+  if (text.includes(".")) {
+    const dottedInitials = /^(?:\p{L}\p{M}*\.-?)+\p{L}\p{M}*\.?,?$/u;
+    dotted = text.replace(/\S+/gu, (word) => (dottedInitials.test(word) ? word.replace(/\.(\p{L})/gu, ". $1") : word));
+  }
+  return cleanNamePart(dotted).match(/\S+/gu) ?? [];
 }
 
 /**
@@ -582,17 +670,28 @@ function splitCommaLine(line: string): string[] {
   const chunks = line
     .split(",")
     .map((part) => part.trim())
-    .filter(Boolean)
-    // A suffix after a comma stays with the name before it ("Martin Luther King, Jr.").
-    .reduce<string[]>((kept, chunk) => {
-      if (kept.length > 0 && isSuffix(chunk)) kept.push(`${kept.pop()}, ${chunk}`);
-      else kept.push(chunk);
-      return kept;
-    }, []);
-  // A serial comma: "A, B, and Grace Hopper", or "Lovelace, Ada, and Hopper, Grace".
-  const parts = chunks.map((chunk, i) => (i > 0 ? chunk.replace(/^(?:and|&)\s+/i, "") : chunk));
-  if (parts.length < 2 || parts.length % 2 !== 0) return parts;
+    .filter(Boolean);
+  // "Santos, Junior, Silva, Ana": the chunks pair up as inverted names before "Junior" can be a suffix.
+  const pairs = invertedPairs(chunks);
+  if (pairs) return pairs;
+  // A suffix after a comma stays with the name before it ("Martin Luther King, Jr.").
+  const merged = chunks.reduce<string[]>((kept, chunk) => {
+    if (kept.length > 0 && isSuffix(chunk)) kept.push(`${kept.pop()}, ${chunk}`);
+    else kept.push(chunk);
+    return kept;
+  }, []);
+  return invertedPairs(merged) ?? withoutSerialAnd(merged);
+}
 
+/** A serial comma: "A, B, and Grace Hopper", or "Lovelace, Ada, and Hopper, Grace". */
+function withoutSerialAnd(chunks: string[]): string[] {
+  return chunks.map((chunk, i) => (i > 0 ? chunk.replace(/^(?:and|&)\s+/i, "") : chunk));
+}
+
+/** The chunks as "Surname, Given" names when every pair reads as one, else undefined. */
+function invertedPairs(chunks: string[]): string[] | undefined {
+  const parts = withoutSerialAnd(chunks);
+  if (parts.length < 2 || parts.length % 2 !== 0) return undefined;
   // NOTE: a comma-only list of mononyms ("Cher, Madonna") reads as one
   // inverted name. Genuinely undecidable without a name database, so use
   // semicolons or newlines to force separation.
@@ -600,7 +699,7 @@ function splitCommaLine(line: string): string[] {
   for (let i = 0; i < parts.length; i += 2) {
     const surname = parts[i] ?? "";
     const given = parts[i + 1] ?? "";
-    if (!isSurnamePart(surname) || !isGivenNamePart(given.split(",")[0] ?? "")) return parts;
+    if (!isSurnamePart(surname) || !isGivenNamePart(given.split(",")[0] ?? "")) return undefined;
     pairs.push(`${surname}, ${given}`);
   }
   return pairs;
