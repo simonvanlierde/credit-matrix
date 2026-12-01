@@ -94,3 +94,23 @@ it("preserves initials while parser patterns are created, reused and evicted", (
     expect(parseStatement("AB: software.", authors).assignments).toEqual([{ author: 0, role: "Software" }]);
   }
 });
+
+it.each([
+  ["ABCDEF - G.H.I.J.K.L.M", ["ABCDEF", "G.H.I.J.K.L.M"]],
+  ["A.B.C.D.E.F.G - X", ["A.B.C.D.E.F.G", "X"]],
+  ["X - A.B.C.D.E.F.G - Y", ["X", "A.B.C.D.E.F.G", "Y"]],
+])("keeps unmatched initials and trims the separators around each fragment (%s)", (token, unresolved) => {
+  const parsed = parseStatement(`Software: ${token}`, [
+    { given: "Anna Beth Claire Dana Eva Fran Gia", surname: "Hall" },
+  ]);
+  expect(parsed.assignments).toEqual([]);
+  expect(parsed.unresolved).toEqual(unresolved);
+});
+
+it("does not widen the initials search when an author's name gains punctuation", () => {
+  for (const given of ["Al", "Al."]) {
+    const parsed = parseStatement("Software: X.Y.Z.U.V.W.Q", [{ given, surname: "Bell" }]);
+    expect(parsed.assignments).toEqual([]);
+    expect(parsed.unresolved).toEqual([]);
+  }
+});
