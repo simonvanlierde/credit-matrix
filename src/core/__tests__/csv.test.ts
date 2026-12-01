@@ -10,6 +10,57 @@ import {
 } from "../export/csv";
 import { parseAuthorText } from "../parse-authors";
 
+describe("structured CSV name columns", () => {
+  it.each([
+    { label: "first name only", name: "Josiah Quincy", firstName: "Josiah Quincy", middleName: "", surname: "" },
+    { label: "middle name only", name: "Quincy Albert", firstName: "", middleName: "Quincy Albert", surname: "" },
+    { label: "surname only", name: "Carberry Lane", firstName: "", middleName: "", surname: "Carberry Lane" },
+    {
+      label: "given names only",
+      name: "Josiah Quincy Albert",
+      firstName: "Josiah",
+      middleName: "Quincy Albert",
+      surname: "",
+    },
+    {
+      label: "first name and surname",
+      name: "Josiah Carberry Lane",
+      firstName: "Josiah",
+      middleName: "",
+      surname: "Carberry Lane",
+    },
+    {
+      label: "middle name and surname",
+      name: "Quincy Carberry Lane",
+      firstName: "",
+      middleName: "Quincy",
+      surname: "Carberry Lane",
+    },
+  ])("keeps supplied parts when a row has $label", ({ label: _label, name, ...parts }) => {
+    const csv = `Name,First name,Middle name,Surname\n${[name, parts.firstName, parts.middleName, parts.surname].join(",")}`;
+    expect(fromCsv(csv)[0]).toMatchObject({ name, ...parts });
+  });
+
+  it.each([
+    ["Name,First name,Middle name", "Josiah Quincy Carberry Lane,Josiah,Quincy"],
+    ["Name,Middle name,Surname", "Josiah Quincy Carberry Lane,Quincy,Carberry Lane"],
+  ])("uses the display name when a required part header is missing from %s", (header, row) => {
+    expect(fromCsv(`${header}\n${row}`)[0]).toMatchObject({
+      firstName: "Josiah",
+      middleName: "Quincy",
+      surname: "Lane",
+    });
+  });
+
+  it("keeps absent cells empty in a truncated row", () => {
+    expect(fromCsv("Name,First name,Middle name,Surname\nJosiah,Josiah")[0]).toMatchObject({
+      firstName: "Josiah",
+      middleName: "",
+      surname: "",
+    });
+  });
+});
+
 describe("CSV import/export", () => {
   it("round-trips authors and contribution scores", () => {
     const authors = parseAuthorText("Grace Hopper\nCharles Darwin");

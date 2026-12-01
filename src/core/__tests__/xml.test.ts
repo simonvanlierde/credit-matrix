@@ -526,6 +526,21 @@ describe("fromJats4rXml reading", () => {
 });
 
 describe("readPerson", () => {
+  it.each([
+    { given: undefined, firstName: "", middleName: "" },
+    { given: null, firstName: "", middleName: "" },
+    { given: "", firstName: "", middleName: "" },
+    { given: "!!!", firstName: "", middleName: "" },
+    { given: "\t Josiah\nQuincy  Albert\r ", firstName: "Josiah", middleName: "Quincy Albert" },
+    { given: "& Josiah & Quincy & Albert &", firstName: "Josiah", middleName: "Quincy Albert" },
+  ])("keeps the name parts after cleaning given names: $given", ({ given, firstName, middleName }) => {
+    expect(readPerson({ given, surname: "Carberry Lane" }, {})).toMatchObject({
+      firstName,
+      middleName,
+      surname: "Carberry Lane",
+    });
+  });
+
   it("returns null, not undefined, for a nameless or unusable person", () => {
     expect(readPerson({}, {})).toBeNull();
     expect(readPerson({ given: " ", surname: null }, {})).toBeNull();
