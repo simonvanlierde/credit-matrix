@@ -34,6 +34,15 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
       surname: "Carberry",
       suffix: "Jr.",
     },
+    { name: "Carberry, Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },
+    { name: "Carberry Jr. Jr., Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", suffix: "Jr." },
+    {
+      name: "Carberry Lane Jr., Josiah Quincy Albert",
+      firstName: "Josiah",
+      middleName: "Quincy Albert",
+      surname: "Carberry Lane",
+      suffix: "Jr.",
+    },
   ])("keeps supplied parts and a separate suffix in $name", ({ name, suffix, ...parts }) => {
     const roster = normalizeRoster(fromJson(toJson([createAuthor(name, parts)])).authors);
     expect(roster[0]).toMatchObject(parts);
@@ -69,6 +78,15 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
       given: "Josiah Quincy Jr",
     },
     { name: "Carberry Jr. Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
+    { name: "Carberry Jr., Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
+    { name: "Carberry, Josiah Jr", firstName: "Josiah Jr", middleName: "", surname: "Carberry", given: "Josiah Jr" },
+    {
+      name: "Carberry Lane, Josiah Quincy Jr",
+      firstName: "Josiah",
+      middleName: "Quincy Jr",
+      surname: "Carberry Lane",
+      given: "Josiah Quincy Jr",
+    },
   ])("keeps a suffix word inside its supplied part in $name", ({ name, given, ...parts }) => {
     const roster = normalizeRoster(fromJson(toJson([createAuthor(name, parts)])).authors);
     expect(roster[0]).toMatchObject(parts);

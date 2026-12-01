@@ -442,17 +442,19 @@ function isSameAuthor(a: Contributor, b: Contributor): boolean {
  * surname the first and middle names must be the whole name. Explicit family-first
  * parts also fit when they spell the whole name, with or without spaces.
  * A family-only name fits when the surname spells the whole name.
+ * A comma selects family-first order.
  */
 function consistentNameParts(author: Person): Pick<Person, "firstName" | "middleName" | "surname"> | undefined {
   const { name, firstName, middleName, surname } = author;
   if (![firstName, middleName, surname].every((part) => typeof part === "string")) return undefined;
-  // The word order below reads an inverted name with a suffix front to back, so it re-parses.
-  if (splitCommaSuffix(name)[1]) return undefined;
-  const words = cleanNamePart(name).split(/\s+/).filter(Boolean);
-  const withoutSuffix = words.length > 1 && isSuffix(words.at(-1) ?? "") ? words.slice(0, -1).join(" ") : name;
-  return namePartsFit(name, author) || namePartsFit(withoutSuffix, author)
-    ? { firstName, middleName, surname }
-    : undefined;
+  const parts = { firstName, middleName, surname };
+  if (namePartsFit(name, parts)) return parts;
+  const [unsuffixed, commaSuffix] = splitCommaSuffix(name);
+  if (commaSuffix) return namePartsFit(unsuffixed, parts) ? parts : undefined;
+  const words = name.trim().split(/\s+/);
+  const withoutSuffix =
+    words.length > 1 && isSuffix(cleanNamePart(words.at(-1) ?? "")) ? words.slice(0, -1).join(" ") : name;
+  return namePartsFit(withoutSuffix, parts) ? parts : undefined;
 }
 
 /** Whether the supplied parts fit this display name without treating a final word as a separate suffix. */
@@ -470,6 +472,7 @@ export function namePartsFit(
   ];
   const between = named.slice(first.length, named.length - last.length);
   const fits =
+    !name.includes(",") &&
     first.length > 0 &&
     first.length + last.length <= named.length &&
     opens(named, first) &&
