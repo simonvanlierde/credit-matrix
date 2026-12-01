@@ -47,7 +47,7 @@ const CORPUS: CorpusCase[] = readFileSync("census/tests/corpus.jsonl", "utf8")
 
 describe("parity with the census parser", () => {
   it("covers the whole corpus", () => {
-    expect(CORPUS).toHaveLength(67);
+    expect(CORPUS).toHaveLength(74);
   });
 
   it.each(CORPUS.map((c) => [c.pmcid, c] as const))("%s", (_, c) => {
@@ -56,6 +56,25 @@ describe("parity with the census parser", () => {
       c.authors.map(([given, surname]) => author(given, surname)),
     );
     expect(got).toEqual({ pairs: c.expected, unresolved: c.expected_unresolved });
+  });
+});
+
+describe("writing rule parity", () => {
+  const { authors, cases } = JSON.parse(readFileSync("census/tests/writing-cases.json", "utf8")) as {
+    authors: [string, string][];
+    cases: Omit<CorpusCase, "pmcid" | "authors">[];
+  };
+
+  it.each(cases)("$statement", ({ statement, expected, expected_unresolved }) => {
+    expect(
+      run(
+        statement,
+        authors.map(([given, surname]) => author(given, surname)),
+      ),
+    ).toEqual({
+      pairs: expected,
+      unresolved: expected_unresolved,
+    });
   });
 });
 
@@ -113,6 +132,93 @@ describe("parseStatement", () => {
 
   it("yields nothing for prose", () => {
     expect(pairsOf("A.P. conceived the study and N.Z. wrote the paper.", AUTHORS)).toEqual([]);
+  });
+
+  it("reads writing wordings without a dash", () => {
+    // "Writing, review, and editing" includes the original draft, unless someone else drafted.
+    expect(pairsOf("AP: writing, review, and editing; NZ: conceptualization.", AUTHORS)).toEqual([
+      [0, "writing-original-draft"],
+      [0, "writing-review-editing"],
+      [1, "conceptualization"],
+    ]);
+    // With a dash it is review and editing only, whatever other writing the statement names.
+    expect(pairsOf("AP: writing - review & editing; NZ: conceptualization, writing of the text.", AUTHORS)).toEqual([
+      [0, "writing-review-editing"],
+      [1, "conceptualization"],
+    ]);
+    expect(pairsOf("AP: writing - original draft; NZ: Writing Review Editing.", AUTHORS)).toEqual([
+      [0, "writing-original-draft"],
+      [1, "writing-review-editing"],
+    ]);
+    // An unresolved token keeps both roles too.
+    const { unmatched } = parseStatement("YL: writing, review, and editing; AP: conceptualization.", AUTHORS);
+    expect(unmatched[0]?.roles.map((role) => SLUG.get(role))).toEqual([
+      "writing-original-draft",
+      "writing-review-editing",
+    ]);
+  });
+
+  it.each([
+    "Writing - original draft, A.P.; writing, N.Z.",
+    "A.P.: writing - original draft. N.Z.: conceptualization, writing.",
+    "Writing - original draft, X.Y.; writing, N.Z.",
+  ])("reads bare 'writing' beside an explicit original draft as review and editing: %s", (text) => {
+    expect(pairsOf(text, AUTHORS).filter(([i]) => i === 1)).toEqual(
+      text.includes("conceptualization")
+        ? [
+            [1, "conceptualization"],
+            [1, "writing-review-editing"],
+          ]
+        : [[1, "writing-review-editing"]],
+    );
+  });
+
+  it("reads bare 'writing' as a role label only beside CRediT wording", () => {
+    expect(pairsOf("Conceptualization, A.P.; writing, N.Z.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "writing-original-draft"],
+    ]);
+    expect(pairsOf("A.P. and N.Z.: study design, data collection, writing.", AUTHORS)).toEqual([]);
+    // Beside common role words only, it is dropped and they stay.
+    expect(pairsOf("A.P.: software, writing.", AUTHORS)).toEqual([[0, "software"]]);
+    expect(pairsOf("Conceptualization, A.P.; N.Z. did the analysis and writing.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+    ]);
+  });
+
+  it("keeps a name after a stray '; and' in its list", () => {
+    expect(pairsOf("Conceptualization, A.P.; and N.Z.; methodology, A.P.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [0, "methodology"],
+      [1, "conceptualization"],
+    ]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z. wrote the methodology.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "methodology"],
+    ]);
+    expect(pairsOf("A.P., conceptualization; and N.Z., software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "software"],
+    ]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z., software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "software"],
+    ]);
+    expect(pairsOf("Conceptualization, A.P.;and N.Z.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "conceptualization"],
+    ]);
+    // Only a name right after "and", and only when it ends the list.
+    expect(pairsOf("Conceptualization, A.P.; and later N.Z.", AUTHORS)).toEqual([[0, "conceptualization"]]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z.:software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "software"],
+    ]);
+    // Without "and", a semicolon still ends a clause of roles.
+    expect(pairsOf("Conceptualization, A.P.; N.Z.: software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "software"],
+    ]);
   });
 
   it("counts 'All authors contributed to' as an assignment", () => {
@@ -317,6 +423,14 @@ describe("clause ends and initials", () => {
   it("ends a clause at a full stop after a closing bracket", () => {
     expect(pairsOf("Conceptualization (lead). AP: Software.", AUTHORS)).toEqual([[0, "software"]]);
     expect(pairsOf("Conceptualization [lead]. AP: Software.", AUTHORS)).toEqual([[0, "software"]]);
+  });
+
+  it("lists each writing role once for an unresolved token named twice", () => {
+    const { unmatched } = parseStatement(
+      "Writing, review, and editing, YY; writing - review & editing, YY; conceptualization, A.P.",
+      AUTHORS,
+    );
+    expect(unmatched.map((u) => u.roles)).toEqual([["Writing – original draft", "Writing – review & editing"]]);
   });
 
   it("reads a full name in brackets after equal initials as the author", () => {
