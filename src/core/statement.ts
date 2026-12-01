@@ -336,8 +336,8 @@ function chunksOf(token: string): string[] {
  * Index of the one author whose initials `token` spells, or null if none or several do.
  *
  * Orders are tried in turn, most usual first: given then surname, surname then given, first given
- * name only, a one-word given name; then particles as lower-case initials ("JvdB" for Jan van der
- * Berg), the surname without particles ("CL" for Chiara De Luca), and the first surname word,
+ * name plus surname, initials from a one-word given name; then particles as lower-case initials
+ * ("JvdB" for Jan van der Berg), the surname without particles ("CL" for Chiara De Luca), and the first surname word,
  * with or without a particle ("JG" for José García López, "AA" for Anna Al Bell).
  * The first order any author fits decides, so "L.H." is Liang Hong even when
  * Hao Leng fits surname-first.
