@@ -85,6 +85,7 @@ export {
   createAuthor,
   createGroup,
   groupInitials,
+  NAME_GIVEN_ENDS,
   NAME_PARTICLES,
   NAME_SUFFIXES,
   normalizeRoster,

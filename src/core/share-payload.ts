@@ -227,9 +227,13 @@ export function toSharePayload(input: SharePayloadInput): string {
   return JSON.stringify(payload);
 }
 
-/** Parts a link may set: a surname, and each part found in the name, so they cannot rename the contributor. */
+/**
+ * Parts a link may set: a surname, and each part found in the name, so they cannot rename the contributor.
+ * A part may span dots, as parts saved before run-together initials were split do ("JRR" in "J.R.R.").
+ */
 function partsOf(name: string, parts: readonly string[]): boolean {
-  return parts[2] !== "" && parts.every((part) => name.includes(part));
+  const undotted = name.replaceAll(".", "");
+  return parts[2] !== "" && parts.every((part) => name.includes(part) || undotted.includes(part));
 }
 
 /** Whether the name parses back to the parts the author has, so the link need not carry them. */

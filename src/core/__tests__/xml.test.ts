@@ -75,6 +75,11 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
     expect(maria?.surname).toBe("Garcia Lopez");
   });
 
+  it("reads run-together JATS initials as two given names", () => {
+    const [marie] = normalizeRoster(fromJats4rXml(jats("<given-names>M.S.</given-names><surname>Curie</surname>")));
+    expect(marie).toMatchObject({ firstName: "M", middleName: "S", initials: "MSC" });
+  });
+
   it.each([
     "<given-names>Martin Luther</given-names><surname>King Jr.</surname>",
     "<given-names>Maria</given-names><surname>Garcia Lopez Jr.</surname>",

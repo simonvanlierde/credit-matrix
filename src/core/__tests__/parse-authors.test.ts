@@ -7,6 +7,8 @@ import {
   createAuthor,
   deduplicateAuthorInitials,
   isSuffix,
+  NAME_GIVEN_ENDS,
+  nameWords,
   normalizeRoster,
   parseAuthorText,
   parseNameParts,
@@ -39,6 +41,8 @@ describe("parseNameParts", () => {
     });
     expect(parseNameParts("Charles Darwin III")).toEqual({ firstName: "Charles", middleName: "", surname: "Darwin" });
     expect(parseNameParts("Ann Jr")).toEqual({ firstName: "Ann", middleName: "", surname: "Jr" });
+    expect(parseNameParts("José da Silva Júnior").surname).toBe("da Silva");
+    expect(parseNameParts("Paulo Campos Junior").surname).toBe("Campos");
   });
 
   it.each([
@@ -130,6 +134,44 @@ describe("parseNameParts", () => {
     // The first name is never a particle, and "y" joins two surnames rather than leading one.
     expect(parseNameParts("van Berg").firstName).toBe("van");
     expect(parseNameParts("José Ortega y Gasset").surname).toBe("Gasset");
+  });
+
+  it("starts a compound surname at a particle two words before the end", () => {
+    expect(parseNameParts("Ana Paula de Sousa Santos")).toEqual({
+      firstName: "Ana",
+      middleName: "Paula",
+      surname: "de Sousa Santos",
+    });
+    expect(parseNameParts("Lucía de la Cruz Pérez").surname).toBe("de la Cruz Pérez");
+    expect(parseNameParts("José da Silva Pires Júnior").surname).toBe("da Silva Pires");
+    // A devotional given name ends at its particle's next word, any accent or case.
+    expect(parseNameParts("Maria de Fátima Silva")).toEqual({ firstName: "Maria", middleName: "de", surname: "Silva" });
+    expect(parseNameParts("Maria das Gracas Cardoso").surname).toBe("Cardoso");
+    expect(parseNameParts("María de los Ángeles Pérez").surname).toBe("Pérez");
+    // An initial is not a surname word, though one before the particle is fine.
+    expect(parseNameParts("Ana de J. Silva").surname).toBe("Silva");
+    expect(parseNameParts("Ana M. de Sousa Santos").surname).toBe("de Sousa Santos");
+    // The first word never starts a surname.
+    expect(parseNameParts("de Sousa Santos").surname).toBe("Santos");
+  });
+
+  it.each(NAME_GIVEN_ENDS)("keeps the devotional given name Maria de %s whole", (end) => {
+    const name = `Maria de ${end[0]?.toUpperCase()}${end.slice(1)} Silva`;
+    expect(parseNameParts(name).surname).toBe("Silva");
+  });
+
+  it("keeps devotional given names that start with a particle", () => {
+    expect(parseNameParts("Maria da Graça Lima").surname).toBe("Lima");
+    expect(parseNameParts("Juan de Dios Romero").surname).toBe("Romero");
+  });
+
+  it("pairs inverted names before reading Junior as a suffix", () => {
+    expect(splitNameList("Santos, Junior, Silva, Ana")).toEqual(["Santos, Junior", "Silva, Ana"]);
+    expect(parseAuthorText("Santos, Junior, Silva, Ana")).toHaveLength(2);
+    expect(splitNameList("King, Martin Luther, Jr.")).toEqual(["King, Martin Luther, Jr."]);
+    expect(splitNameList("Martin Luther King, Jr.")).toEqual(["Martin Luther King, Jr."]);
+    // A suffix chunk with no name before it stays on its own.
+    expect(splitNameList("Jr., Ada Lovelace, Grace Hopper")).toEqual(["Jr.", "Ada Lovelace", "Grace Hopper"]);
   });
 
   it("treats a single-token name as a first name with empty surname", () => {
@@ -455,6 +497,40 @@ describe("name parsing edge cases", () => {
     expect(parseNameParts("Grace  Ann Hopper")).toEqual({ firstName: "Grace", middleName: "Ann", surname: "Hopper" });
   });
 
+  it("checks the whole dotted word and keeps combining marks on initials", () => {
+    expect(nameWords("St.M.D. M.Smith A\u0332.B\u0332.")).toEqual(["StMD", "MSmith", "A\u0332", "B\u0332"]);
+  });
+
+  it("splits dotted initials and keeps other dotted words whole", () => {
+    expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    expect(parseNameParts("Curie, M.S")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    expect(parseNameParts("Curie, M.S.K.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    // A dotted credential at the end stays one word, as before initials were split.
+    expect(parseNameParts("Ada Lovelace M.D.").surname).toBe("MD");
+    expect(parseNameParts("Ada Lovelace Ph.D.").surname).toBe("PhD");
+    expect(parseNameParts("Ada Lovelace, M.D.").surname).toBe("MD");
+    expect(parseNameParts("Ada Lovelace M.D.   ").surname).toBe("MD");
+    expect(parseNameParts("J.R.R. 123")).toEqual({ firstName: "J", middleName: "R", surname: "R" });
+    // A trailing hyphen is no initial.
+    expect(parseNameParts("Smith, J.-")).toEqual({ firstName: "Smith", middleName: "", surname: "J-" });
+    expect(parseNameParts("St.Clair Patterson")).toEqual({
+      firstName: "StClair",
+      middleName: "",
+      surname: "Patterson",
+    });
+    expect(parseNameParts("Jane St.John Jr.")).toEqual({ firstName: "Jane", middleName: "", surname: "StJohn" });
+    expect(parseNameParts("J.R.R. Tolkien")).toEqual({ firstName: "J", middleName: "R", surname: "Tolkien" });
+    expect(parseNameParts("Sartre, J.-P.")).toEqual({ firstName: "J-P", middleName: "", surname: "Sartre" });
+    expect(splitNameList("Curie, M.S., Hopper, G.B.")).toEqual(["Curie, M.S.", "Hopper, G.B."]);
+    const [curie] = normalizeRoster(parseAuthorText("Curie, M.S."));
+    expect(curie).toMatchObject({ firstName: "M", middleName: "S", surname: "Curie", initials: "MSC" });
+    // Parts saved before initials were split still fit the name, so a saved roster keeps its initials.
+    const [tolkien] = normalizeRoster([
+      createAuthor("J.R.R. Tolkien", { firstName: "JRR", middleName: "", surname: "Tolkien" }),
+    ]);
+    expect(tolkien).toMatchObject({ firstName: "JRR", initials: "JT" });
+  });
+
   it("gives no name parts for a name without letters", () => {
     expect(parseNameParts("1234")).toEqual({ firstName: "", middleName: "", surname: "" });
   });
@@ -613,7 +689,7 @@ describe("deduplicateAuthorInitials at the size limit", () => {
 
 describe("isSuffix", () => {
   it("takes each generational suffix, with or without a final dot, and nothing else", () => {
-    for (const word of ["Jr", "jr.", "Sr", "SR.", "II", "iii"]) expect(isSuffix(word)).toBe(true);
-    for (const word of ["J.r", "", "IV", "Junior"]) expect(isSuffix(word)).toBe(false);
+    for (const word of ["Jr", "jr.", "Sr", "SR.", "II", "iii", "Junior", "Júnior"]) expect(isSuffix(word)).toBe(true);
+    for (const word of ["J.r", "", "IV", "Juniors"]) expect(isSuffix(word)).toBe(false);
   });
 });

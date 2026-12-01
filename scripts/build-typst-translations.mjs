@@ -41,7 +41,7 @@ function listSeparators(locale) {
 
 /**
  * The file's text. `i18n` is the core's `credit-matrix/i18n` module, `roles` its CREDIT_ROLES and
- * `names` its NAME_PARTICLES and NAME_SUFFIXES (for lib.typ's initials), passed in so the test can
+ * `names` its NAME_PARTICLES, NAME_SUFFIXES and NAME_GIVEN_ENDS (for lib.typ's initials), passed in so the test can
  * hand over the source and the script the build.
  */
 export async function renderTypstTranslations(i18n, roles, names) {
@@ -61,6 +61,7 @@ export async function renderTypstTranslations(i18n, roles, names) {
     roles: roles.map((r) => ({ slug: slug(r), name: r.name })),
     particles: names.NAME_PARTICLES,
     suffixes: names.NAME_SUFFIXES,
+    given_name_ends: names.NAME_GIVEN_ENDS,
     locales,
   };
   return `${JSON.stringify(data, null, 2)}\n`;
