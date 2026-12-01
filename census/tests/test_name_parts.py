@@ -42,3 +42,16 @@ def test_shared_particles_can_supply_an_initial_in_the_full_surname(particle, ca
     token = "A" + particle[0].upper() + "B"
     assert resolve_initials(token, authors) == 0
     assert parse_statement(f"{token}: software.", authors).assignments == {(0, "software")}
+
+
+@pytest.mark.parametrize("particle", [*CORPUS["name_parts"]["particles"], "bell"])
+@pytest.mark.parametrize("case", [str.lower, str.upper, str.title])
+def test_a_surname_never_disappears_when_every_word_is_a_particle(particle, case):
+    authors = [Author("Anna", case(particle))]
+    assert resolve_initials("A", authors) is None
+    assert parse_statement("A: software.", authors).assignments == set()
+    assert resolve_initials("A" + particle[0].upper(), authors) == 0
+
+
+def test_given_only_names_still_resolve_their_initials():
+    assert resolve_initials("A", [Author("Anna", "")]) == 0

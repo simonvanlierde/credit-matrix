@@ -107,7 +107,7 @@ def _name_parts(author: Author) -> tuple[Parts, Parts, Parts, Parts]:
     core = tuple(
         p for p in words if not _PARTICLE_RE.fullmatch(p.casefold().replace("\u2019", "'").replace("\u02bc", "'"))
     )
-    return given, surname, words, core
+    return given, surname or words, words, core or words
 
 
 # Đ has no decomposition; Vietnamese statements write it as D, like Á as A.

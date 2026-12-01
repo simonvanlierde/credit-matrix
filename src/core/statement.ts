@@ -280,7 +280,7 @@ function nameParts(author: StatementAuthor): [Parts, Parts, Parts, Parts] {
   const words = author.surname.split(/[\s-]+/u).filter(Boolean);
   const surname = words.filter((p) => !isLowerWord(p));
   const core = words.filter((p) => !isParticle(p));
-  return [given, surname, words, core];
+  return [given, surname.length ? surname : words, words, core.length ? core : words];
 }
 
 function fits(chunks: string[], parts: Parts): boolean {

@@ -1612,3 +1612,18 @@ describe("shared surname particles", () => {
     expect(resolveInitials("AB", [author("Anna", `Van${apostrophe}t Bell`)])).toBe(0);
   });
 });
+
+describe("surname words that are all particles", () => {
+  it.each([...NAME_PARTICLES, "bell"])("keeps %s in the initials in every case", (particle) => {
+    for (const word of [particle, particle.toUpperCase(), particle[0]?.toUpperCase() + particle.slice(1)]) {
+      const authors = [author("Anna", word)];
+      expect(resolveInitials("A", authors)).toBeNull();
+      expect(pairsOf("A: software.", authors)).toEqual([]);
+      expect(resolveInitials(`A${particle[0]?.toUpperCase()}`, authors)).toBe(0);
+    }
+  });
+
+  it("keeps initials for a given-only name", () => {
+    expect(resolveInitials("A", [author("Anna", "")])).toBe(0);
+  });
+});
