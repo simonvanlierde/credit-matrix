@@ -82,14 +82,14 @@ may be wrong. `score.py` fetches it into `.cache/` at a pinned commit and checks
     uv run --script conformance/names/score.py --splitter credit-matrix --set openalex
 
 The labels are lowercase ASCII without diacritics or apostrophes, so the script folds both sides
-before comparing, and it leaves out the 1,083 names in another script, which a splitter returns in that
-script. The labels keep a leading particle only sometimes (`da Silva` is `silva`, `Rocha de Lima`
+before comparing, and it leaves out the 995 names with letters from another script, which a splitter
+returns in that script. The labels keep a leading particle only sometimes (`da Silva` is `silva`, `Rocha de Lima`
 keeps it), so the headline compares without leading particles and a second figure with them. It drops a
 suffix from both sides and the made-up credential rows (`author_id` starting `cred-`). It writes the misses
 to `.cache/openalex-<splitter>-misses.jsonl`.
 
 On the 12,628 names written given name first in Latin script, with no title or comma, this parser gets 93.3%
-of family names right and nameparser 93.5%; on all 14,119 Latin-script rows, 92.2% and 92.8%. Most misses
+of family names right and nameparser 93.5%; on all 14,207 Latin-script rows, 92.0% and 92.6%. Most misses
 are compound family names without a particle (`Ortiz Bravo`) and names written family name first (`Qiu
 Lan`), which the string cannot decide. Most of the remaining gap to nameparser is inverted names with a
 two-word family name (`García López, Ana`), which this parser reads as two people unless the family name is

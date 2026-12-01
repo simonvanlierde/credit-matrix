@@ -605,7 +605,7 @@ function isGivenNamePart(text: string): boolean {
   return (
     words.length > 0 &&
     words.length <= 3 &&
-    words.every((word) => /^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|(?:\p{L}\.-?)+\p{L}?)$/u.test(word))
+    words.every((word) => /^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|\p{L}\.(?:-?\p{L}\.?)*)$/u.test(word))
   );
 }
 

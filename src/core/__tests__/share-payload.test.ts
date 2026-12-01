@@ -295,6 +295,8 @@ describe("share payload name parts and refusals", () => {
       ["Ana Maria Lopez", { ...same, surname: "Maria Lopez" }, ["Ana", "Maria", "Maria Lopez"]],
       // Only the given name differs from what the name parses to.
       ["Ana Lopez", { firstName: "An", middleName: "", surname: "Lopez" }, ["An", "", "Lopez"]],
+      // Parts saved before run-together initials were split span the dots.
+      ["J.R.R. Tolkien", { firstName: "JRR", middleName: "", surname: "Tolkien" }, ["JRR", "", "Tolkien"]],
     ] as const;
     for (const [name, parts, expected] of cases) {
       const author = createAuthor(name, parts);
@@ -314,5 +316,6 @@ describe("share payload name parts and refusals", () => {
     expect(read(["Ana", "", ""])).toEqual(["Ana", "", "Lopez"]);
     expect(read(["Ana", "", "Smith"])).toEqual(["Ana", "", "Lopez"]);
     expect(read(["Eve", "", "Lopez"])).toEqual(["Ana", "", "Lopez"]);
+    expect(read(["AnaL", "", "opez"])).toEqual(["Ana", "", "Lopez"]);
   });
 });

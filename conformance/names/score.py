@@ -128,18 +128,21 @@ def core(family: str, *, particles: bool = False) -> str:
 
 def latin(raw: str) -> bool:
     """Whether a name is in Latin script, so its folded parts can match the gold's romanized labels."""
-    return all(c in " -.,'’" or unicodedata.name(c, "").startswith(("LATIN", "COMBINING", "HYPHEN")) for c in raw)
+    return all(not c.isalpha() or unicodedata.name(c, "").startswith("LATIN") for c in raw)
 
 
 def given_first_latin(row: dict) -> bool:
-    """Whether a name is written given name first in Latin script, with no title or credential."""
+    """Whether a name is written given name first in Latin script, with no title, credential or other mark.
+
+    The same filter as citesync's just/score_openalex_names.py, so the two figures compare.
+    """
     raw = row["raw_author_name"]
     return (
         not row["author_id"].startswith("cred-")
         and not row["title"]
         and bool(row["first"])
         and "," not in raw
-        and latin(raw)
+        and all(c in " -.'’" or unicodedata.name(c, "").startswith(("LATIN", "COMBINING", "HYPHEN")) for c in raw)
     )
 
 

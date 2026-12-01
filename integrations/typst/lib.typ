@@ -76,7 +76,7 @@
 #let _is-given-part(text) = {
   if text.match(_orcid) != none { return false }
   let words = _words(text)
-  words.len() > 0 and words.len() <= 3 and words.all(w => w.match(regex("^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|(?:\p{L}\.-?)+\p{L}?)$")) != none)
+  words.len() > 0 and words.len() <= 3 and words.all(w => w.match(regex("^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|\p{L}\.(?:-?\p{L}\.?)*)$")) != none)
 }
 
 #let _name-parts(name) = {

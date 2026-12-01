@@ -479,6 +479,13 @@ describe("name parsing edge cases", () => {
   it("reads run-together initials after an inverted surname", () => {
     expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     expect(parseNameParts("Curie, M.S")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    // A trailing hyphen is no initial, and a dot splits any two words, not only initials.
+    expect(parseNameParts("Smith, J.-")).toEqual({ firstName: "Smith", middleName: "", surname: "J-" });
+    expect(parseNameParts("St.Clair Patterson")).toEqual({
+      firstName: "St",
+      middleName: "Clair",
+      surname: "Patterson",
+    });
     expect(parseNameParts("Sartre, J.-P.")).toEqual({ firstName: "J-P", middleName: "", surname: "Sartre" });
     expect(splitNameList("Curie, M.S., Hopper, G.B.")).toEqual(["Curie, M.S.", "Hopper, G.B."]);
     const [curie] = normalizeRoster(parseAuthorText("Curie, M.S."));
