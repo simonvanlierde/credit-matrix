@@ -97,13 +97,22 @@ const ROLE_PATTERNS: Record<string, string> = {
   supervision: "supervision",
   validation: "validation",
   visualization: "visuali[sz]ation",
-  "writing-original-draft": "(?:writing ?- ?)?original draft(?: preparation)?",
-  "writing-review-editing": "(?:writing ?- ?)?review(?:ing|ed)? and edit(?:ing|ed)?",
+  // Bare "writing" only as a label, never "writing of the manuscript"; `findRoles` keeps it only beside
+  // other CRediT wording.
+  "writing-original-draft":
+    "(?:writing(?: ?- ?| ?: ?|,? ))?original draft(?: preparation)?" +
+    // biome-ignore lint/security/noSecrets: a regex, not a credential.
+    "|writing(?<=(?:^|[;:.,(] ?)writing)(?! ?[,:]? ?(?:and )?(?:review|revision|edit|original))(?= ?(?:[,;:.)]|$))",
+  // "Writing, review, and editing" and "writing review editing" also match; parseStatement decides
+  // whether they include the original draft (EITHER).
+  "writing-review-editing":
+    "(?:writing(?: ?- ?| ?: ?|,? ))?(?:review(?:ing|ed)?|revision),? and edit(?:ing|ed)?|writing,? review,? editing",
 };
+const BARE_WRITING = "writing".length;
 const SLUGS = Object.keys(ROLE_PATTERNS);
 const ROLE_RE = new RegExp(
   Object.values(ROLE_PATTERNS)
-    .map((p) => `((?<!${W})${dotlessI(p)}(?!${W}))`)
+    .map((p) => `((?<!${W})(?:${dotlessI(p)})(?!${W}))`)
     .join("|"),
   "giu",
 );
@@ -123,7 +132,8 @@ const DISTINCT = new Set([
 ]);
 
 const DASHES = / ?[‐-―−-]+ ?/gu;
-const SPACES = /\s+/gu;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: Python also treats these separators as whitespace.
+const SPACES = /[\s\u0085\u001c-\u001f]+/gu;
 
 /**
  * One kind of dash, single spaces, "&" as "and". Keeps case, which initials need.
@@ -137,11 +147,20 @@ function clean(text: string): string {
 
 /** (start, end, slug) for each role named in `clean`ed text, in order. */
 function findRoles(text: string): [number, number, string][] {
-  return Array.from(text.matchAll(ROLE_RE), (m) => [
+  const roles: [number, number, string][] = Array.from(text.matchAll(ROLE_RE), (m) => [
     m.index,
     m.index + m[0].length,
     SLUGS[m.findIndex((group, i) => i > 0 && group !== undefined) - 1] ?? "",
   ]);
+  // Bare "writing" counts only in text that also uses CRediT's own wording: "data collection, writing, and
+  // revision" is an ICMJE-style list.
+  const bare = ([start, end, slug]: [number, number, string]) =>
+    slug === "writing-original-draft" && end - start === BARE_WRITING;
+  if (roles.some(bare) && !roles.some((r) => DISTINCT.has(r[2]) && !bare(r))) return roles.filter((r) => !bare(r));
+  // Beside an explicit original draft, bare "writing" is the other writing role.
+  if (roles.some((r) => r[2] === "writing-original-draft" && !bare(r)))
+    return roles.map((r) => (bare(r) ? [r[0], r[1], "writing-review-editing"] : r));
+  return roles;
 }
 
 /**
@@ -629,6 +648,12 @@ interface Lookup {
   initialsOnly: RegExp;
 }
 
+const SEMICOLON_AND_RE = /;\s*and\s+/y;
+const LIST_END_RE = /\s*(?:[;.]|$)/y;
+// "Writing, review, and editing" or "writing review editing" without a dash: review and editing, plus the
+// original draft unless the statement names someone for it. Stands in for the slug until the end of a parse.
+const EITHER = "writing";
+const EITHER_RE = new RegExp(dotlessI("writing(?! - | ?:)"), "iuy");
 const VERB_NEXT_RE = new RegExp(String.raw`^\s*(?!and(?!${W}))\p{Lowercase}`, "u"); // "and" continues a list; a lower-case word is a verb
 const JOINED_RE = new RegExp(`[,;]|(?<!${W})and(?!${W})`, "u");
 const AUTHOR_GAP_RE = new RegExp(String.raw`^(?:[\s.,]|(?<!${W})and(?!${W}))*$`, "u");
@@ -642,8 +667,16 @@ const AUTHOR_GAP_RE = new RegExp(String.raw`^(?:[\s.,]|(?<!${W})and(?!${W}))*$`,
 function joins(lookup: Lookup, start: number, pos: number): boolean {
   const { text, ordered, starts, semicolons } = lookup;
   if (text[pos] === ";") {
-    const following = ordered[bisectLeft(starts, pos + 1)]?.[2];
-    return following === "A" && onlyAuthors(lookup, start ? start + 1 : 0, pos);
+    const following = ordered[bisectLeft(starts, pos + 1)];
+    if (following?.[2] !== "A") return false;
+    // "methodology, Y.-C.Z.; and Y.D.;": "and" adds one last name to the list. Not "; and Y.D., software" or
+    // "; and Y.D. wrote", which open a clause.
+    SEMICOLON_AND_RE.lastIndex = pos;
+    LIST_END_RE.lastIndex = following[1];
+    if (SEMICOLON_AND_RE.test(text) && SEMICOLON_AND_RE.lastIndex === following[0] && LIST_END_RE.test(text)) {
+      return true;
+    }
+    return onlyAuthors(lookup, start ? start + 1 : 0, pos);
   }
   // A dotted author can close a comma list before its shared verb.
   const following = bisectLeft(starts, text[pos] === "." ? pos + 1 : pos);
@@ -743,7 +776,16 @@ export function parseStatement(statement: string, authorList: readonly Statement
     unresolved.push(token);
     return UNRESOLVED - k;
   };
-  let mentions: Mention[] = findRoles(text).map(([s, e, slug]) => [s, e, "R", slug]);
+  let mentions: Mention[] = findRoles(text).map(([s, e, slug]) => {
+    EITHER_RE.lastIndex = s;
+    return [
+      s,
+      e,
+      "R",
+      slug === "writing-review-editing" && e - s > EITHER.length && EITHER_RE.test(text) ? EITHER : slug,
+    ];
+  });
+  const hasEither = mentions.some((m) => m[3] === EITHER);
   // Mask roles so their capitals ("Writing") are not read as initials.
   text = maskRanges(text, mentions);
 
@@ -983,6 +1025,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
     else clauses.set(k, [[start, kind, value]]);
   }
 
+  let drafted = false;
   let previousPeople: (number | string)[] = [];
   let previousPaired: (number | string)[] = []; // previousPeople, if their clause gave them roles
   // Whom previousPeople's "all other authors" left out, so the clause after it can leave out the same.
@@ -1024,6 +1067,12 @@ export function parseStatement(statement: string, authorList: readonly Statement
         // After "all authors", everyone is named already.
         indices = before.has(ALL_AUTHORS) ? [] : authors.map((_, i) => i).filter((i) => !before.has(i));
       }
+      if (
+        slugs.includes("writing-original-draft") &&
+        (indices.length > 0 || people.some((i) => (i as number) <= UNRESOLVED))
+      ) {
+        drafted = true;
+      }
       for (const i of indices) for (const slug of slugs) assignments.add(`${i} ${slug}`);
       for (const i of people) {
         if ((i as number) <= UNRESOLVED)
@@ -1038,9 +1087,19 @@ export function parseStatement(statement: string, authorList: readonly Statement
     }
   }
 
+  let writing = ["writing-review-editing"];
+  if (hasEither) {
+    const pairs = [...assignments];
+    if (!drafted) writing = [...writing, "writing-original-draft"];
+    for (const pair of pairs) {
+      if (!pair.endsWith(` ${EITHER}`)) continue;
+      assignments.delete(pair);
+      for (const slug of writing) assignments.add(pair.replace(EITHER, slug));
+    }
+  }
   const roleOrder = (role: CreditRoleName) => CREDIT_ROLES.findIndex((r) => r.name === role);
   unmatched.forEach((u, k) => {
-    u.roles = [...(slugsOf[k] ?? [])]
+    u.roles = [...new Set([...(slugsOf[k] ?? [])].flatMap((slug) => (slug === EITHER ? writing : [slug])))]
       .map((slug) => ROLE_BY_SLUG.get(slug) as CreditRoleName)
       .sort((a, b) => roleOrder(a) - roleOrder(b));
   });
