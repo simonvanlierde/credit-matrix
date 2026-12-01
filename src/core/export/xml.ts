@@ -105,6 +105,7 @@ export function suffixOf(author: Person): string {
   const [unsuffixed, commaSuffix] = splitCommaSuffix(author.name);
   const words = author.name.trim().split(/\s+/);
   const last = words.at(-1) ?? "";
+  if (!commaSuffix && (words.length < 2 || !isSuffix(last))) return "";
   const given = [author.firstName, author.middleName].map(wordsOf).filter(Boolean).join(" ");
   const family = wordsOf(author.surname);
   const named = wordsOf(author.name);
