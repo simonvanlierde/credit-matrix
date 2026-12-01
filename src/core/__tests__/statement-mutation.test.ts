@@ -114,3 +114,12 @@ it("does not widen the initials search when an author's name gains punctuation",
     expect(parsed.unresolved).toEqual([]);
   }
 });
+
+it("keeps a given-only author in a whole-name initials ambiguity", () => {
+  expect(
+    resolveInitials("AB", [
+      { given: "Anna Beth", surname: "" },
+      { given: "Anna", surname: "Bell" },
+    ]),
+  ).toBeNull();
+});
