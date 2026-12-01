@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["nameparser==3.2.0"]
+# dependencies = ["nameparser==3.2.1"]
 # ///
 """Score a name splitter's family names on the shared cases or on OpenAlex's gold standard.
 

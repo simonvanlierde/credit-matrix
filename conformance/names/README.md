@@ -70,7 +70,7 @@ in the given name.
 
 `score.py` scores a splitter on the same rows (`uv run --script conformance/names/score.py`, or
 `--splitter credit-matrix` for this parser, which needs Node, or `--splitter module:function` for any Python
-callable from a display name to a family name). python-nameparser 3.2.0 gets 1,980 of the 2,011 rows
+callable from a display name to a family name). python-nameparser 3.2.1 gets 1,980 of the 2,011 rows
 right and this parser 1,981; 29 of nameparser's 31 misses are this parser's too.
 
 ## OpenAlex gold standard
