@@ -512,6 +512,33 @@ describe("normalizeRoster name parts", () => {
     return row && { firstName: row.firstName, middleName: row.middleName, surname: row.surname };
   };
 
+  it.each([
+    { surname: "Josiah  Quincy", expected: { firstName: "Josiah", middleName: "Quincy", surname: "Carberry" } },
+    { surname: "Josiah . Quincy", expected: { firstName: "Carberry", middleName: "Jr", surname: "Quincy" } },
+  ])("re-parses inverted stale parts when punctuation or spacing separates %s", ({ surname, expected }) => {
+    expect(
+      rebuilt(
+        createAuthor(`Carberry Jr., ${surname}`, {
+          firstName: "Carberry",
+          middleName: "Jr",
+          surname,
+        }),
+      ),
+    ).toEqual(expected);
+  });
+
+  it("keeps given-only parts around a comma-form suffix", () => {
+    expect(
+      rebuilt(
+        createAuthor("Josiah Jr., Quincy", {
+          firstName: "Josiah",
+          middleName: "Quincy",
+          surname: "",
+        }),
+      ),
+    ).toEqual({ firstName: "Josiah", middleName: "Quincy", surname: "" });
+  });
+
   it("keeps a structured multi-word surname with more given names than the middle name holds", () => {
     const ana = createAuthor("Ana María José García López", {
       firstName: "Ana",

@@ -11,6 +11,17 @@ import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors
 // linkedom's here (see setup.ts), so this exercises the same entry point the
 // web app calls.
 describe("fromJats4rXml (DOMParser entry point)", () => {
+  it("keeps word boundaries when the supplied surname differs from an inverted display", () => {
+    expect(
+      givenNamesOf(
+        createAuthor("Car berry, Josiah Quincy", {
+          firstName: "Josiah",
+          middleName: "",
+          surname: "Carberry",
+        }),
+      ),
+    ).toBe("Josiah");
+  });
   it.each(
     [
       { given: "Josiah, Quincy", middleName: "Quincy", surname: "" },
@@ -103,6 +114,9 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
     { name: "Carberry Jr. Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
     { name: "Carberry Jr., Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
     { name: "Carberry, Josiah Jr", firstName: "Josiah Jr", middleName: "", surname: "Carberry", given: "Josiah Jr" },
+    { name: "Carberry, Josiah, Jr.", firstName: "Josiah Jr", middleName: "", surname: "Carberry", given: "Josiah Jr" },
+    { name: "Carberry, Josiah, Jr.", firstName: "Josiah", middleName: "Jr", surname: "Carberry", given: "Josiah Jr" },
+    { name: "Jr, Josiah, Jr.", firstName: "Jr", middleName: "Josiah", surname: "Jr", given: "Jr, Josiah," },
     {
       name: "Carberry Lane, Josiah Quincy Jr",
       firstName: "Josiah",
