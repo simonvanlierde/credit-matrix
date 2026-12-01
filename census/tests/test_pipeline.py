@@ -12,7 +12,7 @@ import pytest
 from helpers import article, contrib
 from lxml import etree
 
-from census import bulk, export, pipeline, pmc_s3, rows, store
+from census import bulk, export, pipeline, pmc_s3, readers, rows, store
 
 XML = {
     "PMC1": article(
@@ -209,11 +209,12 @@ def test_export_leaves_names_out_and_keeps_only_open_statements(tmp_path):
             ],
         )
         counts = export.export(con, tmp_path / "out", "test", partial=True)
-        assert counts == {"articles": 2, "assignments": 4, "openalex_assignments": 0, "statements": 1}
+        # Each ships the 3 pairs read from its printed statement; only PMC1's licence lets the statement ship.
+        assert counts == {"articles": 2, "assignments": 6, "openalex_assignments": 0, "statements": 1}
         assert con.sql(f"SELECT pmcid FROM '{tmp_path}/out/statements.parquet'").fetchall() == [("PMC1",)]
         assert con.sql(
             f"SELECT orcid FROM '{tmp_path}/out/assignments.parquet' WHERE pmcid = 'PMC1' ORDER BY author_position"
-        ).fetchall() == [("0000-0002-1825-0097",), (None,)]
+        ).fetchall() == [("0000-0002-1825-0097",), (None,), (None,)]
         columns = {c for c, *_ in con.sql(f"DESCRIBE SELECT * FROM '{tmp_path}/out/*.parquet'").fetchall()}
     text = "".join(p.read_text(errors="ignore") for p in (tmp_path / "out").glob("*.parquet"))
     assert "Smith" not in text and "author_name" not in columns
@@ -390,10 +391,12 @@ def test_export_flags_where_openalex_agrees(tmp_path):
     ids = {f"PMC{i}": f">PMC{i}<".encode() for i in range(1, 7)}
     with store.connect(tmp_path / "oa.duckdb") as con:
         store.insert(con, [store.rows_for(p, "all", TAGGED.replace(b">PMC1<", b)) for p, b in ids.items()])
+        readers.use_roles(con)
         census = {
-            p: con.execute("SELECT author_position, role FROM assignments WHERE pmcid = ?", [p]).fetchall() for p in ids
+            p: con.execute("SELECT author_position, role FROM census_roles WHERE pmcid = ?", [p]).fetchall()
+            for p in ids
         }
-        assert all(len(pairs) == 2 for pairs in census.values())
+        assert all(len(pairs) == 3 for pairs in census.values())  # the printed statement's reading
         con.execute(
             "CREATE TABLE openalex_assignments"
             " (pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER, cache_sha256 VARCHAR)"

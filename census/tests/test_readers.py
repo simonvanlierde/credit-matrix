@@ -7,7 +7,7 @@ from census import cli, readers
 from census.rows import Rows
 
 
-def article(i: int, style: str, statement: str | None, roles: list) -> Rows:
+def article(i: int, style: str, statement: str | None, roles: list, paired: list | None = None) -> Rows:
     fields = {
         "pmcid": f"PMC{i}",
         "stratum": "all",
@@ -17,12 +17,12 @@ def article(i: int, style: str, statement: str | None, roles: list) -> Rows:
         "n_authors_with_roles": len({p for p, _ in roles}),
         "statement": statement,
     }
-    return Rows(fields, roles=roles)
+    return Rows(fields, roles=roles, paired=paired or [])
 
 
 ROWS = [
     article(1, "jats4r", "tagged text", [(1, "software")]),
-    article(2, "contrib_text", "1: Software", [(1, "software")]),
+    article(2, "contrib_text", "1: Software", [(1, "software")], [(2, "resources")]),  # paired is for tagged only
     article(3, "statement_text", "AS: software.", [(1, "software")]),
     article(4, "none", "Ann designed the study.", []),
     article(5, "none", None, []),
@@ -91,6 +91,29 @@ def test_applied_encoder_reads_statements_but_not_tags_or_contrib_text(tmp_path)
     assert roles["PMC1"] == roles["PMC2"] == {(1, "software")}
     assert roles["PMC3"] == {(1, "software"), (2, "validation")}
     assert roles["PMC4"] == {(1, "conceptualization")}
+
+
+def test_tagged_articles_read_the_printed_statement_unless_it_covers_fewer_authors(tmp_path):
+    tags = [(1, "software"), (2, "validation")]
+    rows = [
+        article(6, "jats4r", "AS: software. BJ: visualization.", tags, [(1, "software"), (2, "visualization")]),
+        article(7, "plos_uri", "AS and BJ: software.", tags, [(1, "software"), (2, "software"), (3, "resources")]),
+        article(8, "jats4r", "AS: software.", tags, [(1, "software")]),  # BJ missed: keep the tags
+        article(9, "plos_uri", "Unparsed words.", tags),  # nothing read: keep the tags
+        article(10, "jats4r", "AS: software.", [], [(1, "software")]),  # no tags at all: the text
+    ]
+    with make_db(tmp_path / "a.duckdb", rows) as con:
+        articles, roles = census(con)
+    assert articles == {
+        "PMC6": ("text", 2),
+        "PMC7": ("text", 3),
+        "PMC8": ("tags", 2),
+        "PMC9": ("tags", 2),
+        "PMC10": ("text", 1),
+    }
+    assert roles["PMC6"] == {(1, "software"), (2, "visualization")}
+    assert roles["PMC7"] == {(1, "software"), (2, "software"), (3, "resources")}
+    assert roles["PMC8"] == roles["PMC9"] == set(tags)
 
 
 def test_apply_refuses_parts_that_miss_a_statement_and_changes_nothing(tmp_path):

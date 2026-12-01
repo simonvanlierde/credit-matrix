@@ -228,7 +228,7 @@ def cmd_aggregate(args: argparse.Namespace) -> None:
 
 def cmd_norms(args: argparse.Namespace) -> None:
     with store.connect(_db(args), read_only=True) as con:
-        data = norms.build(con, args.snapshot, args.min_articles)
+        data = norms.build(con, args.snapshot, args.min_articles, args.labelled)
     size = norms.write(data, args.out)
     print(f"{args.out}: {len(data['fields'])} fields, {size} bytes")
 
@@ -751,6 +751,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     cmd.add_argument("--min-articles", type=int, default=norms.MIN_ARTICLES, help="leave out smaller fields")
     cmd.add_argument("--out", type=Path, default=APP_NORMS, help="JSON path (default: the app's src/data/)")
+    cmd.add_argument(
+        "--labelled",
+        type=Path,
+        help="label CSV of a hand check, with its -key.csv beside it: adds the share of its articles the census"
+        " reads exactly right (README: Human check)",
+    )
     cmd.set_defaults(func=cmd_norms)
     cmd = sub.add_parser("label", parents=[snap, db], help="export a blind sample to hand-label")
     cmd.add_argument("--per-style", type=int, default=50, help="articles per text style")

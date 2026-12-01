@@ -1087,8 +1087,8 @@ msgstr "Votre domaine enregistré, <name>{field}</name>, n’a pas de données d
 msgid "normsCoverage"
 msgstr "{articles, number} articles de recherche en libre accès en <name>{field}</name> avec des rôles CRediT, d’après les fichiers Europe PMC du {date}. Seuls les auteurs ayant au moins un rôle sont comptés."
 
-msgid "normsUnvalidated"
-msgstr "Les rôles ont été lus automatiquement et non vérifiés à la main : sur {tagged, number} articles dont l’éditeur balise aussi les rôles, l’analyseur concorde avec ces balises avec un score F1 de {f1} (1 est parfait)."
+msgid "normsChecked"
+msgstr "Les rôles ont été lus automatiquement. Une personne a vérifié {articles, number} articles tirés au hasard par rapport à la déclaration qu’ils publient : tous les rôles étaient justes dans {exact} d’entre eux, pondéré selon la fréquence de chaque type de déclaration."
 
 msgid "normsYourPosition"
 msgstr "Votre position dans ce brouillon : {position, select, single {auteur unique} first {premier auteur} middle {auteur intermédiaire} other {dernier auteur}}."
@@ -1427,7 +1427,7 @@ msgid "censusAccuracyTitle"
 msgstr "Quelle est la précision de ces chiffres"
 
 msgid "censusAccuracy"
-msgstr "J’ai vérifié le modèle qui lit les déclarations en texte libre sur {articles} articles qu’il n’a pas vus à l’entraînement. Par rapport à des étiquettes de référence, son score F1 est de {worded} pour les déclarations qui emploient les noms de rôles CRediT et de {narrative} pour les déclarations rédigées en prose (1 signifie que chaque rôle est trouvé et qu’aucun n’est faux). Les étiquettes de référence viennent d’exécutions de modèles de langage, pas d’une personne. Les rôles que les éditeurs balisent sont repris tels quels, et personne n’a vérifié ces balises."
+msgstr "J’ai vérifié le modèle qui lit les déclarations en texte libre sur {articles} articles qu’il n’a pas vus à l’entraînement. Par rapport à des étiquettes de référence, son score F1 est de {worded} pour les déclarations qui emploient les noms de rôles CRediT et de {narrative} pour les déclarations rédigées en prose (1 signifie que chaque rôle est trouvé et qu’aucun n’est faux). Les étiquettes de référence viennent d’exécutions de modèles de langage, pas d’une personne. Pour les articles dont l’éditeur balise les rôles, le recensement lit plutôt la déclaration publiée, car les balises la contredisent souvent."
 
 msgid "censusIncomplete"
 msgstr "Cet instantané est incomplet : certains fichiers sources n’ont pas été lus, ou des revues n’ont pas encore de domaine."
@@ -1628,7 +1628,7 @@ msgid "censusHowTitle"
 msgstr "Comment le recensement lit les déclarations"
 
 msgid "censusHowRules"
-msgstr "Quand l’éditeur balise les rôles de chaque auteur dans le XML JATS, le recensement utilise les balises. Quand les rôles sont du texte libre à côté de chaque auteur, un analyseur à base de règles les lit. Il ne compte que les termes CRediT."
+msgstr "Quand l’éditeur balise les rôles de chaque auteur dans le XML JATS et publie aussi une déclaration de contributions, un analyseur à base de règles lit la déclaration ; le recensement ne garde les balises que si l’analyseur trouve moins d’auteurs qu’elles n’en nomment. Quand les rôles sont du texte libre à côté de chaque auteur, le même analyseur les lit. Il ne compte que les termes CRediT."
 
 msgid "censusHowModel"
 msgstr "Toute autre déclaration en texte libre est lue par un encodeur affiné, Ettin-68M, le modèle navigateur du recensement. Il lit les déclarations qui emploient les noms de rôles CRediT, ainsi que celles en prose, comme « designed the study », dont l’analyseur à base de règles ne tire aucun rôle. Sur 200 articles qu’il n’a pas vus à l’entraînement, son score F1 est de 0,97 pour les termes CRediT et de 0,96 pour la prose, contre 0,86 et 0,00 pour l’analyseur à base de règles."

@@ -60,6 +60,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The census reads a tagged article's roles from the contributions statement it prints instead of
+  the publisher's JATS role tags, and keeps the tags only where the rule parser finds fewer authors
+  than they name. The two disagree in 62% of `jats4r` articles (75% at MDPI) and 18% of `plos_uri`
+  ones, and in blind checks of those disagreements the printed text with that fallback was right
+  more often than the tags. The dataset's `reader` column gains `text` for these articles. See
+  [Who reads the roles](census/README.md#who-reads-the-roles).
+- The Published practice tab's note now says how many of 100 hand-checked articles had every role
+  right (85%, weighted by how common each kind of statement is), in place of the parser's F1
+  against publisher tags, which measured agreement with the tags, not accuracy.
 - The JSON export is version 2 (version 1 files still import), the share link is version 3
   (version 2 links still open), and saved drafts migrate to storage version 7.
 - The package's readers (`fromJson`, `fromCsv`, `fromJats4rXml`, `importAny` and the rest) and

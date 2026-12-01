@@ -68,7 +68,7 @@ One row per article that parsed.
 | domain | string | OpenAlex domain of that field, see below |
 | article_type | string | JATS article-type, e.g. `research-article` |
 | style | string | the article's markup, which decides where its roles come from, see below |
-| reader | string | who read the roles: `tags`, `rules` or `encoder`, see below; null when nobody did |
+| reader | string | who read the roles: `text`, `tags`, `rules` or `encoder`, see below; null when nobody did |
 | n_authors | int32 | authors in the byline, members of a consortium author not counted |
 | n_authors_with_roles | int32 | authors with at least one role |
 | license | string | the raw licence URL or text from the article |
@@ -93,7 +93,12 @@ journal matched no OpenAlex source. Fields are per journal, not per article.
 
 `reader` values:
 
-- `tags`: the publisher's own tags (`jats4r`, `plos_uri`).
+- `text`: a rule parser read the statement a tagged article (`jats4r`, `plos_uri`) prints. Where a
+  publisher's tags and its printed statement disagree, the printed text is what readers see, and in
+  blind checks the parser's reading, with the tags kept where it finds fewer authors, was right more
+  often than the tags.
+- `tags`: the publisher's own tags (`jats4r`, `plos_uri`), for a tagged article that prints no
+  statement, or whose statement the parser read for fewer authors than the tags name.
 - `rules`: a rule parser read the per-author text (`contrib_text`).
 - `encoder`: a fine-tuned encoder read a free-text statement (`statement_text`, and `none` with a
   statement), per `meta.json` under `provenance.encoder`. It reads narrative statements ("designed the
@@ -141,9 +146,9 @@ does not replace them with a single licence.
 | style | string | the article's style, see below |
 | statement | string | the statement as printed, see below |
 
-Roles were read from this text by the `reader` of the article's row in articles.parquet (`rules` for
-`contrib_text`, `encoder` for `statement_text` and for `none` with a statement), and from tags
-when `style` is `jats4r` or `plos_uri`. A `contrib_text` statement joins
+Roles were read from this text by the `reader` of the article's row in articles.parquet: `rules` for
+`contrib_text`, `encoder` for `statement_text` and for `none` with a statement, and `text` for a
+`jats4r` or `plos_uri` article unless its `reader` is `tags`. A `contrib_text` statement joins
 each author's text by author position: `1: text; 2: text`.
 """
 
