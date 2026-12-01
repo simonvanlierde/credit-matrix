@@ -247,7 +247,7 @@
       "al",
       "van't"
     ],
-    "suffixes": ["jr", "sr", "ii", "iii"]
+    "suffixes": ["jr", "sr", "ii", "iii", "junior"]
   },
   "display_splits": [
     {
@@ -301,6 +301,14 @@
         "given": "Alexander",
         "dropping-particle": "von",
         "family": "Humboldt"
+      }
+    },
+    {
+      "display": "Fernando de Castro Rodríguez",
+      "csl": {
+        "given": "Fernando",
+        "non-dropping-particle": "de",
+        "family": "Castro Rodríguez"
       }
     },
     {

@@ -19,6 +19,8 @@ The fields have separate contracts:
   pastes: with or without the scheme, `www.` or a trailing slash, and a lower-case check character.
 - `name_parts` holds the particles and suffixes CRediT Matrix's parser uses (`NAME_PARTICLES`,
   `NAME_SUFFIXES`); a test keeps it equal to the core. A display-name splitter in another language reads them here.
+  They are lowercase ASCII: the parser matches a word to them ignoring case, a final dot on a suffix, and
+  accents on a suffix (`Júnior` is `junior`).
 - `display_splits` are display names a splitter must split, given first, with the expected `csl` name.
   A splitter that keeps particles in the family name joins `dropping-particle`, `non-dropping-particle`
   and `family`; each consumer folds `suffix` as its own contract says. Whether a particle drops is a
@@ -58,14 +60,40 @@ random articles per OpenAlex domain, so one team's names don't repeat. The other
 the random draw rarely holds: up to 100 names each with an eastern `name_style`, a `prefix`, a `suffix`
 or `alternatives`. Only the random rows measure a miss rate.
 
-CRediT Matrix's parser misses 33 of the 2,000 random family names (1.7%), and a test lists them by id.
+CRediT Matrix's parser misses 30 of the 2,000 random family names (1.5%), and a test lists them by id.
 Most are compound family names not led by a particle, which no splitter can tell from the display
 string. The others come from the markup: a middle initial or a suffix in the family name, or a particle
 in the given name.
 
-`score.py` scores an outside splitter on the same rows (`uv run --script conformance/names/score.py`).
-python-nameparser 3.2.0 gets 1,976 of the 2,007 rows right and this parser 1,974; 29 of nameparser's 31
-misses are this parser's too.
+`score.py` scores a splitter on the same rows (`uv run --script conformance/names/score.py nameparser`, or
+`credit-matrix` for this parser, which needs Node). python-nameparser 3.2.0 gets 1,977 of the 2,008 rows
+right and this parser 1,978; 29 of nameparser's 31 misses are this parser's too.
+
+## OpenAlex gold standard
+
+OpenAlex's [human name gold standard](https://github.com/ourresearch/human-name-parser-gold-standard)
+(MIT) is an outside check and a source of new cases. It holds 15,309 author names as OpenAlex has them,
+each split into first, middle, last and suffix by a language model (the set's README names it), so some labels are
+wrong. `score.py` fetches it into `.cache/` at a pinned commit and checks its SHA-256:
+
+    uv run --script conformance/names/score.py credit-matrix openalex
+
+The labels are lowercase ASCII without diacritics or apostrophes, so the script folds both sides
+before comparing. They keep a leading particle only sometimes (`da Silva` is `silva`, `Brito de Almeida`
+keeps it), so it compares without leading particles, and it drops a suffix from both sides. It writes the
+misses to `.cache/openalex-<splitter>-misses.jsonl`.
+
+On the 12,628 names written given name first in Latin script, with no title or credential (rows whose
+`author_id` starts with `cred-` are made-up credential cases), this parser gets 93.3% of family names
+right and nameparser 93.5%; on all 15,302 rows with a last name, 85.4% and 86.6%. Most misses there are
+compound family names without a particle (`Vargas Naranjo`) and names written family name first (`Sun
+Lin`). Most of the remaining gap to nameparser on all rows is inverted names with a two-word family name
+(`García López, Ana`), which this parser reads as two people unless the family name is one word,
+so that `Curie, Marie` and `Marie Curie, Grace Hopper` stay apart.
+
+Do not copy the file or its rows into this repository: its labels are noisy and lowercase, so they cannot
+test case or diacritics. Hand-check a miss against how the person writes their name before it becomes a
+case in `people-v3.json`.
 
 To have a name left out, open an issue with its id; the next version of the file drops the row.
 

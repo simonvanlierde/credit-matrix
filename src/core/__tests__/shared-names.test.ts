@@ -78,7 +78,6 @@ describe("shared structured-name corpus", () => {
       .map(({ id }) => id);
     expect(missed).toEqual([
       "PMC10038173/1",
-      "PMC10502160/1",
       "PMC10504507/6",
       "PMC11086058/3",
       "PMC11087943/0",
@@ -87,7 +86,6 @@ describe("shared structured-name corpus", () => {
       "PMC11402895/2",
       "PMC11862288/0",
       "PMC12437187/2",
-      "PMC12603606/2",
       "PMC12603744/5",
       "PMC12608969/0",
       "PMC13153061/2",
@@ -109,7 +107,6 @@ describe("shared structured-name corpus", () => {
       "PMC9672670/2",
       "PMC9672898/4",
       "PMC9679518/1",
-      "PMC9806817/1",
     ]);
   });
   for (const row of corpus.orcid_cases) {

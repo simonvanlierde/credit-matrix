@@ -39,6 +39,8 @@ describe("parseNameParts", () => {
     });
     expect(parseNameParts("Charles Darwin III")).toEqual({ firstName: "Charles", middleName: "", surname: "Darwin" });
     expect(parseNameParts("Ann Jr")).toEqual({ firstName: "Ann", middleName: "", surname: "Jr" });
+    expect(parseNameParts("José da Silva Júnior").surname).toBe("da Silva");
+    expect(parseNameParts("Paulo Campos Junior").surname).toBe("Campos");
   });
 
   it.each([
@@ -130,6 +132,22 @@ describe("parseNameParts", () => {
     // The first name is never a particle, and "y" joins two surnames rather than leading one.
     expect(parseNameParts("van Berg").firstName).toBe("van");
     expect(parseNameParts("José Ortega y Gasset").surname).toBe("Gasset");
+  });
+
+  it("starts a compound surname at a particle two words before the end", () => {
+    expect(parseNameParts("Ana Paula de Sousa Santos")).toEqual({
+      firstName: "Ana",
+      middleName: "Paula",
+      surname: "de Sousa Santos",
+    });
+    expect(parseNameParts("Lucía de la Cruz Pérez").surname).toBe("de la Cruz Pérez");
+    expect(parseNameParts("José da Silva Pires Júnior").surname).toBe("da Silva Pires");
+    // A devotional given name ends at its particle's next word, any accent or case.
+    expect(parseNameParts("Maria de Fátima Silva")).toEqual({ firstName: "Maria", middleName: "de", surname: "Silva" });
+    expect(parseNameParts("Maria das Gracas Cardoso").surname).toBe("Cardoso");
+    expect(parseNameParts("María de los Ángeles Pérez").surname).toBe("Pérez");
+    // An initial is not a surname word.
+    expect(parseNameParts("Ana de J. Silva").surname).toBe("Silva");
   });
 
   it("treats a single-token name as a first name with empty surname", () => {
@@ -613,7 +631,7 @@ describe("deduplicateAuthorInitials at the size limit", () => {
 
 describe("isSuffix", () => {
   it("takes each generational suffix, with or without a final dot, and nothing else", () => {
-    for (const word of ["Jr", "jr.", "Sr", "SR.", "II", "iii"]) expect(isSuffix(word)).toBe(true);
-    for (const word of ["J.r", "", "IV", "Junior"]) expect(isSuffix(word)).toBe(false);
+    for (const word of ["Jr", "jr.", "Sr", "SR.", "II", "iii", "Junior", "Júnior"]) expect(isSuffix(word)).toBe(true);
+    for (const word of ["J.r", "", "IV", "Juniors"]) expect(isSuffix(word)).toBe(false);
   });
 });

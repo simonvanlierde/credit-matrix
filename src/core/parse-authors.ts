@@ -64,6 +64,17 @@ export function parseNameParts(name: string): {
   // A generational suffix ends the name, not the surname ("King Jr.").
   const end = parts.length > 2 && isSuffix(parts.at(-1) ?? "") ? parts.length - 1 : parts.length;
   let surnameStart = Math.max(end - 1, 1);
+  // "Ana de Sousa Santos": a particle two words before the end starts a compound surname, as
+  // publishers mark up Iberian names, unless it is part of a given name ("Maria de Fátima Silva").
+  const lead = end - 3;
+  if (
+    lead >= 1 &&
+    isParticle(parts[lead] ?? "") &&
+    !isParticle(parts[lead + 1] ?? "") &&
+    !isGivenNameEnd(parts[lead + 1] ?? "") &&
+    !parts.slice(lead + 1, end).some((part) => [...part].length === 1)
+  )
+    surnameStart = lead;
   while (surnameStart > 1 && isParticle(parts[surnameStart - 1] ?? "")) surnameStart -= 1;
 
   const firstName = parts[0] ?? "";
@@ -511,11 +522,15 @@ export const NAME_PARTICLES: readonly string[] = [
 const PARTICLES = new Set(NAME_PARTICLES);
 
 /** Generational suffixes that end a name rather than the surname ("Martin Luther King Jr."). */
-export const NAME_SUFFIXES: readonly string[] = ["jr", "sr", "ii", "iii"];
+export const NAME_SUFFIXES: readonly string[] = ["jr", "sr", "ii", "iii", "junior"];
 
-/** A generational suffix, with or without its dot, in any case. */
+/** A generational suffix, with or without its dot, in any case and with any accent ("Júnior"). */
 export function isSuffix(word: string): boolean {
-  return NAME_SUFFIXES.includes(word.toLowerCase().replace(/\.$/, ""));
+  return NAME_SUFFIXES.includes(withoutAccents(word).toLowerCase().replace(/\.$/, ""));
+}
+
+function withoutAccents(word: string): string {
+  return word.normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 /**
@@ -530,6 +545,30 @@ export function splitCommaSuffix(name: string): [string, string] {
   const words = surname.split(/\s+/);
   const suffix = words.pop() ?? "";
   return words.length > 0 && isSuffix(suffix) ? [`${words.join(" ")}, ${given}`, suffix] : [name, ""];
+}
+
+// The words that end a devotional given name after a particle ("Maria de Fátima", "María del
+// Pilar", "Maria das Graças"), without accents.
+const GIVEN_NAME_ENDS = new Set([
+  "angeles",
+  "carmen",
+  "carmo",
+  "cassia",
+  "conceicao",
+  "dolores",
+  "fatima",
+  "gracas",
+  "guadalupe",
+  "lourdes",
+  "mercedes",
+  "montserrat",
+  "pilar",
+  "rocio",
+  "socorro",
+]);
+
+function isGivenNameEnd(word: string): boolean {
+  return GIVEN_NAME_ENDS.has(withoutAccents(word).toLowerCase());
 }
 
 /** A surname particle, in any case and with any apostrophe ("Van", "van’t"). */
