@@ -11,6 +11,18 @@ import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors
 // linkedom's here (see setup.ts), so this exercises the same entry point the
 // web app calls.
 describe("fromJats4rXml (DOMParser entry point)", () => {
+  it("removes a comma suffix without consuming a final word that also fits the stored surname", () => {
+    const author = normalizeRoster([
+      createAuthor("Carberry Jr., Carberry Carberry", {
+        firstName: "Carberry",
+        middleName: "Jr",
+        surname: "Carberry",
+      }),
+    ])[0];
+    if (author?.kind !== "person") throw new Error("expected person");
+    expect(suffixOf(author)).toBe("Jr.");
+    expect(givenNamesOf(author)).not.toContain("Jr");
+  });
   it.each([
     { given: "Josiah Quincy", expected: "Josiah Quincy" },
     { given: "Josiah Quincy Albert", expected: "Josiah Quincy Albert" },
@@ -95,6 +107,34 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
       middleName: "Quincy",
       surname: "Carberry Jr.",
       suffix: "Jr.",
+    },
+    {
+      name: "Carberry Jr., Josiah Quincy Jr.",
+      firstName: "Josiah Quincy",
+      middleName: "",
+      surname: "Carberry Jr.",
+      suffix: "Jr.",
+    },
+    {
+      name: "Carberry Jr., Josiah Quincy III",
+      firstName: "Josiah Quincy",
+      middleName: "",
+      surname: "Carberry Jr.",
+      suffix: "III",
+    },
+    {
+      name: "Carberry Jr., Josiah Jr. Jr.",
+      firstName: "Josiah Jr.",
+      middleName: "",
+      surname: "Carberry Jr.",
+      suffix: "Jr.",
+    },
+    {
+      name: "Carberry Jr., Josiah Jr. III",
+      firstName: "Josiah Jr.",
+      middleName: "",
+      surname: "Carberry Jr.",
+      suffix: "III",
     },
     {
       name: "Carberry Lane Jr., Josiah Quincy Albert",
