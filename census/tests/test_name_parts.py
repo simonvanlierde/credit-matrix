@@ -256,3 +256,12 @@ def test_author_metadata_is_not_a_prose_clause(annotation):
         (0, "software"),
         (1, "software"),
     }
+
+
+@pytest.mark.parametrize(
+    "role, slug", [("Writing - review and editing", "writing-review-editing"), ("Supervision", "supervision")]
+)
+def test_a_bom_inside_an_initials_list_is_not_predicate_prose(role, slug):
+    authors = [Author("Anna", "Bell"), Author("Nora", "Al-Ansari"), Author("Dana", "Evans")]
+    parsed = parse_statement(f"{role}: A.B., N.A.-A.\ufeff and D.E.;", authors)
+    assert parsed.assignments == {(i, slug) for i in range(3)}

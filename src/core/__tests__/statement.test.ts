@@ -1907,3 +1907,17 @@ it.each(["(equal contribution)", "(deceased)", "[equal contribution]", "†", "(
     );
   },
 );
+
+it.each(["Writing - review and editing", "Supervision"])("does not treat a BOM-separated %s list as prose", (role) => {
+  expect(
+    pairsOf(`${role}: A.B., N.A.-A.\uFEFF and D.E.;`, [
+      author("Anna", "Bell"),
+      author("Nora", "Al-Ansari"),
+      author("Dana", "Evans"),
+    ]),
+  ).toEqual([
+    [0, role === "Supervision" ? "supervision" : "writing-review-editing"],
+    [1, role === "Supervision" ? "supervision" : "writing-review-editing"],
+    [2, role === "Supervision" ? "supervision" : "writing-review-editing"],
+  ]);
+});
