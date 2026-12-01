@@ -23,7 +23,8 @@ The fields have separate contracts:
   dot on a suffix, and accents on a suffix or given-name end (`Júnior` is `junior`). A particle two words
   before the end starts a compound surname (`Ana de Sousa Santos`) unless the next word is a given-name end
   (`Maria de Fátima Silva`) or either word is an initial.
-- `display_splits` are display names a splitter must split, given first, with the expected `csl` name.
+- `display_splits` are display names a splitter must split, given first or as "Family, Given" (with a
+  suffix after a second comma, "Carberry, Josiah, Jr."), with the expected `csl` name.
   A splitter that keeps particles in the family name joins `dropping-particle`, `non-dropping-particle`
   and `family`; each consumer folds `suffix` as its own contract says. Whether a particle drops is a
   fact about the person, not the string ("von Humboldt" drops, "van Leeuwenhoek" does not).
@@ -69,8 +70,8 @@ in the given name.
 
 `score.py` scores a splitter on the same rows (`uv run --script conformance/names/score.py`, or
 `--splitter credit-matrix` for this parser, which needs Node, or `--splitter module:function` for any Python
-callable from a display name to a family name). python-nameparser 3.2.0 gets 1,977 of the 2,008 rows
-right and this parser 1,978; 29 of nameparser's 31 misses are this parser's too.
+callable from a display name to a family name). python-nameparser 3.2.0 gets 1,980 of the 2,011 rows
+right and this parser 1,981; 29 of nameparser's 31 misses are this parser's too.
 
 ## OpenAlex gold standard
 
