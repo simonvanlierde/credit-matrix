@@ -85,7 +85,11 @@
     let given = _name-words(halves.at(1))
     return (first: given.at(0, default: ""), middle: given.at(1, default: ""), surname: _clean(halves.at(0)))
   }
-  let parts = _name-words(name)
+  // The last word keeps its dots together: a credential ("M.D.", "Ph.D.") is one word, not initials.
+  let words = _words(name)
+  let parts = if words.len() == 0 { () } else {
+    _name-words(words.slice(0, -1).join(" ", default: "")) + _words(_clean(words.last()))
+  }
   if parts.len() < 2 { return (first: parts.at(0, default: ""), middle: "", surname: "") }
   let end = if parts.len() > 2 and _is-suffix(parts.last()) { parts.len() - 1 } else { parts.len() }
   let start = end - 1

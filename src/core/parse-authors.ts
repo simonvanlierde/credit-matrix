@@ -54,7 +54,10 @@ export function parseNameParts(name: string): {
 
   // Keep the straight apostrophe plus the typographic (U+2019) and modifier
   // (U+02BC) variants that iOS/Word autocorrect emit, so "O'Brien" survives.
-  const parts = nameWords(name);
+  // The last word keeps its dots together: a credential ("M.D.", "Ph.D.") is one word, not initials.
+  const words = name.trim().split(/\s+/);
+  const last = words.pop() ?? "";
+  const parts = [...nameWords(words.join(" ")), ...cleanNamePart(last).split(/\s+/).filter(Boolean)];
 
   // Where the surname starts: the last token, pulled back over particles,
   // never into the first name.
