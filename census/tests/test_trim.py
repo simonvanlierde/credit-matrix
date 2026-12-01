@@ -1,0 +1,90 @@
+import gzip
+import hashlib
+
+import pytest
+from helpers import article, contrib
+
+from census import bulk, cli, rows, trim
+
+UNIT = "PMC1_PMC9.xml.gz"
+BODY = (
+    "<body><sec><title>Methods</title><p>We measured things at length.</p></sec>"
+    "<sec><title>Declarations</title><p>Funding: none.</p>"
+    "<sec><title>Author contributions</title><p>AS: software. BJ: visualization, software.</p></sec></sec></body>"
+)
+XML = (
+    article(contrib("Ann", "Smith") + contrib("Bo", "Jones"), "<ref-list><ref>A cited paper</ref></ref-list>")
+    .replace(b"</front>", b"</front>" + BODY.encode())
+    .replace(
+        b"</article>",
+        b"<sub-article><front><article-meta/></front><body>A decision letter</body></sub-article></article>",
+    )
+)
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    cache, snapshots = tmp_path / "bulk", tmp_path / "snapshots"
+    cache.mkdir(), snapshots.mkdir()
+    body = gzip.compress(b"<articles>" + XML + XML.replace(b">PMC1<", b">PMC2<") + b"</articles>")
+    (cache / UNIT).write_bytes(body)
+    digest = hashlib.sha256(body).hexdigest()
+    (snapshots / "t.files.csv").write_text(f"unit,listed_date,sha256\n{UNIT},2026-10-03 04:02,{digest}\n")
+    monkeypatch.setattr(cli, "SNAPSHOTS", snapshots)
+    args = ["trim", "--snapshot", "t", "--cache", str(cache), "--out", str(tmp_path / "trim"), "--processes", "0"]
+    return cache, tmp_path / "trim", body, digest, args
+
+
+def test_trim_keeps_what_the_parser_reads_and_answers_for_the_original(setup):
+    cache, out, body, digest, args = setup
+    assert cli.main(args) == 0
+    assert (cache / UNIT).read_bytes() == body  # the originals are only read
+    text = gzip.decompress((out / UNIT).read_bytes())
+    for gone in (b"We measured", b"A cited paper", b"A decision letter", b"Funding"):
+        assert gone not in text
+    assert b"<title>Declarations</title>" in text and b"AS: software" in text
+    [row] = trim.manifest(out).values()
+    assert (row["bytes"], row["sha256"], row["trimmed_bytes"]) == (
+        str(len(body)),
+        digest,
+        str(len(text_gz := (out / UNIT).read_bytes())),
+    )
+    assert row["trimmed_sha256"] == hashlib.sha256(text_gz).hexdigest()
+    assert rows.parse_file(out / UNIT, UNIT) == rows.parse_file(cache / UNIT, UNIT)
+    # A run on the trimmed cache records, and checks against the pin, the original's size and hash.
+    source = bulk.BulkSource([{"unit": UNIT, "sha256": digest}], out)
+    found, record = source.read(UNIT)
+    assert (len(found), record["finished"], record["sha256"], record["size"]) == (2, True, digest, len(body))
+    assert cli.main(args) == 0 and len(trim.manifest(out)) == 1  # a rerun skips what is done
+    (out / UNIT).write_bytes(gzip.compress(b"<articles/>"))  # a changed copy is refused, not read
+    found, record = bulk.BulkSource([{"unit": UNIT, "sha256": digest}], out).read(UNIT)
+    assert (found, record["finished"]) == ([], False) and "not the" in record["error"]
+    with pytest.raises(ValueError, match="trimmed copy hashes to"):
+        trim.original(out / UNIT, trim.manifest(out))
+
+
+def test_trim_refuses_a_copy_that_parses_differently(setup, monkeypatch, capsys):
+    _, out, _, _, args = setup
+    real = trim.trim_article
+
+    def too_much(element):
+        real(element)
+        for body in element.findall("body"):
+            element.remove(body)
+
+    monkeypatch.setattr(trim, "trim_article", too_much)
+    assert cli.main(args) == 2
+    assert "differing: ['PMC1', 'PMC2']" in capsys.readouterr().err
+    assert list(out.iterdir()) == []
+
+
+def test_trim_refuses_a_file_that_is_not_the_pinned_one(setup, capsys):
+    cache, out, _, _, args = setup
+    (cache / UNIT).write_bytes(gzip.compress(b"<articles/>"))
+    assert cli.main(args) == 2
+    assert "is not the pinned" in capsys.readouterr().err and list(out.iterdir()) == []
+
+
+def test_trim_never_writes_into_its_cache(setup):
+    cache, _, _, _, args = setup
+    assert cli.main([*args, "--out", str(cache)]) == 1

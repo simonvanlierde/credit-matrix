@@ -49,6 +49,13 @@ about 9,000 articles), 16 files at a time, each downloaded once and parsed as it
 `--limit 2` reads just two files to try it. `export` takes `--partial` to write an incomplete
 database or one without fields.
 
+`uv run census trim` copies the bulk files into `data/bulk-trim/` (about 28 GB), keeping only what the
+parser reads: front matter, back matter without references, and the body sections the statement search
+can pick. It keeps a copy only when it parses to the same rows as its original, and lists each copy in
+`data/bulk-trim/trimmed.csv` with its original's size and sha256, so `census bulk --cache data/bulk-trim`
+and `census release --verify --cache data/bulk-trim` still check the pinned originals. It never writes to
+`data/bulk/`. A parser that reads more of the body needs the originals, and Europe PMC keeps no old files.
+
 ### Interrupted or changed parser
 
 - **Interrupted run:** repeat the same command without `--fresh`. Finished files are kept and the

@@ -6,13 +6,12 @@ sourceledger is the optional `release` dependency group.
 """
 
 import csv
-import hashlib
 import shutil
 from pathlib import Path
 
 import duckdb
 
-from census import export
+from census import export, trim
 from census.bulk import BASE
 
 REPO = "https://github.com/simonvanlierde/credit-matrix"
@@ -136,23 +135,25 @@ def _output(key: str, snapshot: str) -> dict:
 
 def verify(out: Path, cache: Path) -> list[str]:
     """Problems with a release folder: its files against datapackage.json, then each bulk file in `cache`
-    against the sha256 in the release's inputs.csv."""
+    (or the original behind each trimmed copy) against the sha256 in the release's inputs.csv."""
     sl = _sourceledger()
     problems = sl.verify(out)
     try:
         problems += sl.check_release(out)[0]  # SHA256SUMS and the metadata files: catches a stray file
     except (sl.ValidatorMissing, sl.ValidatorCouldNotRun) as error:
         problems.append(f"release not fully checked: {error}")
+    trimmed = trim.manifest(cache)  # a trimmed copy answers for its original's hash
     with (out / "data" / INPUTS).open(newline="") as fh:
         for row in csv.DictReader(fh):
             path = cache / row["unit"]
             if not path.is_file():
                 problems.append(f"{row['unit']}: not in {cache}")
-            elif (digest := _sha256(path)) != row["sha256"]:
+                continue
+            try:
+                _, digest = trim.original(path, trimmed)
+            except ValueError as error:
+                problems.append(f"{row['unit']}: {error}")
+                continue
+            if digest != row["sha256"]:
                 problems.append(f"{row['unit']}: input changed, sha256 {digest}, release says {row['sha256']}")
     return problems
-
-
-def _sha256(path: Path) -> str:
-    with path.open("rb") as fh:
-        return hashlib.file_digest(fh, "sha256").hexdigest()

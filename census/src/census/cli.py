@@ -16,6 +16,7 @@ import re
 import sys
 import time
 from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
@@ -38,6 +39,7 @@ from census import (
     runinfo,
     snapshot,
     store,
+    trim,
 )
 from census.reports import REPORTS
 
@@ -157,6 +159,47 @@ def cmd_bulk(args: argparse.Namespace) -> None:
     _write_files(pin_file, [{**f, "sha256": f.get("sha256") or hashes.get(f["unit"], "")} for f in files])
     print(f"{len(hashes)}/{len(files)} files read: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
     _check_finished(db, counts)
+
+
+def cmd_trim(args: argparse.Namespace) -> None:
+    pin_file = SNAPSHOTS / f"{args.snapshot}.files.csv"
+    if not pin_file.exists():
+        raise Failure(f"no {pin_file}; trim the files of a snapshot `census bulk` has read")
+    with pin_file.open(newline="", encoding="utf-8") as f:
+        pinned = {row["unit"]: row["sha256"] for row in csv.DictReader(f)}
+    if unpinned := [unit for unit, digest in pinned.items() if not digest]:
+        raise Failure(f"{len(unpinned)} files in {pin_file} have no sha256, e.g. {unpinned[0]}")
+    if args.out.resolve() == args.cache.resolve():
+        raise Failure("--out must be a new directory: trim never writes into the cache it reads")
+    args.out.mkdir(parents=True, exist_ok=True)
+    done = trim.manifest(args.out)
+    todo = sorted(u for u in pinned if u not in done or not (args.out / u).exists())
+    if missing := [u for u in todo if not (args.cache / u).exists()]:
+        raise Failure(f"{len(missing)} pinned files are not in {args.cache}, e.g. {missing[0]}")
+    failed = 0
+    jobs = [(args.cache / u, args.out, pinned[u]) for u in todo]
+    with pipeline._InProcess() if args.processes == 0 else ProcessPoolExecutor(args.processes) as pool:
+        for n, row in enumerate(pool.map(_trim_one, jobs), 1):
+            if isinstance(row, str):
+                failed += 1
+                print(row, file=sys.stderr)
+                continue
+            trim.append(args.out, row)
+            print(f"{n}/{len(todo)} {row['unit']}: {int(row['bytes']):,} -> {int(row['trimmed_bytes']):,} bytes")
+    rows = trim.manifest(args.out).values()
+    full, small = sum(int(r["bytes"]) for r in rows), sum(int(r["trimmed_bytes"]) for r in rows)
+    print(f"{len(rows)}/{len(pinned)} files trimmed in {args.out}: {full / 1e9:.1f} GB -> {small / 1e9:.1f} GB")
+    if failed:
+        raise Unfinished(f"{failed} files failed; see above. The originals stay the cache for those.")
+
+
+def _trim_one(job: tuple[Path, Path, str]) -> dict[str, str] | str:
+    """The file's manifest row, or what went wrong: one bad file (not the pinned one, corrupt, parsing
+    differently) stops no other."""
+    try:
+        return trim.trim_unit(*job)
+    except Exception as error:
+        return f"{job[0].name}: {type(error).__name__}: {error}"
 
 
 def _write_files(path: Path, files: list[dict[str, str]]) -> None:
@@ -696,6 +739,16 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="where the bulk files are kept (about 169 GB)")
     cmd.add_argument("--limit", type=int, help="read at most this many unread files, to try a run")
     cmd.set_defaults(func=cmd_bulk)
+    cmd = sub.add_parser(
+        "trim",
+        parents=[snap],
+        help="copy the bulk files with only what the parser reads (about a sixth of the size), each checked"
+        " to parse the same",
+    )
+    cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="the original bulk files, only read")
+    cmd.add_argument("--out", type=Path, default=DATA / "bulk-trim", help="where the trimmed copies go")
+    cmd.add_argument("--processes", type=int, default=16, help="files trimmed at once (0: in this process)")
+    cmd.set_defaults(func=cmd_trim)
     cmd = sub.add_parser("fields", parents=[snap, db], help="add journal fields from OpenAlex")
     cmd.add_argument("--sources", default=fields.OPENALEX_SOURCES, help="OpenAlex sources Parquet")
     cmd.set_defaults(func=cmd_fields)

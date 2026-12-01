@@ -5,7 +5,6 @@ weekly, and keep no old versions. They keep the role markup Europe PMC's REST AP
 pins the listing it started from (file names and dates) and the sha256 of every file it read.
 """
 
-import hashlib
 import http.client
 import re
 import zlib
@@ -16,6 +15,7 @@ from lxml import etree
 from census.net import download, get
 from census.rows import Rows, parse_file
 from census.store import Unit
+from census.trim import manifest, original
 
 BASE = "https://ftp.ebi.ac.uk/pub/databases/pmc/oa/"
 _ENTRY_RE = re.compile(r'href="(PMC\d+_PMC\d+\.xml\.gz)".*?(\d{4}-\d\d-\d\d \d\d:\d\d)')
@@ -33,8 +33,8 @@ def list_files(base: str = BASE) -> list[dict[str, str]]:
 
 class BulkSource:
     """One unit per bulk file. Reading a unit downloads the file once into `cache` (the downloads are
-    the re-parse cache, about 169 GB in all), checks its sha256 against the pinned one when the listing
-    has it, and parses its articles as they stream in."""
+    the re-parse cache, about 169 GB in all, or 28 GB as `census trim` copies), checks its sha256, or a
+    trimmed copy's original's, against the pinned one when the listing has it, and parses its articles."""
 
     name = "bulk"
 
@@ -42,6 +42,7 @@ class BulkSource:
         self.listed = {f["unit"]: f.get("listed_date") for f in files}
         self.pinned = {f["unit"]: f.get("sha256") for f in files}
         self.cache, self.base, self.download = cache, base, download
+        self.trimmed = manifest(cache)
 
     def units(self) -> list[str]:
         return list(self.listed)
@@ -53,9 +54,11 @@ class BulkSource:
             if not path.exists():
                 self.cache.mkdir(parents=True, exist_ok=True)
                 self.download(self.base + unit, path)
-            with path.open("rb") as f:
-                digest = hashlib.file_digest(f, "sha256").hexdigest()
-            record |= {"size": path.stat().st_size, "sha256": digest}
+            try:
+                size, digest = original(path, self.trimmed)  # a trimmed copy answers for its original
+            except ValueError as error:
+                return [], {**record, "error": str(error)}
+            record |= {"size": size, "sha256": digest}
             if (pinned := self.pinned.get(unit)) and digest != pinned:
                 # Europe PMC replaced the file since the snapshot pinned it: reading it would mix content.
                 return [], {**record, "error": f"sha256 {digest} is not the pinned {pinned}"}
