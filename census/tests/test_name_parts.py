@@ -24,3 +24,21 @@ def test_shared_particle_apostrophes():
 
 def test_packaged_name_parts_match_the_shared_corpus():
     assert json.loads(files("census").joinpath("name-parts.json").read_text(encoding="utf-8")) == CORPUS["name_parts"]
+
+
+@pytest.mark.parametrize("particle", CORPUS["name_parts"]["particles"])
+@pytest.mark.parametrize("case", [str.lower, str.upper, str.title])
+def test_shared_particles_can_supply_the_surname_initial(particle, case):
+    authors = [Author("Anna", f"{case(particle)} Bell")]
+    token = "A" + particle[0].upper()
+    assert resolve_initials(token, authors) == 0
+    assert parse_statement(f"{token}: software.", authors).assignments == {(0, "software")}
+
+
+@pytest.mark.parametrize("particle", CORPUS["name_parts"]["particles"])
+@pytest.mark.parametrize("case", [str.lower, str.upper, str.title])
+def test_shared_particles_can_supply_an_initial_in_the_full_surname(particle, case):
+    authors = [Author("Anna", f"{case(particle)} bell")]
+    token = "A" + particle[0].upper() + "B"
+    assert resolve_initials(token, authors) == 0
+    assert parse_statement(f"{token}: software.", authors).assignments == {(0, "software")}

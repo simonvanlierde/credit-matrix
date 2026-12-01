@@ -321,8 +321,9 @@ function chunksOf(token: string): string[] {
  *
  * Orders are tried in turn, most usual first: given then surname, surname then given, first given
  * name only, a one-word given name; then particles as lower-case initials ("JvdB" for Jan van der
- * Berg), the surname without particles ("CL" for Chiara De Luca), and the first of two surnames ("JG"
- * for José García López). The first order any author fits decides, so "L.H." is Liang Hong even when
+ * Berg), the surname without particles ("CL" for Chiara De Luca), and the first surname word,
+ * with or without a particle ("JG" for José García López, "AA" for Anna Al Bell).
+ * The first order any author fits decides, so "L.H." is Liang Hong even when
  * Hao Leng fits surname-first.
  */
 export function resolveInitials(token: string, authors: readonly StatementAuthor[]): number | null {
@@ -393,9 +394,10 @@ function tierHits(chunks: string[], parts: ReturnType<typeof nameParts>[]): numb
     (g, s) => fits(chunks, [...s, ...g]),
     (g, s) => fits(chunks, [...g.slice(0, 1), ...s]),
     (g, s) => fitsLoosely(chunks, g, s),
-    (g, _s, w) => letters === [...g, ...w].map(first).join(""),
+    (g, _s, w) => letters === [...g, ...w].map(first).join("") || fits(chunks, [...g, ...w]),
     (g, _s, _w, c) => fits(chunks, [...g, ...c]),
     (g, _s, _w, c) => fits(chunks, [...g, ...c.slice(0, 1)]) || fits(chunks, [...g.slice(0, 1), ...c.slice(0, 1)]),
+    (g, _s, w) => fits(chunks, [...g, ...w.slice(0, 1)]) || fits(chunks, [...g.slice(0, 1), ...w.slice(0, 1)]),
   ];
   for (const tier of tiers) {
     const hits = parts.flatMap((p, i) => (tier(...p) ? [i] : []));

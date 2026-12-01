@@ -1601,6 +1601,10 @@ describe("shared surname particles", () => {
       const authors = [author("Anna", `${word} Bell`)];
       expect(resolveInitials("AB", authors)).toBe(0);
       expect(run("AB: software.", authors).pairs).toEqual([[0, "software"]]);
+      const token = `A${particle[0]?.toUpperCase()}`;
+      expect(resolveInitials(token, authors)).toBe(0);
+      expect(run(`${token}: software.`, authors).pairs).toEqual([[0, "software"]]);
+      expect(resolveInitials(`${token}B`, [author("Anna", `${word} bell`)])).toBe(0);
     }
   });
 

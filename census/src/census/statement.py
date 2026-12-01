@@ -168,8 +168,9 @@ def resolve_initials(token: str, authors: list[Author]) -> int | None:
 
     Orders are tried in turn, most usual first: given then surname, surname then given, first given
     name only, a one-word given name; then particles as lower-case initials ("JvdB" for Jan van der
-    Berg), the surname without particles ("CL" for Chiara De Luca), and the first of two surnames ("JG"
-    for José García López). The first order any author fits decides, so "L.H." is Liang Hong even when
+    Berg), the surname without particles ("CL" for Chiara De Luca), and the first surname word,
+    with or without a particle ("JG" for José García López, "AA" for Anna Al Bell).
+    The first order any author fits decides, so "L.H." is Liang Hong even when
     Hao Leng fits surname-first.
     """
     chunks = _chunks(token)
@@ -193,9 +194,10 @@ def _hits(chunks: list[str], parts: list[tuple[Parts, Parts, Parts, Parts]]) -> 
         lambda g, s, w, c: _fits(chunks, s + g),
         lambda g, s, w, c: _fits(chunks, g[:1] + s),
         lambda g, s, w, c: _fits_loosely(chunks, g, s),
-        lambda g, s, w, c: letters == "".join(p[0] for p in g + w),
+        lambda g, s, w, c: letters == "".join(p[0] for p in g + w) or _fits(chunks, g + w),
         lambda g, s, w, c: _fits(chunks, g + c),
         lambda g, s, w, c: _fits(chunks, g + c[:1]) or _fits(chunks, g[:1] + c[:1]),
+        lambda g, s, w, c: _fits(chunks, g + w[:1]) or _fits(chunks, g[:1] + w[:1]),
     )
     for fits in tiers:
         if hits := [i for i, p in enumerate(parts) if fits(*p)]:
