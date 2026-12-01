@@ -1937,6 +1937,9 @@ it.each(["all authors", "all other authors"])("keeps role-first inline collectiv
 it.each([
   { text: "A.B., C.Yi. D.E. contributed to software.", expected: [0, 4, 5] },
   { text: "A.B., C.Yi. D.E.: software.", expected: [5] },
+  { text: "A.B., C.Yi. DE contributed to software.", expected: [5] },
+  { text: "A.B. C.Yi. D.E. contributed to software.", expected: [5] },
+  { text: "Anna Bell C.Yi. , D.E. contributed to software.", expected: [5] },
   { text: "A.B., C.D. Anna Bell contributed to software.", expected: [0] },
   { text: "Anna Bell Carl Dunn, E.F. G.H. contributed to software.", expected: [0, 1, 2, 3] },
   { text: "Software: A.B., C.D.: validation.", expected: [0, 1] },
@@ -1950,4 +1953,11 @@ it.each([
     author("Dana", "Evans"),
   ];
   expect(run(text, authors)).toEqual({ pairs: expected.map((i) => [i, "software"]), unresolved: [] });
+});
+
+it("does not split a role mention into a new author clause", () => {
+  expect(run("Validation: A.B. worked on it and software.", [author("Anna", "Bell")])).toEqual({
+    pairs: [[0, "validation"]],
+    unresolved: [],
+  });
 });
