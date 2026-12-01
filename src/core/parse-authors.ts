@@ -1,3 +1,5 @@
+// biome-ignore lint/style/noRestrictedImports: the shared name data ships in the census wheel and bundles into this package.
+import NAME_PARTS from "../../census/src/census/name-parts.json";
 import type { Contribution, Contributor, ContributorType, Group, Member, Person } from "./author";
 import {
   isGroup,
@@ -475,43 +477,11 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
  * ("Ortega y Gasset") rather than leading one. Exported so integrations that cannot run this
  * code (the Typst package) read the same list.
  */
-export const NAME_PARTICLES: readonly string[] = [
-  "van",
-  "von",
-  "de",
-  "del",
-  "della",
-  "di",
-  "da",
-  "du",
-  "le",
-  "la",
-  "den",
-  "der",
-  "ten",
-  "ter",
-  "dos",
-  "das",
-  "do",
-  "los",
-  "las",
-  "degli",
-  "dei",
-  "dalla",
-  "dal",
-  "zu",
-  "zur",
-  "af",
-  "bin",
-  "ibn",
-  "el",
-  "al",
-  "van't",
-];
+export const NAME_PARTICLES: readonly string[] = NAME_PARTS.particles;
 const PARTICLES = new Set(NAME_PARTICLES);
 
 /** Generational suffixes that end a name rather than the surname ("Martin Luther King Jr."). */
-export const NAME_SUFFIXES: readonly string[] = ["jr", "sr", "ii", "iii"];
+export const NAME_SUFFIXES: readonly string[] = NAME_PARTS.suffixes;
 
 /** A generational suffix, with or without its dot, in any case. */
 export function isSuffix(word: string): boolean {

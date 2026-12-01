@@ -13,11 +13,13 @@ from shifting the pairs after it. Prose ("A.B. conceived the study") names no CR
 yields nothing rather than a guess.
 """
 
+import json
 import re
 import unicodedata
 from bisect import bisect_left
 from dataclasses import dataclass, field
 from functools import lru_cache
+from importlib.resources import files
 from itertools import pairwise
 
 from census.roles import clean, find_roles
@@ -89,7 +91,8 @@ _APPROVAL_RE = re.compile(
 )
 
 
-_PARTICLE_RE = re.compile(r"d[aeiou]s?|del(?:la)?|der|la|le|te[nr]|v[ao]n")  # "da", "dos", "van", ...
+_NAME_PARTS = json.loads(files("census").joinpath("name-parts.json").read_text(encoding="utf-8"))
+_PARTICLE_RE = re.compile("|".join(re.escape(p) for p in _NAME_PARTS["particles"]))
 
 type Parts = tuple[str, ...]
 
@@ -101,7 +104,9 @@ def _name_parts(author: Author) -> tuple[Parts, Parts, Parts, Parts]:
     given = tuple(p for p in re.split(r"[\s.-]+", author.given) if p)
     words = tuple(p for p in re.split(r"[\s-]+", author.surname) if p)
     surname = tuple(p for p in words if not p.islower())
-    core = tuple(p for p in words if not _PARTICLE_RE.fullmatch(p.casefold()))
+    core = tuple(
+        p for p in words if not _PARTICLE_RE.fullmatch(p.casefold().replace("\u2019", "'").replace("\u02bc", "'"))
+    )
     return given, surname, words, core
 
 

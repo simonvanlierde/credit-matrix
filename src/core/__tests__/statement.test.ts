@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_AUTHORS } from "../author";
 import { CREDIT_ROLES, creditSlug } from "../credit-roles";
 import { generateStatement } from "../generate-statement";
-import { createAuthor } from "../parse-authors";
+import { createAuthor, NAME_PARTICLES } from "../parse-authors";
 import {
   MAX_STATEMENT_LENGTH,
   namesCredit,
@@ -1194,6 +1194,7 @@ describe("readsAsStatement", () => {
     ["Grace Hopper is the one who did it", false],
     // Name particles and "and" are not prose words.
     ["Ann van der Berg and Bob de la Cruz, conceptualization", false],
+    ["Anna al Bell, Carl ibn Dunn and Eva dei Fox, conceptualization", false],
     ["Ann Lee and Bob Kim and Cy Moe and Di Wu, conceptualization", false],
     // Each distinctive role is enough with initials beside it.
     ["Formal analysis - JP", true],
@@ -1591,5 +1592,19 @@ describe("clause boundaries and 'all other authors' in odd layouts", () => {
   it("reads a one-letter name that ends right before a semicolon as a name", () => {
     const withMononym = [author("Ada", "Lovelace"), author("", "Z")];
     expect(run("Z; validation, A.L.", withMononym)).toEqual({ pairs: [[0, "validation"]], unresolved: [] });
+  });
+});
+
+describe("shared surname particles", () => {
+  it.each(NAME_PARTICLES)("resolves initials without %s in every case", (particle) => {
+    for (const word of [particle, particle.toUpperCase(), particle[0]?.toUpperCase() + particle.slice(1)]) {
+      const authors = [author("Anna", `${word} Bell`)];
+      expect(resolveInitials("AB", authors)).toBe(0);
+      expect(run("AB: software.", authors).pairs).toEqual([[0, "software"]]);
+    }
+  });
+
+  it.each(["'", "’", "ʼ"])("normalizes the particle apostrophe %s", (apostrophe) => {
+    expect(resolveInitials("AB", [author("Anna", `Van${apostrophe}t Bell`)])).toBe(0);
   });
 });

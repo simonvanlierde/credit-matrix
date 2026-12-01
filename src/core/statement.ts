@@ -16,6 +16,7 @@
  * Initials that fit no author, or several, are reported, never guessed.
  */
 import { CREDIT_ROLES, type CreditRoleName, creditSlug } from "./credit-roles";
+import { NAME_PARTICLES } from "./parse-authors";
 
 /** An author as the parser needs it: given names and surname, as separate strings. */
 export interface StatementAuthor {
@@ -214,7 +215,8 @@ const OF_RE = /\s+of\s+/iuy;
 // Not a role pattern: that would move the census role counts and style detection.
 const SUPERVISED_BY_RE = new RegExp(dotlessI(String.raw`(?<!${W})supervised\s+by\s+`), "giu");
 const EXCEPTED_RE = /\s*(?:excepted|excluded|aside)(?![\p{L}\p{N}_])/uy;
-const PARTICLE_RE = /^(?:d[aeiou]s?|del(?:la)?|der|la|le|te[nr]|v[ao]n)$/u; // "da", "dos", "van", ...
+const SURNAME_PARTICLES = new Set(NAME_PARTICLES);
+const isParticle = (word: string): boolean => SURNAME_PARTICLES.has(fold(word).replace(/[’ʼ]/gu, "'"));
 
 // A colon after a name, initials or a role: "MG: conceptualization", "Conceptualization: M.G.".
 const LABEL_COLON_RE = /[\p{L}.)] ?:(?!\/\/)/u;
@@ -235,7 +237,7 @@ const AUTHOR_VERB_RE =
 export function readsAsStatement(text: string): boolean {
   const cleaned = clean(text.normalize("NFC"));
   const lowerWords = (cleaned.replace(ROLE_RE, " ").match(LOWER_WORD_RE) ?? []).filter(
-    (w) => w !== "and" && !PARTICLE_RE.test(w),
+    (w) => w !== "and" && !isParticle(w),
   );
   if (AUTHOR_VERB_RE.test(cleaned)) return true;
   if ((cleaned.match(SENTENCE_END_RE) ?? []).length >= 2 && lowerWords.length >= 4) return true;
@@ -277,7 +279,7 @@ function nameParts(author: StatementAuthor): [Parts, Parts, Parts, Parts] {
   const given = author.given.split(/[\s.-]+/u).filter(Boolean);
   const words = author.surname.split(/[\s-]+/u).filter(Boolean);
   const surname = words.filter((p) => !isLowerWord(p));
-  const core = words.filter((p) => !PARTICLE_RE.test(fold(p)));
+  const core = words.filter((p) => !isParticle(p));
   return [given, surname, words, core];
 }
 
