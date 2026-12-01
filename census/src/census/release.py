@@ -23,12 +23,10 @@ REPO = "https://github.com/simonvanlierde/credit-matrix"
 INPUTS = "inputs.csv"
 """The bulk files' names, sizes and sha256, shipped so a recipient can check their own copies."""
 PREFIX = "bulk-"
-# The statements keep each article's own licence: CC BY of any version, or CC0 (export.OPEN_LICENCE).
-CC_BY_MIXED = "CC-BY-4.0 AND CC-BY-3.0 AND CC-BY-2.0 AND CC0-1.0"
 OUTPUTS = {
     "articles": ("articles.parquet", "CC0-1.0", "CC0 1.0"),
     "assignments": ("assignments.parquet", "CC0-1.0", "CC0 1.0"),
-    "statements": ("statements.parquet", CC_BY_MIXED, "CC BY 4.0, each row keeps its article's licence"),
+    "statements": ("statements.parquet", export.STATEMENT_LICENSE, export.STATEMENT_TERMS),
     "meta": ("meta.json", "CC0-1.0", "CC0 1.0"),
     "readme": ("README.md", "CC0-1.0", "CC0 1.0"),
     "inputs": (INPUTS, "CC0-1.0", "CC0 1.0"),
@@ -162,7 +160,7 @@ def _output(key: str, snapshot: str) -> dict:
         "terms": terms,
         "terms_url": "https://creativecommons.org/publicdomain/zero/1.0/"
         if licence == "CC0-1.0"
-        else "https://creativecommons.org/licenses/by/4.0/",
+        else f"{REPO}/blob/main/census/README.md#statement-licences",
         "license": licence,
         "redistribute": True,
         "format": "file",

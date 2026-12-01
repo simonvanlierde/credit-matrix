@@ -30,7 +30,9 @@ OPEN_LICENCE = (
     r"(?i)creativecommons\.org/licenses/by/|creativecommons\.org/publicdomain/zero/|^\s*cc[ -]?by\s*\d|^\s*cc0\b"
 )
 
-LICENSES = {"articles.parquet": "CC0-1.0", "assignments.parquet": "CC0-1.0", "statements.parquet": "CC-BY-4.0"}
+STATEMENT_LICENSE = "LicenseRef-CC-BY-CC0-as-published"
+STATEMENT_TERMS = "Per-row licence: CC BY (all versions and ports, as published) or CC0"
+LICENSES = {"articles.parquet": "CC0-1.0", "assignments.parquet": "CC0-1.0", "statements.parquet": STATEMENT_LICENSE}
 
 README = """# CRediT census: {name}
 
@@ -104,10 +106,13 @@ One row per author and role.
 | role | string | CRediT role slug from credit.niso.org, e.g. `writing-review-editing` (14 values) |
 | orcid | string | bare ORCID (`0000-0002-1825-0097`) when the article gives one, else null |
 
-## statements.parquet (CC-BY-4.0)
+## statements.parquet (LicenseRef-CC-BY-CC0-as-published)
 
 The contribution text of articles under CC BY or CC0 only. Each row keeps its source licence;
 cite the article by its PMCID.
+`LicenseRef-CC-BY-CC0-as-published` means the per-row licence is CC BY (all versions and ports,
+as published) or CC0. The `license` column identifies the terms for that row; the collection
+does not replace them with a single licence.
 
 | Column | Type | Meaning |
 | --- | --- | --- |

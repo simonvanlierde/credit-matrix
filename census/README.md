@@ -203,6 +203,13 @@ articles with roles. The last full year is the one before the newest year with 1
 is CC0, holds no names and no article rows, and records the snapshot, dataset version, code
 commit, parser hash, encoder run and OpenAlex sources date. Like `export`, it refuses an incomplete database unless given `--partial`.
 
+### Statement licences
+
+`LicenseRef-CC-BY-CC0-as-published` describes the licences of the rows in `statements.parquet`.
+Each row retains its source licence: CC BY (all versions and ports, as published) or CC0.
+Read the row's `license` column for its terms and cite its article by PMCID.
+The collection does not replace those terms with a single licence.
+
 ## Field norms for the app
 
 `census norms` writes `src/data/field-norms.json`, which the app's Published practice tab reads.

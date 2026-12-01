@@ -50,12 +50,8 @@ train = [
 # Resolve no release younger than 7 days, as Renovate already waits, so a lock refresh or a
 # manual `uv add` cannot pull a release published hours ago.
 exclude-newer = "7 days"
-# setuptools 84.1.0 (2026-10-19) fixes GHSA-xmj3-9gf7-h52w. Remove this line after 2026-10-26.
-exclude-newer-package = { setuptools = "2026-10-24T00:00:00Z" }
-
-[tool.uv.sources]
-# Keep the candidate pinned until the PyPI release can enter the lock.
-sourceledger = { url = "https://github.com/simonvanlierde/sourceledger/archive/751962ecf6b5895d8f4b563c8ed387da56b93117.tar.gz" }
+# SourceLedger 0.7 is approved for the release rehearsal; remove after 2026-12-07 14:29 UTC.
+exclude-newer-package = { sourceledger = "2026-12-01T00:00:00Z" }
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

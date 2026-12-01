@@ -198,9 +198,27 @@ def test_release_command_reports_failures_without_a_traceback(setup, capsys):
     capsys.readouterr()
 
 
-def test_statements_licence_names_every_version_the_rows_keep(setup):
+@pytest.mark.parametrize(
+    "licence",
+    [
+        "https://creativecommons.org/licenses/by/1.0/",
+        "https://creativecommons.org/licenses/by/2.5/",
+        "http://creativecommons.org/licenses/by/2.0/uk/",
+        "https://creativecommons.org/licenses/by/3.0/igo/",
+        "https://creativecommons.org/licenses/by/3.0/de/",
+    ],
+)
+def test_statements_licence_keeps_the_source_terms(setup, licence):
     con, cache, tmp = setup
+    con.execute("UPDATE articles SET license = ? WHERE pmcid = 'PMC1'", [licence])
     out = tmp / "release"
     release.release(con, out, "t", cache, tmp / "ledger", partial=True)
-    package = (out / "datapackage.json").read_text()
-    assert "CC-BY-3.0" in package and "CC-BY-2.0" in package
+    package = json.loads((out / "datapackage.json").read_text())
+    statements = next(r for r in package["resources"] if r["name"] == "statements")
+    assert statements["licenses"][0]["name"] == "LicenseRef-CC-BY-CC0-as-published"
+    meta = json.loads((out / "data/meta.json").read_text())
+    assert meta["licenses"]["statements.parquet"] == statements["licenses"][0]["name"]
+    assert "all versions and ports" in (out / "data/readme.md").read_text()
+    assert con.execute("SELECT license FROM read_parquet(?)", [str(out / "data/statements.parquet")]).fetchall() == [
+        (licence,)
+    ]
