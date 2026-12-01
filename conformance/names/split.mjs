@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noNodejsModules: a Node script that reads stdin and resolves the core's modules.
 // Splits display names with CRediT Matrix's parser, for score.py: a JSON array of strings on stdin,
 // a JSON array of [given, family] out, the family name with its particles as the shared test reads it.
 //     node conformance/names/split.mjs < names.json
