@@ -18,13 +18,21 @@ ROLE_PATTERNS: dict[str, str] = {
     "supervision": r"supervision",
     "validation": r"validation",
     "visualization": r"visuali[sz]ation",
-    "writing-original-draft": r"(?:writing ?- ?)?original draft(?: preparation)?",
-    "writing-review-editing": r"(?:writing ?- ?)?review(?:ing|ed)? and edit(?:ing|ed)?",
+    # Bare "writing" only as a label, never "writing of the manuscript"; `find_roles` keeps it only beside
+    # other CRediT wording.
+    "writing-original-draft": r"(?:writing(?: ?- ?|[,:]? ))?original draft(?: preparation)?"
+    r"|writing(?:(?<=^writing)|(?<=[;:.,(]writing)|(?<=[;:.,(] writing))"
+    r"(?![,:]? (?:and )?(?:review|revision|edit|original))(?= ?(?:[,;:.)]|$))",
+    # "Writing, review, and editing" and "writing review editing" also match; the statement parser decides
+    # whether they include the original draft (`statement._EITHER`).
+    "writing-review-editing": r"(?:writing(?: ?- ?|[,:]? ))?(?:review(?:ing|ed)?|revision),? and edit(?:ing|ed)?"
+    r"|writing,? review,? editing",
 }
+_BARE_WRITING = len("writing")
 
 # One group per role, in ROLE_PATTERNS order; the patterns themselves capture nothing.
 _SLUGS = list(ROLE_PATTERNS)
-ROLE_RE = re.compile("|".join(rf"(\b{pattern}\b)" for pattern in ROLE_PATTERNS.values()), re.IGNORECASE)
+ROLE_RE = re.compile("|".join(rf"(\b(?:{pattern})\b)" for pattern in ROLE_PATTERNS.values()), re.IGNORECASE)
 
 # Terms prose rarely uses. "Supervision", "software" or "investigation" alone turn up in narrative
 # statements ("under the supervision of NS") and ICMJE lists, which are not CRediT.
@@ -63,5 +71,15 @@ def names_credit(text: str) -> bool:
 
 
 def find_roles(text: str) -> list[tuple[int, int, str]]:
-    """(start, end, slug) for each role named in `clean`ed text, in order."""
-    return [(m.start(), m.end(), _SLUGS[m.lastindex - 1]) for m in ROLE_RE.finditer(text) if m.lastindex]
+    """(start, end, slug) for each role named in `clean`ed text, in order. Bare "writing" counts only in text
+    that also uses CRediT's own wording: "data collection, writing, and revision" is an ICMJE-style list."""
+    roles = [(m.start(), m.end(), _SLUGS[m.lastindex - 1]) for m in ROLE_RE.finditer(text) if m.lastindex]
+    bare = [_bare(r) for r in roles]
+    if any(bare) and not any(slug in _DISTINCT and not b for (_, _, slug), b in zip(roles, bare, strict=True)):
+        return [r for r, b in zip(roles, bare, strict=True) if not b]
+    return roles
+
+
+def _bare(role: tuple[int, int, str]) -> bool:
+    start, end, slug = role
+    return slug == "writing-original-draft" and end - start == _BARE_WRITING

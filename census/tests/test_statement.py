@@ -81,6 +81,31 @@ def test_prose_yields_nothing():
     assert parsed.assignments == set()
 
 
+def test_writing_wordings():
+    # Without a dash, "writing, review, and editing" includes the original draft, unless someone else drafted.
+    parsed = parse_statement("AP: writing, review, and editing; NZ: conceptualization.", AUTHORS)
+    assert roles_of(parsed, 0) == {"writing-original-draft", "writing-review-editing"}
+    parsed = parse_statement("AP: writing - original draft; NZ: Writing Review Editing.", AUTHORS)
+    assert roles_of(parsed, 1) == {"writing-review-editing"}
+    parsed = parse_statement("AP: conceptualization; NZ: writing: review and editing.", AUTHORS)
+    assert roles_of(parsed, 1) == {"writing-review-editing"}
+    # Bare "writing" is a role label only beside CRediT wording, and never in prose.
+    parsed = parse_statement("Conceptualization, A.P.; writing, N.Z.", AUTHORS)
+    assert roles_of(parsed, 1) == {"writing-original-draft"}
+    assert not parse_statement("A.P. and N.Z.: study design, data collection, writing.", AUTHORS).assignments
+    parsed = parse_statement("Conceptualization, A.P.; N.Z. did the analysis and writing.", AUTHORS)
+    assert roles_of(parsed, 1) == set()
+
+
+def test_semicolon_and_continues_a_name_list():
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z.; methodology, A.P.", AUTHORS)
+    assert roles_of(parsed, 1) == {"conceptualization"}
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. wrote the methodology.", AUTHORS)
+    assert roles_of(parsed, 1) == {"methodology"}
+    parsed = parse_statement("A.P., conceptualization; and N.Z., software.", AUTHORS)
+    assert roles_of(parsed, 1) == {"software"}
+
+
 def test_all_authors_contributing_is_an_assignment():
     text = "All authors contributed to the investigation and conceptualization. All authors read and approved the manuscript."
     parsed = parse_statement(text, AUTHORS[:2])
@@ -335,7 +360,8 @@ def test_initials_in_a_sentence_do_not_close_a_clause_of_roles():
         "by H.-J.L. All authors have read and agreed to the published version of the manuscript."
     )
     parsed = parse_statement(text, _split("Seon-Joo Park", "Anshul Sharma", "Hae-Jeung Lee"))
-    assert parsed.assignments == {(i, r) for i in range(3) for r in ("conceptualization", "writing-original-draft")}
+    roles = ("conceptualization", "writing-original-draft", "writing-review-editing")
+    assert parsed.assignments == {(i, r) for i in range(3) for r in roles}
 
     text = (
         "Mr T.M.N. did the data collection and analysis and both authors did the conceptualisation and writing of the "
@@ -393,9 +419,18 @@ _WORDINGS = {
     "supervision": ["Supervision"],
     "validation": ["Validation"],
     "visualization": ["Visualization", "visualisation"],
-    "writing-original-draft": ["Original draft", "original draft preparation"]
+    "writing-original-draft": ["Original draft", "original draft preparation", "Writing, original draft"]
     + [f"Writing{d}original draft" for d in ("‐", "–", "—", "−", "-", " - ")],
-    "writing-review-editing": ["review and edit", "Reviewing and editing", "review & editing"]
+    "writing-review-editing": [
+        "review and edit",
+        "Reviewing and editing",
+        "review & editing",
+        "review, and editing",
+        "revision and editing",
+        "Writing, review, and editing",
+        "Writing Review Editing",
+        "Writing: review and editing",
+    ]
     + [f"Writing{d}review and editing" for d in ("‐", "–", "—", "−", "-", " - ")],
 }
 

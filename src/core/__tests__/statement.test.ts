@@ -47,7 +47,7 @@ const CORPUS: CorpusCase[] = readFileSync("census/tests/corpus.jsonl", "utf8")
 
 describe("parity with the census parser", () => {
   it("covers the whole corpus", () => {
-    expect(CORPUS).toHaveLength(67);
+    expect(CORPUS).toHaveLength(74);
   });
 
   it.each(CORPUS.map((c) => [c.pmcid, c] as const))("%s", (_, c) => {
@@ -113,6 +113,52 @@ describe("parseStatement", () => {
 
   it("yields nothing for prose", () => {
     expect(pairsOf("A.P. conceived the study and N.Z. wrote the paper.", AUTHORS)).toEqual([]);
+  });
+
+  it("reads writing wordings without a dash", () => {
+    // "Writing, review, and editing" includes the original draft, unless someone else drafted.
+    expect(pairsOf("AP: writing, review, and editing; NZ: conceptualization.", AUTHORS)).toEqual([
+      [0, "writing-original-draft"],
+      [0, "writing-review-editing"],
+      [1, "conceptualization"],
+    ]);
+    expect(pairsOf("AP: writing - original draft; NZ: Writing Review Editing.", AUTHORS)).toEqual([
+      [0, "writing-original-draft"],
+      [1, "writing-review-editing"],
+    ]);
+    // An unresolved token keeps both roles too.
+    const { unmatched } = parseStatement("YL: writing, review, and editing; AP: conceptualization.", AUTHORS);
+    expect(unmatched[0]?.roles.map((role) => SLUG.get(role))).toEqual([
+      "writing-original-draft",
+      "writing-review-editing",
+    ]);
+  });
+
+  it("reads bare 'writing' as a role label only beside CRediT wording", () => {
+    expect(pairsOf("Conceptualization, A.P.; writing, N.Z.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "writing-original-draft"],
+    ]);
+    expect(pairsOf("A.P. and N.Z.: study design, data collection, writing.", AUTHORS)).toEqual([]);
+    expect(pairsOf("Conceptualization, A.P.; N.Z. did the analysis and writing.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+    ]);
+  });
+
+  it("keeps a name after a stray '; and' in its list", () => {
+    expect(pairsOf("Conceptualization, A.P.; and N.Z.; methodology, A.P.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [0, "methodology"],
+      [1, "conceptualization"],
+    ]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z. wrote the methodology.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "methodology"],
+    ]);
+    expect(pairsOf("A.P., conceptualization; and N.Z., software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "software"],
+    ]);
   });
 
   it("counts 'All authors contributed to' as an assignment", () => {

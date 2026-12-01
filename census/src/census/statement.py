@@ -265,6 +265,12 @@ _OF_RE = re.compile(r"\s+of\s+", re.IGNORECASE)
 # Not a role pattern: that would move the census role counts and style detection.
 _SUPERVISED_BY_RE = re.compile(r"\bsupervised\s+by\s+", re.IGNORECASE)
 _LIST_JOIN_RE = re.compile(r"\s*(?:,(?:\s*and\b)?|and\b)\s*", re.IGNORECASE)  # a comma or "and", not a full stop
+_SEMICOLON_AND_RE = re.compile(r";\s*and\s+")
+_LIST_END_RE = re.compile(r"\s*(?:[;.]|$)")
+# "Writing, review, and editing" or "writing review editing" without a dash: review and editing, plus the
+# original draft unless the statement names someone for it. Stands in for the slug until the end of a parse.
+_EITHER = "writing"
+_EITHER_RE = re.compile(r"writing(?! - |: )", re.IGNORECASE)
 
 
 def _opens_with_name(lead_in: str) -> bool:
@@ -375,11 +381,14 @@ def _joins(text: str, ordered: Mentions, starts: list[int], semicolons: list[int
     methodology. S.H.;"). `starts` holds the start of each of `ordered`, `semicolons` their positions."""
     if text[pos] == ";":
         following = bisect_left(starts, pos + 1)
-        return (
-            following < len(ordered)
-            and ordered[following][2] == "A"
-            and _only_authors(text, ordered, starts, start + 1 if start else 0, pos)
-        )
+        if following == len(ordered) or ordered[following][2] != "A":
+            return False
+        # "methodology, Y.-C.Z.; and Y.D.;": "and" adds one last name to the list. Not "; and Y.D., software" or
+        # "; and Y.D. wrote", which open a clause.
+        and_ = _SEMICOLON_AND_RE.match(text, pos)
+        if and_ and and_.end() == ordered[following][0] and _LIST_END_RE.match(text, ordered[following][1]):
+            return True
+        return _only_authors(text, ordered, starts, start + 1 if start else 0, pos)
     # Role-first statements only: in "DP; wrote the original draft. PP; conceived ..." the initials open a clause.
     if text[pos] != "." or not ordered or ordered[0][2] != "R":
         return False
@@ -425,7 +434,10 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
     original = _APPROVAL_RE.sub(lambda m: " " * len(m.group()), clean(text))
     text = original
     parsed = Parsed()
-    mentions: list[tuple[int, int, str, int | str]] = [(s, e, "R", slug) for s, e, slug in find_roles(text)]
+    mentions: list[tuple[int, int, str, int | str]] = [
+        (s, e, "R", _EITHER if slug == "writing-review-editing" and _EITHER_RE.match(text, s) else slug)
+        for s, e, slug in find_roles(text)
+    ]
     # Mask roles so their capitals ("Writing") are not read as initials.
     text = _mask(text, [(start, end) for start, end, _, _ in mentions])
 
@@ -608,4 +620,11 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
             previous_people = runs[last][1]
             previous_paired = previous_people if last < len(runs) // 2 * 2 else []
             previous_against = against.get(last)
+    if any(slug == _EITHER for _, slug in parsed.assignments):
+        either = {i for i, slug in parsed.assignments if slug == _EITHER}
+        drafted = any(slug == "writing-original-draft" for _, slug in parsed.assignments)
+        slugs = ["writing-review-editing"] if drafted else ["writing-review-editing", "writing-original-draft"]
+        parsed.assignments = {p for p in parsed.assignments if p[1] != _EITHER} | {
+            (i, s) for i in either for s in slugs
+        }
     return parsed
