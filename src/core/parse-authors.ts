@@ -441,6 +441,7 @@ function isSameAuthor(a: Contributor, b: Contributor): boolean {
  * with the surname, and the middle name opens what lies between. Without a
  * surname the first and middle names must be the whole name. Explicit family-first
  * parts also fit when they spell the whole name, with or without spaces.
+ * A family-only name fits when the surname spells the whole name.
  */
 function consistentNameParts(author: Person): Pick<Person, "firstName" | "middleName" | "surname"> | undefined {
   const { name, firstName, middleName, surname } = author;
