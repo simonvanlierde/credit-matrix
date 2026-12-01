@@ -76,16 +76,16 @@ examples, not every task, so the house rules below settle the rest.
 | designed the study or experiments, developed the protocol, study design, planned the study or research, created models, developed a methodological framework, defined a review's search strategy or inclusion criteria | methodology |
 | performed the experiments, collected or acquired the data, fieldwork, searched or reviewed the literature, screened studies | investigation |
 | analysed or interpreted the data, statistics, ran or developed simulations, applied machine-learning models to the data, "interpreted the results" alone | formal analysis |
-| managed, cleaned, curated, organised, annotated, catalogued, archived or deposited the data, wrote the metadata | data curation |
+| managed, cleaned, curated, organised, annotated, catalogued, archived or deposited the data, wrote the metadata, ensured the integrity of the data | data curation |
 | wrote, drafted or prepared the manuscript or a section of it, "writing", translated the manuscript | writing - original draft |
 | revised, edited, commented on, reviewed, critically reviewed or critically revised the manuscript, language editing, copy-editing, proofreading, responded to the reviewers | writing - review & editing |
 | supervised, led the team, oversaw, PI | supervision |
 | obtained or secured funding, wrote the grant proposal | funding acquisition |
-| provided or referred samples, patients, animals, reagents, equipment or compute, "technical or material support" | resources |
+| provided or referred samples, patients, animals, reagents, equipment or compute, "technical or material support", made a material that others tested (films, samples) | resources |
 | made the figures, made or drafted a video (a video abstract too), interactive media | visualization |
 | wrote the code, built the pipeline, developed software | software |
 | coordinated or organized the project, the fieldwork, data collection or the writing process, project management, "administrative support", recruited, enrolled or selected participants or patients, obtained ethics approval, wrote the IRB, ethics, regulatory or trial-registration submission, managed correspondence with the journal | project administration |
-| verified, replicated, did pilot tests, ensured methodological rigor, assessed the quality of included studies, benchmarked, tested against known results | validation |
+| verified, replicated, did pilot tests, ensured methodological rigor, assessed the quality of included studies, benchmarked, tested against known results, "data review" | validation |
 
 House rules on top of NISO:
 
@@ -130,6 +130,14 @@ House rules on top of NISO:
 - Suggesting or advising on a named task gives that task with a worded `supporting` degree:
   "provided constructive suggestions for data visualization" gives visualization (supporting). NISO
   defines degrees only where several people share a role, so a degree for a lone adviser is ours.
+- "Writing, Review, and Editing" and "writing review editing" without a dash give review & editing,
+  and original draft as well unless the statement names someone else for the original draft. Bare
+  "writing" as a role in a CRediT list ("Writing, A.B. and C.D.") is original draft.
+- Making a material that others test (films, samples) and nothing else is resources, not
+  investigation.
+- JAMA headings: "Concept and design" gives conceptualization and methodology, "Acquisition,
+  analysis, or interpretation of data" investigation and formal analysis, "Drafting of the
+  manuscript" original draft, and "Critical review of the manuscript" review & editing.
 - When a statement gives examples in brackets ("technical support (constructing databases)"), map
   the examples, and the category word only when it maps on its own.
 
@@ -145,11 +153,15 @@ House rules on top of NISO:
 - Either-or lists said of everyone: "all authors participated in the planning, execution, or
   analysis of the study" says no one did any one of them.
 - Clinical or other non-research tasks: "primary physician", "contributed clinical input".
+- "Guarantor", "is the guarantor of the work": accountability, not a contribution.
+- "The manuscript was written through the contributions of all authors" (ACS boilerplate).
 - People who are not in the author list (acknowledged people, consortia) get nothing. A group
-  that is a numbered entry in the author list is an author: "all authors" includes it. CRediT
+  that is a numbered entry in the author list is an author: it keeps the roles the statement gives
+  it, and "all authors" includes it. CRediT
   itself would tag acknowledged contributors too (Brand et al. 2015); this label covers authors only.
 
-"Reviewed the manuscript" on its own is review & editing; only "reviewed and approved" (or "read and
+"Reviewed the manuscript" on its own is review & editing, and "All authors reviewed the (final,
+drafted) manuscript" gives every author review & editing; only "reviewed and approved" (or "read and
 approved") is approval wording. But "All authors have revised the manuscript", "all authors reviewed and edited", "All authors
 interpreted the results, wrote, and reviewed the manuscript" name tasks, so every author gets those
 roles.
@@ -181,7 +193,8 @@ and "final approval" nothing.
   (R.K.).
 - Near-miss initials match when exactly one author fits and the mention only drops or adds an
   initial or a hyphenated part: "IW" for the only I. A. W. author, "SV" for the author written "SVM"
-  elsewhere, "E.A.S." for E. A. Silva-Junior. Mark that assertion `"resolved_by": "near-miss"`.
+  elsewhere, "E.A.S." for E. A. Silva-Junior, "A.A.M." for Ahmed M. Alshehri. A misspelled surname
+  that fits only one author matches the same way ("Taddesse" for Tadesse). Mark that assertion `"resolved_by": "near-miss"`.
 - When initials fit several authors (two "MS") and the statement visibly names authors in byline
   order, the order of mention breaks the tie: the first "MS" is the earlier of the two in the byline.
   Mark that assertion `"resolved_by": "order"`.
