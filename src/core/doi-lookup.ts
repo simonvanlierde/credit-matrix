@@ -33,6 +33,10 @@ export const DOI_INPUT_REGEX = /^(?:(?:https?:\/\/)?(?:www\.)?(?:dx\.)?doi\.org\
 export interface DoiAuthor {
   name: string;
   orcid?: string;
+  /** Publisher-supplied parts; absent when the source provides only a display name. */
+  firstName?: string;
+  middleName?: string;
+  surname?: string;
   /** Deposited CRediT roles, with no inferred contribution level. Confirm before applying. */
   roles?: CreditRoleName[];
 }
@@ -212,5 +216,13 @@ function readAuthor(entry: CrossrefAuthor): DoiAuthor | null {
     }),
   );
   const roles = CREDIT_ROLES.filter((role) => deposited.has(creditSlug(role.url))).map((role) => role.name);
-  return { name, ...(isValidOrcid(orcid) ? { orcid } : {}), ...(roles.length ? { roles } : {}) };
+  const [firstName = "", ...middle] = (entry.given ?? "").trim().split(/\s+/).filter(Boolean);
+  return {
+    name,
+    ...(entry.given !== undefined || entry.family !== undefined
+      ? { firstName, middleName: middle.join(" "), surname: entry.family?.trim() ?? "" }
+      : {}),
+    ...(isValidOrcid(orcid) ? { orcid } : {}),
+    ...(roles.length ? { roles } : {}),
+  };
 }

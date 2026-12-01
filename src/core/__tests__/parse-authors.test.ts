@@ -322,10 +322,8 @@ describe("deduplicateAuthorInitials", () => {
   });
 
   it("terminates when the counter suffix collides with an existing label", () => {
-    // Raw name-part overrides (as XML import passes) can yield a digit initial
-    // ("J" + "2nd" → "J2"), which the counter fallback then has to step past.
-    const authors = [createAuthor("J 2nd", { firstName: "J", surname: "2nd" }), createAuthor("J"), createAuthor("J")];
-    expect(authors[0]?.initials).toBe("J2");
+    // An imported label can already occupy the counter fallback's next value.
+    const authors = [{ ...createAuthor("Josiah Carberry"), initials: "J2" }, createAuthor("J"), createAuthor("J")];
 
     const initials = deduplicateAuthorInitials(authors).map((a) => a.initials);
     expect(new Set(initials).size).toBe(3);

@@ -487,9 +487,14 @@ describe("fromJats4rXml reading", () => {
     expect(ann?.name).toBe("Ann Jr.");
   });
 
-  it("parses the name itself when only one part is given", () => {
+  it("keeps a multiword surname when no given name is supplied", () => {
     const [grace] = fromJats4rXml(contrib("<name><surname>Grace Ann Hopper</surname></name>"));
-    expect(grace).toMatchObject({ name: "Grace Ann Hopper", firstName: "Grace", middleName: "Ann", surname: "Hopper" });
+    expect(grace).toMatchObject({
+      name: "Grace Ann Hopper",
+      firstName: "",
+      middleName: "",
+      surname: "Grace Ann Hopper",
+    });
   });
 
   it("keeps an ORCID iD padded with spaces and drops one with a bad check digit", () => {

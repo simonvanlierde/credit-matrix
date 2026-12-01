@@ -100,10 +100,10 @@ export function buildInitials(name: string, firstName: string, middleName: strin
   if (parts.length === 0) return name.trim();
   return (
     parts
-      // Iterate by code point so an astral first letter isn't split into a
-      // lone surrogate half, and keep a letter whose upper case is two ("ß" → "SS").
+      // Keep an astral letter whole, skip punctuation, and retain a letter
+      // whose upper case is two characters ("ß" → "SS").
       .map((p) => {
-        const letter = [...p][0] ?? "";
+        const letter = p.match(/\p{L}/u)?.[0] ?? "";
         const upper = letter.toUpperCase();
         return [...upper].length === 1 ? upper : letter;
       })
@@ -467,8 +467,9 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
     opens([...all].reverse(), [...last].reverse()) &&
     opens(between, middle) &&
     (last.length > 0 || between.length === middle.length);
+  const familyOnly = first.length === 0 && middle.length === 0 && named.join(" ") === last.join(" ");
   const familyFirst = first.length > 0 && last.length > 0 && named.join("") === [...last, ...first, ...middle].join("");
-  return fits || familyFirst ? { firstName, middleName, surname } : undefined;
+  return fits || familyFirst || familyOnly ? { firstName, middleName, surname } : undefined;
 }
 
 /**

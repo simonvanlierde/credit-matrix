@@ -1,5 +1,5 @@
 import { normalizeOrcid } from "@/core";
-import { ORCID_REGEX } from "@/core/author";
+import { ORCID_REGEX, type Person } from "@/core/author";
 import { lookupOrcidPerson } from "@/core/lookup";
 import type { useTranslations } from "@/lib/translations";
 
@@ -47,7 +47,9 @@ const ORCID_ERROR_KEYS = {
 type OrcidFailure = { code: keyof typeof ORCID_ERROR_KEYS };
 
 /** Resolve an ORCID iD to a display name from ORCID's public API, which allows any origin. */
-export async function fetchOrcidName(orcid: string): Promise<{ displayName: string } | OrcidFailure> {
+export async function fetchOrcidName(
+  orcid: string,
+): Promise<{ displayName: string; parts?: Pick<Person, "firstName" | "middleName" | "surname"> } | OrcidFailure> {
   // The one part of the app that needs a network: say offline, don't blame ORCID.
   if (!navigator.onLine) return { code: "OFFLINE" };
   const result = await lookupOrcidPerson(normalizeOrcid(orcid));
@@ -55,7 +57,13 @@ export async function fetchOrcidName(orcid: string): Promise<{ displayName: stri
     // A connection that drops mid-request fails as UNAVAILABLE; say offline.
     return { code: result.code === "UNAVAILABLE" && !navigator.onLine ? "OFFLINE" : result.code };
   }
-  return { displayName: result.displayName };
+  const [firstName = "", ...middle] = result.firstName.trim().split(/\s+/).filter(Boolean);
+  return {
+    displayName: result.displayName,
+    ...(result.firstName || result.surname
+      ? { parts: { firstName, middleName: middle.join(" "), surname: result.surname } }
+      : {}),
+  };
 }
 
 /** Render an ORCID failure in the interface language. */

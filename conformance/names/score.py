@@ -2,11 +2,13 @@
 # requires-python = ">=3.12"
 # dependencies = ["nameparser==3.2.0"]
 # ///
-"""Score an outside name splitter on the shared cases: the family names it gets right, and the ones it misses.
+"""Score an outside name splitter on pasted names: the family names it gets right, and the ones it misses.
 
     uv run --script conformance/names/score.py
 
-It reads the same rows as src/core/__tests__/shared-names.test.ts: the display splits not marked ambiguous,
+This paste-only score joins publisher-supplied parts before splitting. It measures the splitter,
+not structured imports, which keep those parts. It reads the same rows as
+src/core/__tests__/shared-names.test.ts: the display splits not marked ambiguous,
 and the random draw of real names, which fetch_real_names.py puts in .cache/ first. A family
 name includes its particles, as in that test.
 """
@@ -45,7 +47,7 @@ def main(name: str = "nameparser") -> None:
     split = SPLITTERS[name]
     rows = cases()
     missed = [(i, d, want, got) for i, d, want in rows if (got := split(d)) != want]
-    print(f"{name}: {len(rows) - len(missed)} of {len(rows)} family names right")
+    print(f"{name} (paste-only): {len(rows) - len(missed)} of {len(rows)} family names right")
     for i, display, want, got in missed:
         print(f"  {i}: {display!r} gives {got!r}, not {want!r}")
 

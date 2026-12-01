@@ -75,7 +75,16 @@ describe("lookupDoiWork", () => {
     expect(await lookupDoiWork("10.1038/x", fetcher)).toEqual({
       ok: true,
       title: "A study of studies",
-      authors: [{ name: "Grace B. Hopper", orcid: "0000-0002-1825-0097" }, { name: "Charles Darwin" }],
+      authors: [
+        {
+          name: "Grace B. Hopper",
+          firstName: "Grace",
+          middleName: "B.",
+          surname: "Hopper",
+          orcid: "0000-0002-1825-0097",
+        },
+        { name: "Charles Darwin", firstName: "Charles", middleName: "", surname: "Darwin" },
+      ],
     });
   });
 
@@ -90,7 +99,7 @@ describe("lookupDoiWork", () => {
     expect(await lookupDoiWork("10.1038/x", fetcher)).toEqual({
       ok: true,
       title: "T",
-      authors: [{ name: "Grace Hopper" }],
+      authors: [{ name: "Grace Hopper", firstName: "Grace", middleName: "", surname: "Hopper" }],
     });
   });
 
@@ -134,7 +143,10 @@ describe("lookupDoiWork", () => {
 describe("polite pool contact", () => {
   it("appends the mailto only when the caller provides one", async () => {
     const fetcher = vi.fn(async (_input: string | URL | Request) =>
-      crossrefResponse({ title: ["T"], author: [{ name: "Grace Hopper" }] }),
+      crossrefResponse({
+        title: ["T"],
+        author: [{ name: "Grace Hopper", firstName: "Grace", middleName: "", surname: "Hopper" }],
+      }),
     );
     await lookupDoiWork("10.1038/x", fetcher as unknown as typeof fetch);
     expect(String(fetcher.mock.calls[0]?.[0])).not.toContain("mailto");
@@ -182,8 +194,8 @@ describe("DataCite fallback", () => {
       ok: true,
       title: "Attention Is All You Need",
       authors: [
-        { name: "Grace Hopper", orcid: "0000-0002-1825-0097" },
-        { name: "Bob Bad" },
+        { name: "Grace Hopper", firstName: "Grace", middleName: "", surname: "Hopper", orcid: "0000-0002-1825-0097" },
+        { name: "Bob Bad", firstName: "Bob", middleName: "", surname: "Bad" },
         { name: "The Zenodo Consortium" },
       ],
     });

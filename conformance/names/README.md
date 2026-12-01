@@ -58,12 +58,18 @@ random articles per OpenAlex domain, so one team's names don't repeat. The other
 the random draw rarely holds: up to 100 names each with an eastern `name_style`, a `prefix`, a `suffix`
 or `alternatives`. Only the random rows measure a miss rate.
 
+The paste-only score joins the publisher's given and family fields, then splits that display string.
 CRediT Matrix's parser misses 33 of the 2,000 random family names (1.7%), and a test lists them by id.
 Most are compound family names not led by a particle, which no splitter can tell from the display
 string. The others come from the markup: a middle initial or a suffix in the family name, or a particle
 in the given name.
 
-`score.py` scores an outside splitter on the same rows (`uv run --script conformance/names/score.py`).
+Structured imports keep the supplied name parts. A separate test checks that the JATS reader and
+a roster rebuild preserve all 2,376 family names. JATS, CFF/CodeMeta, ORCID and Crossref keep the
+source fields. CSV imports also read `First name` and `Surname` columns, plus an optional `Middle name`,
+beside the required `Name` column. A row with empty parts or incomplete headers uses the pasted-name splitter.
+
+`score.py` scores an outside splitter on the same paste-only rows (`uv run --script conformance/names/score.py`).
 python-nameparser 3.2.0 gets 1,976 of the 2,007 rows right and this parser 1,974; 29 of nameparser's 31
 misses are this parser's too.
 

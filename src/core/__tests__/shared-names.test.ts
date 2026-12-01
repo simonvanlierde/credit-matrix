@@ -4,6 +4,7 @@ import process from "node:process";
 import Ajv from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { suffixOf } from "../export/xml";
+import { readPerson } from "../export/xml-import";
 import { createAuthor, fromJson, NAME_PARTICLES, NAME_SUFFIXES, normalizeRoster, toJson } from "../index";
 import { parseNameParts } from "../parse-authors";
 
@@ -54,7 +55,7 @@ describe("shared structured-name corpus", () => {
     expect(corpus.name_parts).toEqual({ particles: [...NAME_PARTICLES], suffixes: [...NAME_SUFFIXES] });
   });
   for (const row of corpus.display_splits.filter((split) => !split.ambiguous)) {
-    it(`splits ${row.display}`, () => {
+    it(`splits pasted ${row.display}`, () => {
       const { firstName, middleName, surname } = parseNameParts(row.display);
       const { given, family, suffix = "" } = row.csl;
       // The parser keeps both kinds of particle in the surname and drops the dots from given names.
@@ -66,7 +67,20 @@ describe("shared structured-name corpus", () => {
       expect(suffixOf(createAuthor(row.display))).toBe(suffix);
     });
   }
-  it("misses only the known real family names", ({ skip }) => {
+  it("structured JATS score preserves every real family name through import and rebuild", ({ skip }) => {
+    if (!(realNames || process.env.REQUIRE_REAL_NAMES)) skip();
+    expect(realNames, "run: uv run --script conformance/names/fetch_real_names.py").toBeDefined();
+    const missed = (realNames?.names ?? [])
+      .filter(({ given, family }) => {
+        const author = readPerson({ given, surname: family }, {});
+        if (!author) return true;
+        const [rebuilt] = normalizeRoster(fromJson(toJson([author])).authors);
+        return rebuilt?.surname !== family.normalize("NFC").replace(/\s+/g, " ").trim();
+      })
+      .map(({ id }) => id);
+    expect(missed).toEqual([]);
+  });
+  it("paste-only score misses only the known real family names", ({ skip }) => {
     if (!(realNames || process.env.REQUIRE_REAL_NAMES)) skip();
     expect(realNames, "run: uv run --script conformance/names/fetch_real_names.py").toBeDefined();
     const places = read("real-names-v2.json").names.map((row: { id: string }) => row.id);
@@ -122,10 +136,7 @@ describe("shared structured-name corpus", () => {
     });
   }
   it("re-parses stale parts that assign the whole display to one field", () => {
-    for (const parts of [
-      { firstName: "", middleName: "", surname: "Marie Curie" },
-      { firstName: "MarieCurie", middleName: "", surname: "" },
-    ]) {
+    for (const parts of [{ firstName: "MarieCurie", middleName: "", surname: "" }]) {
       const [author] = normalizeRoster([createAuthor("Marie Curie", parts)]);
       expect(author).toMatchObject({ firstName: "Marie", middleName: "", surname: "Curie", initials: "MC" });
     }

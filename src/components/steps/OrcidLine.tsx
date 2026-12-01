@@ -55,7 +55,7 @@ export function useOrcidLine(authorId: string, focusName: () => void) {
       const message = orcidErrorText(result, t);
       setLookupError(message);
       announce(message, { assertive: true });
-    } else if (updateAuthorName(authorId, result.displayName)) {
+    } else if (updateAuthorName(authorId, result.displayName, result.parts)) {
       setLookedUp(orcid);
       announce(t("annNameFromOrcid", { name: result.displayName }));
     } else {
