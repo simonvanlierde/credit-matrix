@@ -182,10 +182,13 @@ def cmd_trim(args: argparse.Namespace) -> None:
         for n, row in enumerate(pool.map(_trim_one, jobs), 1):
             if isinstance(row, str):
                 failed += 1
-                print(row, file=sys.stderr)
+                print(row, file=sys.stderr, flush=True)
                 continue
             trim.append(args.out, row)
-            print(f"{n}/{len(todo)} {row['unit']}: {int(row['bytes']):,} -> {int(row['trimmed_bytes']):,} bytes")
+            print(
+                f"{n}/{len(todo)} {row['unit']}: {int(row['bytes']):,} -> {int(row['trimmed_bytes']):,} bytes",
+                flush=True,
+            )
     rows = trim.manifest(args.out).values()
     full, small = sum(int(r["bytes"]) for r in rows), sum(int(r["trimmed_bytes"]) for r in rows)
     print(f"{len(rows)}/{len(pinned)} files trimmed in {args.out}: {full / 1e9:.1f} GB -> {small / 1e9:.1f} GB")
