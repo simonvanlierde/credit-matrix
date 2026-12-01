@@ -121,7 +121,10 @@ Same columns as assignments.parquet without `orcid`. Roles outside the 14 CRediT
 OpenAlex's roles count as an answer only for an article whose author count there equals `n_authors`
 here; an article it has no roles for, lacks, or counts differently has no rows. `openalex_agrees` in
 articles.parquet is true when those rows are exactly this dataset's (author, role) pairs for the
-article, false when they differ in any pair, and null when the article has no rows.
+article, false when they differ in any pair, and null when the article has no rows. Pairs are matched
+by author position, and OpenAlex sometimes lists the authors in another order than the article does
+(for example with the corresponding author first). Such an article reads false even when each person
+has the same roles in both.
 
 ## statements.parquet (LicenseRef-CC-BY-CC0-as-published)
 
