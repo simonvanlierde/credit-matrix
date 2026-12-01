@@ -13,7 +13,12 @@ BODY = (
     "<sec><title>Author contributions</title><p>AS: software. BJ: visualization, software.</p></sec></sec></body>"
 )
 XML = (
-    article(contrib("Ann", "Smith") + contrib("Bo", "Jones"), "<ref-list><ref>A cited paper</ref></ref-list>")
+    article(
+        contrib("Ann", "Smith") + contrib("Bo", "Jones"),
+        "<ref-list><ref>A cited paper</ref></ref-list>"
+        # BJS: a reference list inside the contributions <sec> is statement text to the parser, so it stays.
+        "<sec><title>Author contributions</title><p>Ann Smith (Software).</p><ref-list><ref>Kept</ref></ref-list></sec>",
+    )
     .replace(b"</front>", b"</front>" + BODY.encode())
     .replace(
         b"</article>",
@@ -42,7 +47,7 @@ def test_trim_keeps_what_the_parser_reads_and_answers_for_the_original(setup):
     text = gzip.decompress((out / UNIT).read_bytes())
     for gone in (b"We measured", b"A cited paper", b"A decision letter", b"Funding"):
         assert gone not in text
-    assert b"<title>Declarations</title>" in text and b"AS: software" in text
+    assert b"<title>Declarations</title>" in text and b"AS: software" in text and b"Kept" in text
     [row] = trim.manifest(out).values()
     assert (row["bytes"], row["sha256"], row["trimmed_bytes"]) == (
         str(len(body)),
@@ -69,8 +74,8 @@ def test_trim_refuses_a_copy_that_parses_differently(setup, monkeypatch, capsys)
 
     def too_much(element):
         real(element)
-        for body in element.findall("body"):
-            element.remove(body)
+        for back in element.findall("back"):
+            element.remove(back)
 
     monkeypatch.setattr(trim, "trim_article", too_much)
     assert cli.main(args) == 2

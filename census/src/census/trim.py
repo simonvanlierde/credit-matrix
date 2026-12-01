@@ -54,7 +54,8 @@ def trim_article(article: etree._Element) -> None:
     if (body := article.find("body")) is not None:
         _prune(body)
     for refs in list(article.iter("ref-list")):
-        if (parent := refs.getparent()) is not None:
+        # BJS puts the references inside the contributions <sec>: the parser reads them as statement text.
+        if not any(map(_candidate, refs.iterancestors())) and (parent := refs.getparent()) is not None:
             parent.remove(refs)
     for sub in article.findall("sub-article"):
         article.remove(sub)
