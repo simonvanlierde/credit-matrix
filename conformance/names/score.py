@@ -34,7 +34,7 @@ import nameparser
 
 HERE = Path(__file__).parent
 PARTS = ["dropping-particle", "non-dropping-particle", "family"]
-PEOPLE = json.loads((HERE / "people-v3.json").read_text(encoding="utf-8"))
+PEOPLE = json.loads((HERE / "people-v4.json").read_text(encoding="utf-8"))
 PARTICLES = set(PEOPLE["name_parts"]["particles"])
 SUFFIXES = set(PEOPLE["name_parts"]["suffixes"])
 

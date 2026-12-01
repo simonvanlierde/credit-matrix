@@ -16,7 +16,7 @@ import {
 import { parseNameParts } from "../parse-authors";
 
 const corpus = JSON.parse(
-  readFileSync(new URL("../../../conformance/names/people-v3.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../../conformance/names/people-v4.json", import.meta.url), "utf8"),
 ) as {
   version: number;
   orcid_cases: { input: string; normalized: string; checksum_valid: boolean }[];
@@ -51,8 +51,8 @@ const read = (name: string) =>
   JSON.parse(readFileSync(new URL(`../../../conformance/names/${name}`, import.meta.url), "utf8"));
 
 describe("shared structured-name corpus", () => {
-  it("reads the supported corpus version", () => expect(corpus.version).toBe(3));
-  for (const name of ["people-v3", "real-names-v2"]) {
+  it("reads the supported corpus version", () => expect(corpus.version).toBe(4));
+  for (const name of ["people-v3", "people-v4", "real-names-v2"]) {
     it(`matches ${name}.schema.json`, () => {
       const validate = new Ajv({ allErrors: true }).compile(read(`${name}.schema.json`));
       expect(validate(read(`${name}.json`)), JSON.stringify(validate.errors)).toBe(true);

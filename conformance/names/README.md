@@ -1,6 +1,7 @@
 # Shared structured-name cases
 
-`people-v3.json` is the canonical name corpus for CRediT Matrix, citesync and codemeta-drift.
+`people-v4.json` is the current shared name corpus. The published `people-v3.json` and
+`people-v3.schema.json` stay at their existing paths for consumers pinned to v3.
 The case expectations are hand-written. Consumers copy its exact bytes and record the source
 path, Git blob revision and SHA-256 beside the copy in `SOURCE.json`.
 A Git blob identifies content independently of a release or commit.
@@ -30,10 +31,9 @@ The fields have separate contracts:
   fact about the person, not the string ("von Humboldt" drops, "van Leeuwenhoek" does not).
   A split marked `ambiguous` ("Ramón y Cajal") is not readable from the string, and the shared tests skip it.
 
-`people-v3.schema.json` and `real-names-v2.schema.json` are the JSON Schemas of the two files, and a test
-validates both.
+The tests validate each fixture against its versioned JSON Schema.
 
-In `people-v3.json`, names use deceased scientists and the fictional Josiah Carberry. The suffix case is a fictional
+In `people-v4.json`, names use deceased scientists and the fictional Josiah Carberry. The suffix case is a fictional
 name variant; its ORCID is the published Carberry test identifier, not a scientist's identifier.
 The invalid ORCID differs in its check digit and cannot identify a person.
 
@@ -96,7 +96,7 @@ so that `Curie, Marie` and `Marie Curie, Grace Hopper` stay apart.
 
 Do not copy the file or its rows into this repository: its labels are noisy and lowercase, so they cannot
 test case or diacritics. Hand-check a miss against how the person writes their name before it becomes a
-case in `people-v3.json`.
+case in the shared fixture.
 
 To have a name left out, open an issue with its id; the next version of the file drops the row.
 

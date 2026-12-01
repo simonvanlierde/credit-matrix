@@ -67,16 +67,11 @@
     },
     "name_parts": {
       "type": "object",
-      "required": ["particles", "suffixes", "given_name_ends"],
+      "required": ["particles", "suffixes"],
       "additionalProperties": false,
       "properties": {
         "particles": { "type": "array", "items": { "type": "string", "pattern": "^[a-z']+$" }, "uniqueItems": true },
-        "suffixes": { "type": "array", "items": { "type": "string", "pattern": "^[a-z]+$" }, "uniqueItems": true },
-        "given_name_ends": {
-          "type": "array",
-          "items": { "type": "string", "pattern": "^[a-z]+$" },
-          "uniqueItems": true
-        }
+        "suffixes": { "type": "array", "items": { "type": "string", "pattern": "^[a-z]+$" }, "uniqueItems": true }
       }
     },
     "display_splits": {
