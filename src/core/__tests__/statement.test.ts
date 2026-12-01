@@ -1961,3 +1961,66 @@ it("does not split a role mention into a new author clause", () => {
     unresolved: [],
   });
 });
+
+it.each(["Q", "Ω", "𐐀", "."])("keeps group alias %s in an author-first comma list", (alias) => {
+  expect(
+    run(`B.C., ${alias}. E.F. wrote software.`, [
+      author("Bea", "Cole"),
+      { given: "", surname: "Example Collective", group: true, alias },
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual({
+    pairs: [
+      [0, "software"],
+      [1, "software"],
+      [2, "software"],
+    ],
+    unresolved: [],
+  });
+});
+
+it.each(["王", "é"])("does not trim the Unicode prefix %s from an initials token", (prefix) => {
+  for (const token of ["AB.", "A.B."]) {
+    expect(run(`Software: ${prefix}${token}`, [author("Anna", "Bell")])).toEqual({ pairs: [], unresolved: [] });
+  }
+});
+
+it.each(["A.D.E.F.王.王. B.C.", "A.王.王.王.王.王. B.C."])("does not resplit uncased initials in %s", (token) => {
+  expect(
+    run(`Software: ${token}`, [author("Anna Beth Claire Dana Eva Fran Gia", "Hall"), author("Bea", "Cole")]),
+  ).toEqual({ pairs: [], unresolved: [token] });
+});
+
+it("does not skip a group alias that is a comma", () => {
+  expect(
+    run("B.C., Long., E.F. wrote software.", [
+      author("Bea", "Cole"),
+      { given: "", surname: "Long Collective", group: true, alias: "Long." },
+      { given: "", surname: "Comma Collective", group: true, alias: "," },
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual({ pairs: [[3, "software"]], unresolved: [] });
+});
+
+it("keeps a named group's clause end before a spaced full stop", () => {
+  expect(
+    run("B.C., Example Collective . E.F. wrote software.", [
+      author("Bea", "Cole"),
+      { given: "", surname: "Example Collective", group: true },
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual({ pairs: [[2, "software"]], unresolved: [] });
+});
+
+it.each([
+  ["(", ")"],
+  ["[", "]"],
+])("keeps a bracketed author's clause separate (%s%s)", (open, close) => {
+  expect(
+    run(`B.C., D.E.${open}E.F. wrote software.${close}`, [
+      author("Bea", "Cole"),
+      author("Dana", "Ellis"),
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual({ pairs: [[2, "software"]], unresolved: [] });
+});
