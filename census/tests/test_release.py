@@ -144,10 +144,9 @@ def test_statements_licence_names_every_version_the_rows_keep(setup):
     assert "CC-BY-3.0" in package and "CC-BY-2.0" in package
 
 
-def test_verify_checks_a_trimmed_cache_against_the_originals(setup):
+def test_release_builds_from_a_trimmed_cache_and_verify_checks_it_against_the_originals(setup):
     con, cache, tmp = setup
     out = tmp / "release"
-    release.release(con, out, "t", cache, tmp / "ledger", partial=True)
     original = (cache / "PMC1_PMC2.xml.gz").read_bytes()
     trimmed, copy = tmp / "bulk-trim", b"<trimmed>"
     trimmed.mkdir()
@@ -164,7 +163,11 @@ def test_verify_checks_a_trimmed_cache_against_the_originals(setup):
             "parser": "x",
         },
     )
-    assert release.verify(out, trimmed) == []
+    release.release(con, out, "t", trimmed, tmp / "ledger", partial=True)
+    assert (out / "data" / "inputs.csv").read_text().splitlines()[1].endswith(hashlib.sha256(original).hexdigest())
+    assert release.verify(out, trimmed) == [] and release.verify(out, cache) == []
     (trimmed / "PMC1_PMC2.xml.gz").write_bytes(b"<trimmed!>")
     [problem] = release.verify(out, trimmed)
     assert "PMC1_PMC2.xml.gz: trimmed copy hashes to" in problem
+    with pytest.raises(ValueError, match="trimmed copy hashes to"):
+        release.release(con, tmp / "again", "t", trimmed, tmp / "ledger", partial=True)

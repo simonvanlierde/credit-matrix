@@ -45,8 +45,9 @@ def release(
 ) -> dict[str, int]:
     """Write the sourceledger release folder `out` and return the export's row counts.
 
-    `cache` holds the bulk files, `work` the sourceledger project (its raw copies and fetch log). Raises
-    ValueError for a unit whose file is missing from `cache`, or whose hash no longer matches the database.
+    `cache` holds the bulk files or their `census trim` copies, `work` the sourceledger project (its raw
+    copies and fetch log). Raises ValueError for a unit whose file is missing from `cache`, or whose hash
+    (its original's, for a trimmed copy) no longer matches the database.
     """
     sl = _sourceledger()
     work.mkdir(parents=True, exist_ok=True)
@@ -80,13 +81,15 @@ def release(
         + "\n"
     )
     raw, processed, log = work / "data" / "raw", work / "data" / "processed", work / "data" / "fetches.jsonl"
+    trimmed = trim.manifest(cache)
     for source, (unit, _, digest) in zip(inputs, units, strict=True):
         path = cache / unit
         if not path.is_file():
             raise ValueError(f"{unit} is not in {cache}")
-        record = sl.record(source, path, raw=raw, log=log)
-        if record.sha256 != digest:
-            raise ValueError(f"{unit} hashes to {record.sha256}, not the {digest} in the database")
+        if (seen := trim.original(path, trimmed)[1]) != digest:
+            raise ValueError(f"{unit} hashes to {seen}, not the {digest} in the database")
+        # A trimmed copy is recorded as is: the release names no restricted file's hash outside inputs.csv.
+        sl.record(source, path, raw=raw, log=log)
     for source in outputs:
         sl.record(source, stage / Path(source["url"]).name, raw=raw, log=log)
     sources = inputs + outputs
