@@ -11,6 +11,17 @@ import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors
 // linkedom's here (see setup.ts), so this exercises the same entry point the
 // web app calls.
 describe("fromJats4rXml (DOMParser entry point)", () => {
+  it.each([
+    { given: "Josiah Quincy", expected: "Josiah Quincy" },
+    { given: "Josiah Quincy Albert", expected: "Josiah Quincy Albert" },
+    { given: "Josiah  Quincy Albert", expected: "Josiah Quincy Albert" },
+  ])("exports every pasted inverted given name in $given", ({ given, expected }) => {
+    const author = normalizeRoster([createAuthor(`Carberry Jr., ${given}`)])[0];
+    if (author?.kind !== "person") throw new Error("expected person");
+    expect(suffixOf(author)).toBe("Jr.");
+    expect(givenNamesOf(author)).toBe(expected);
+    expect(toJats4rXml([author])).toContain(`<given-names>${expected}</given-names>`);
+  });
   it("keeps word boundaries when the supplied surname differs from an inverted display", () => {
     expect(
       givenNamesOf(

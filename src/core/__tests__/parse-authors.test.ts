@@ -539,6 +539,14 @@ describe("normalizeRoster name parts", () => {
     ).toEqual({ firstName: "Josiah", middleName: "Quincy", surname: "" });
   });
 
+  it("re-parses empty stored parts for a one-word suffix name", () => {
+    expect(rebuilt(createAuthor("Jr", { firstName: "", middleName: "", surname: "" }))).toEqual({
+      firstName: "Jr",
+      middleName: "",
+      surname: "",
+    });
+  });
+
   it("keeps a structured multi-word surname with more given names than the middle name holds", () => {
     const ana = createAuthor("Ana María José García López", {
       firstName: "Ana",
