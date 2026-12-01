@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/simonvanlierde/credit-matrix/main/conformance/names/people-v3.schema.json",
-  "title": "Shared structured-name cases, version 3",
+  "$id": "https://raw.githubusercontent.com/simonvanlierde/credit-matrix/main/conformance/names/people.schema.json",
+  "title": "Shared structured-name cases, version 4",
   "description": "Hand-written name cases shared by CRediT Matrix, citesync and codemeta-drift. README.md holds each field's contract.",
   "type": "object",
   "required": ["version", "cases", "orcid_cases", "name_parts", "display_splits"],
   "additionalProperties": false,
   "properties": {
-    "version": { "const": 3 },
+    "version": { "const": 4 },
     "cases": {
       "type": "array",
       "items": {
@@ -67,11 +67,16 @@
     },
     "name_parts": {
       "type": "object",
-      "required": ["particles", "suffixes"],
+      "required": ["particles", "suffixes", "given_name_ends"],
       "additionalProperties": false,
       "properties": {
         "particles": { "type": "array", "items": { "type": "string", "pattern": "^[a-z']+$" }, "uniqueItems": true },
-        "suffixes": { "type": "array", "items": { "type": "string", "pattern": "^[a-z]+$" }, "uniqueItems": true }
+        "suffixes": { "type": "array", "items": { "type": "string", "pattern": "^[a-z]+$" }, "uniqueItems": true },
+        "given_name_ends": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z]+$" },
+          "uniqueItems": true
+        }
       }
     },
     "display_splits": {

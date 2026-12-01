@@ -1,11 +1,10 @@
 # Shared structured-name cases
 
-`people-v4.json` is the current shared name corpus. The published `people-v3.json` and
-`people-v3.schema.json` stay at their existing paths for consumers pinned to v3; they describe the parser
-before v4's compound-surname, Junior, devotional given-name and run-together-initials rules.
-The case expectations are hand-written. Consumers copy its exact bytes and record the source
-path, Git blob revision and SHA-256 beside the copy in `SOURCE.json`.
-A Git blob identifies content independently of a release or commit.
+`people.json` is the current shared name corpus. Its `version` field identifies the format
+defined by `people.schema.json`.
+
+Consumers copy the exact bytes and record the source path, Git blob revision and SHA-256
+in `SOURCE.json`. Git keeps earlier snapshots. Use their blob revisions to retrieve them.
 
 The fields have separate contracts:
 
@@ -34,7 +33,7 @@ The fields have separate contracts:
 
 The tests validate each fixture against its versioned JSON Schema.
 
-In `people-v4.json`, names use deceased scientists and the fictional Josiah Carberry. The suffix case is a fictional
+In `people.json`, names use deceased scientists and the fictional Josiah Carberry. The suffix case is a fictional
 name variant; its ORCID is the published Carberry test identifier, not a scientist's identifier.
 The invalid ORCID differs in its check digit and cannot identify a person.
 
@@ -112,4 +111,5 @@ case in the shared fixture.
 
 To have a name left out, open an issue with its id; the next version of the file drops the row.
 
-When a case changes, review its expected values, publish a new version of the file, and update every copy and its pin.
+When a case changes, review its expected values and update `people.json`. Consumers update
+their copy and pin together when they are ready. Bump `version` for an incompatible format change.
