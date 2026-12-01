@@ -104,6 +104,16 @@ def test_semicolon_and_continues_a_name_list():
     assert roles_of(parsed, 1) == {"methodology"}
     parsed = parse_statement("A.P., conceptualization; and N.Z., software.", AUTHORS)
     assert roles_of(parsed, 1) == {"software"}
+    for text in ("Conceptualization, A.P.; and N.Z., software.", "Conceptualization, A.P.; N.Z.: software."):
+        assert roles_of(parse_statement(text, AUTHORS), 1) == {"software"}
+    assert roles_of(parse_statement("Conceptualization, A.P.;and N.Z.", AUTHORS), 1) == {"conceptualization"}
+    assert parse_statement("A.P.: software, writing.", AUTHORS).assignments == {(0, "software")}
+    parsed = parse_statement("AP: writing - review & editing; NZ: conceptualization, writing of the text.", AUTHORS)
+    assert roles_of(parsed, 0) == {"writing-review-editing"}
+    parsed = parse_statement("Conceptualization, A.P.; and later N.Z.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization")}
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z.:software.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "software")}
 
 
 def test_all_authors_contributing_is_an_assignment():

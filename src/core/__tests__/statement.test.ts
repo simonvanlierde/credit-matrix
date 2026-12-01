@@ -122,6 +122,11 @@ describe("parseStatement", () => {
       [0, "writing-review-editing"],
       [1, "conceptualization"],
     ]);
+    // With a dash it is review and editing only, whatever other writing the statement names.
+    expect(pairsOf("AP: writing - review & editing; NZ: conceptualization, writing of the text.", AUTHORS)).toEqual([
+      [0, "writing-review-editing"],
+      [1, "conceptualization"],
+    ]);
     expect(pairsOf("AP: writing - original draft; NZ: Writing Review Editing.", AUTHORS)).toEqual([
       [0, "writing-original-draft"],
       [1, "writing-review-editing"],
@@ -140,6 +145,8 @@ describe("parseStatement", () => {
       [1, "writing-original-draft"],
     ]);
     expect(pairsOf("A.P. and N.Z.: study design, data collection, writing.", AUTHORS)).toEqual([]);
+    // Beside common role words only, it is dropped and they stay.
+    expect(pairsOf("A.P.: software, writing.", AUTHORS)).toEqual([[0, "software"]]);
     expect(pairsOf("Conceptualization, A.P.; N.Z. did the analysis and writing.", AUTHORS)).toEqual([
       [0, "conceptualization"],
     ]);
@@ -156,6 +163,25 @@ describe("parseStatement", () => {
       [1, "methodology"],
     ]);
     expect(pairsOf("A.P., conceptualization; and N.Z., software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "software"],
+    ]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z., software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "software"],
+    ]);
+    expect(pairsOf("Conceptualization, A.P.;and N.Z.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "conceptualization"],
+    ]);
+    // Only a name right after "and", and only when it ends the list.
+    expect(pairsOf("Conceptualization, A.P.; and later N.Z.", AUTHORS)).toEqual([[0, "conceptualization"]]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z.:software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "software"],
+    ]);
+    // Without "and", a semicolon still ends a clause of roles.
+    expect(pairsOf("Conceptualization, A.P.; N.Z.: software.", AUTHORS)).toEqual([
       [0, "conceptualization"],
       [1, "software"],
     ]);
