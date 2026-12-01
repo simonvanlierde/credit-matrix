@@ -8,6 +8,7 @@ differs from the census's.
 """
 
 import datetime
+import hashlib
 import http.client
 import json
 import re
@@ -20,6 +21,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import duckdb
+import pyarrow as pa
 
 from census import net, store
 from census.roles import ROLE_PATTERNS
@@ -35,6 +37,7 @@ SPLIT = frozenset({400, 414})
 
 Work = tuple[int, list[tuple[int, str]]]
 """A work's author count and its (author position, role slug) pairs, positions in byline order."""
+Cached = dict[str, tuple[int, str, Work | None]]
 
 
 class Stopped(Exception):
@@ -68,18 +71,29 @@ def _work(w: dict) -> Work:
     return len(authors), pairs
 
 
-def cached(cache: Path) -> dict[str, tuple[int, str, Work | None]]:
+def cached(cache: Path) -> Cached:
     """DOI -> (cache line, fetch date, work, or None when OpenAlex has no work with that DOI)."""
-    out: dict[str, tuple[int, str, Work | None]] = {}
+    return _read_cache(cache)[0]
+
+
+def _read_cache(cache: Path) -> tuple[Cached, str, int, str]:
+    """Read DOI results, oldest fetch date, request count and SHA-256 from the same bytes."""
+    out: Cached = {}
+    oldest, requests = "", 0
+    digest = hashlib.sha256()
     if not cache.exists():
-        return out
-    # errors="replace": a run killed inside a multibyte character leaves bytes that are not UTF-8.
-    with cache.open(encoding="utf-8", errors="replace") as f:
+        return out, oldest, requests, digest.hexdigest()
+    with cache.open("rb") as f:
         for n, line in enumerate(f):
+            digest.update(line)
             try:
-                entry = json.loads(line)
+                # A run killed inside a multibyte character can leave bytes that are not UTF-8.
+                entry = json.loads(line.decode("utf-8", errors="replace"))
             except json.JSONDecodeError:  # the half line of a killed run: its DOIs are asked again
                 continue
+            fetched = entry["fetched"]
+            oldest = min(oldest, fetched) if oldest else fetched
+            requests += 1
             works = {doi: (n, [tuple(p) for p in pairs]) for doi, n, pairs in entry["works"]}
             # OpenAlex can answer a DOI with another version's work (elife.89892 with elife.89892.3,
             # openreseurope.21078.1 with .2): an unmatched work counts when it is the only one with the
@@ -90,8 +104,8 @@ def cached(cache: Path) -> dict[str, tuple[int, str, Work | None]]:
                 work = works.get(doi)
                 if work is None and bases[unversioned(doi)] == 1:
                     work = other[unversioned(doi)]
-                out[doi] = (n, entry["fetched"], work)
-    return out
+                out[doi] = (n, fetched, work)
+    return out, oldest, requests, digest.hexdigest()
 
 
 def _retry_after(error: urllib.error.HTTPError, waited: int) -> float:
@@ -172,17 +186,32 @@ def fetch(dois: Iterable[str], cache: Path, key: str | None = None, pause: float
     return sent
 
 
-TABLE = "CREATE TABLE IF NOT EXISTS openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)"
+# `n_authors` is OpenAlex's author count for the work: the export ships a row only where it equals the
+# database's `articles.n_authors`, since the default run checks the count against a label sheet instead.
+TABLE = (
+    "CREATE TABLE IF NOT EXISTS openalex_assignments"
+    " (pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER, cache_sha256 VARCHAR)"
+)
+# Every row in a batch shares one cache digest, so Arrow only needs one copy of the string.
+_SCHEMA = pa.schema(
+    [*store._ROLE_SCHEMA, ("n_authors", pa.int32()), ("cache_sha256", pa.dictionary(pa.int8(), pa.string()))]
+)
 
 
-def write(con: duckdb.DuckDBPyConnection, articles: dict[str, tuple[str | None, int]], cache: Path) -> Counter[str]:
+def write(
+    con: duckdb.DuckDBPyConnection,
+    articles: dict[str, tuple[str | None, int]],
+    cache: Path,
+    *,
+    full_refresh: bool = False,
+) -> Counter[str]:
     """Replace the `openalex_assignments` rows of `articles` (id -> (DOI, author count)) with OpenAlex's
-    roles from `cache`. The `meta` keys `openalex_roles_fetched` and `openalex_roles_requests` describe
-    this write only: the oldest fetch date and the cache lines of `articles`, though the table keeps the
-    rows of earlier writes. Returns the counts of articles per outcome."""
-    known = cached(cache)
+    roles from `cache`. Record the cache hash on each new row and summarize the entire cache in `meta`.
+    A full refresh keeps other caches' rows for scoring and clears their eligibility for export.
+    Returns the counts of articles per outcome."""
+    known, oldest, requests, digest = _read_cache(cache)
     counts: Counter[str] = Counter()
-    rows, lines, dates = [], set(), []
+    rows = []
     for pmcid, (doi, n_authors) in articles.items():
         doi = doi and normal(doi)
         if not doi or not askable(doi):
@@ -191,9 +220,7 @@ def write(con: duckdb.DuckDBPyConnection, articles: dict[str, tuple[str | None, 
         if doi not in known:
             counts["not asked yet"] += 1
             continue
-        line, fetched, work = known[doi]
-        lines.add(line)
-        dates.append(fetched)
+        _, _, work = known[doi]
         if work is None:
             counts["not in OpenAlex"] += 1
         elif work[0] != n_authors:
@@ -204,17 +231,24 @@ def write(con: duckdb.DuckDBPyConnection, articles: dict[str, tuple[str | None, 
             counts["with roles"] += 1
             for position, slug in work[1]:
                 if slug in ROLE_PATTERNS:
-                    rows.append((pmcid, position, slug))
+                    rows.append([pmcid, position, slug, work[0], digest])
                 else:
                     counts["pairs with a non-CRediT role (left out)"] += 1
     con.begin()
     try:
         con.execute(TABLE)
+        con.execute("ALTER TABLE openalex_assignments ADD COLUMN IF NOT EXISTS n_authors INTEGER")
+        con.execute("ALTER TABLE openalex_assignments ADD COLUMN IF NOT EXISTS cache_sha256 VARCHAR")
         con.execute("DELETE FROM openalex_assignments WHERE pmcid IN (SELECT unnest(?))", [list(articles)])
-        store._insert(con, "openalex_assignments", store._ROLE_SCHEMA, rows)
-        if dates:
-            con.execute("INSERT OR REPLACE INTO meta VALUES ('openalex_roles_fetched', ?)", [min(dates)])
-            con.execute("INSERT OR REPLACE INTO meta VALUES ('openalex_roles_requests', ?)", [str(len(lines))])
+        if full_refresh:
+            con.execute("UPDATE openalex_assignments SET cache_sha256 = NULL WHERE cache_sha256 <> ?", [digest])
+        store._insert(con, "openalex_assignments", _SCHEMA, rows)
+        if requests:
+            con.execute(
+                "INSERT OR REPLACE INTO meta VALUES"
+                " ('openalex_roles_fetched', ?), ('openalex_roles_requests', ?), ('openalex_roles_sha256', ?)",
+                [oldest, str(requests), digest],
+            )
         con.commit()
     except BaseException:
         con.rollback()

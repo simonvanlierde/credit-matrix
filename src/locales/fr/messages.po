@@ -1057,6 +1057,9 @@ msgstr "Télécharger {format}"
 msgid "a11yInspector"
 msgstr "Déclaration, équipe, revue et usages publiés"
 
+msgid "a11yInspectorToggle"
+msgstr "Afficher ou masquer le panneau"
+
 msgid "tabTeam"
 msgstr "Équipe"
 
@@ -1434,6 +1437,18 @@ msgstr "Adoption au fil du temps"
 
 msgid "censusAdoptionCaption"
 msgstr "Part des articles de recherche avec des rôles CRediT pour au moins un auteur, par année de publication. {year} est encore en cours de publication, d’où son tronçon en pointillés."
+
+msgid "censusCompareTitle"
+msgstr "OpenAlex à côté du recensement"
+
+msgid "censusCompareCaption"
+msgstr "Part de tous les articles de recherche avec des rôles CRediT, par année de publication. La seconde courbe compte les articles avec des rôles dans les deux sources et le même nombre de personnes signataires. Nous avons interrogé OpenAlex pour {queried} des {eligible} articles admissibles. Ces articles ont des rôles dans le recensement et un DOI interrogeable. Données OpenAlex (CC0), récupérées à partir du {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Recensement"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Rôles enregistrés dans le recensement et dans OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rôles par auteur"
@@ -1992,3 +2007,36 @@ msgstr "Aucun contact"
 
 msgid "annGroupAdded"
 msgstr "{name} ajouté comme groupe."
+
+msgid "heatmapCustomFont"
+msgstr "Police de cet appareil"
+
+msgid "heatmapCustomFontHint"
+msgstr "TTF, OTF, WOFF ou WOFF2, jusqu’à 32 MiB. Enregistrée sur cet appareil ; jamais envoyée ni partagée avec un brouillon."
+
+msgid "heatmapCustomFontActive"
+msgstr "{family} est utilisée pour cette figure."
+
+msgid "heatmapCustomFontRemove"
+msgstr "Supprimer la police personnalisée"
+
+msgid "heatmapCustomFontLoading"
+msgstr "Vérification et enregistrement de la police…"
+
+msgid "heatmapCustomFontInvalid"
+msgstr "Impossible d’utiliser cette police. Choisissez un autre fichier de police."
+
+msgid "heatmapCustomFontStorageError"
+msgstr "Impossible d’enregistrer ou de charger la police sur cet appareil. Autorisez les données du site et réessayez."
+
+msgid "aboutPrivacyFonts"
+msgstr "Les polices personnalisées des figures restent dans le stockage IndexedDB de ce navigateur jusqu’à leur suppression ou à l’effacement des données du site. Elles ne sont jamais envoyées et ne figurent pas dans les brouillons partagés ni dans les exports JSON. Les figures téléchargées intègrent la police."
+
+msgid "heatmapCustomFontTooLarge"
+msgstr "Choisissez une police de moins de 32 MiB."
+
+msgid "heatmapCustomFontAxis"
+msgstr "Cette police variable ne peut pas dessiner de texte droit en graisse normale (400). Choisissez un autre fichier de police."
+
+msgid "heatmapCustomFontRestricted"
+msgstr "La licence de cette police restreint l’incorporation. Elle est incorporée quand même : vérifiez que la licence vous permet de partager la figure."

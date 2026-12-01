@@ -16,10 +16,10 @@ import duckdb
 from census import readers, store
 from census.fields import MULTIDISCIPLINARY, has_fields
 
-DATASET_VERSION = "1.1.0"
+DATASET_VERSION = "1.2.0"
 """Major: a file schema change that breaks readers. Minor: a new snapshot or an added column. Patch: a fix."""
 EXPORT_SCHEMA = "1"
-"""Version of the public files' columns and meanings, separate from the local database's schema."""
+"""Major schema version of the public files, separate from the local database's schema."""
 EXPORT_VERSION = hashlib.sha256(
     b"".join((Path(__file__).parent / name).read_bytes() for name in ("export.py", "fields.py"))
 ).hexdigest()[:12]
@@ -32,7 +32,12 @@ OPEN_LICENCE = (
 
 STATEMENT_LICENSE = "LicenseRef-CC-BY-CC0-as-published"
 STATEMENT_TERMS = "Per-row licence: CC BY (all versions and ports, as published) or CC0"
-LICENSES = {"articles.parquet": "CC0-1.0", "assignments.parquet": "CC0-1.0", "statements.parquet": STATEMENT_LICENSE}
+LICENSES = {
+    "articles.parquet": "CC0-1.0",
+    "assignments.parquet": "CC0-1.0",
+    "openalex_assignments.parquet": "CC0-1.0",
+    "statements.parquet": STATEMENT_LICENSE,
+}
 
 README = """# CRediT census: {name}
 
@@ -70,6 +75,7 @@ One row per article that parsed.
 | source_unit | string | Europe PMC bulk file the article was read from, or null |
 | version | int32 | PMC article version (bucket sources), or null |
 | xml_sha256 | string | sha256 of the article XML (bucket sources), or null |
+| openalex_agrees | bool | OpenAlex's roles equal this dataset's, see below; null without usable OpenAlex roles |
 
 `field` is the field holding the largest share of the journal's topic counts in OpenAlex,
 `Multidisciplinary` (in `domain` too) when that share is under {multidisciplinary}, and null when the
@@ -105,6 +111,17 @@ One row per author and role.
 | author_position | int32 | the author's place in the byline, from 1, consortium members not counted |
 | role | string | CRediT role slug from credit.niso.org, e.g. `writing-review-editing` (14 values) |
 | orcid | string | bare ORCID (`0000-0002-1825-0097`) when the article gives one, else null |
+
+## openalex_assignments.parquet (CC0-1.0)
+
+OpenAlex's own per-author roles (CC0), fetched by DOI. If the file contains rows, `meta.json` records
+the cache's oldest fetch date, request count and SHA-256 under `provenance.openalex_roles_*`.
+Same columns as assignments.parquet without `orcid`. Roles outside the 14 CRediT values are left out.
+
+OpenAlex's roles count as an answer only for an article whose author count there equals `n_authors`
+here; an article it has no roles for, lacks, or counts differently has no rows. `openalex_agrees` in
+articles.parquet is true when those rows are exactly this dataset's (author, role) pairs for the
+article, false when they differ in any pair, and null when the article has no rows.
 
 ## statements.parquet (LicenseRef-CC-BY-CC0-as-published)
 
@@ -145,14 +162,26 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
         )
     field = "f.field, f.domain" if fielded else "CAST(NULL AS VARCHAR) AS field, CAST(NULL AS VARCHAR) AS domain"
     join = "LEFT JOIN article_fields f USING (pmcid)" if fielded else ""
+    provenance = dict(con.execute("SELECT key, value FROM meta ORDER BY key").fetchall())
+    _openalex_rows(con, provenance.get("openalex_roles_sha256"))
     queries = {
         "articles": f"""
+            WITH differs AS (
+                SELECT DISTINCT coalesce(c.pmcid, o.pmcid) AS pmcid
+                FROM census_roles c FULL JOIN oa_rows o
+                  ON c.pmcid = o.pmcid AND c.author_position = o.author_position AND c.role = o.role
+                WHERE c.pmcid IS NULL OR o.pmcid IS NULL
+            ), answered AS (SELECT DISTINCT pmcid FROM oa_rows)
             SELECT a.pmcid, a.doi, a.year, a.publisher, a.journal, {field}, a.article_type, a.style, a.reader,
-                   a.n_authors, a.n_authors_with_roles, a.license, a.source_unit, a.version, a.xml_sha256
-            FROM census_articles a {join} WHERE a.style NOT IN ('error', 'missing', 'retry') ORDER BY a.pmcid""",
+                   a.n_authors, a.n_authors_with_roles, a.license, a.source_unit, a.version, a.xml_sha256,
+                   CASE WHEN o.pmcid IS NULL THEN NULL ELSE d.pmcid IS NULL END AS openalex_agrees
+            FROM census_articles a {join} LEFT JOIN answered o USING (pmcid) LEFT JOIN differs d USING (pmcid)
+            WHERE a.style NOT IN ('error', 'missing', 'retry') ORDER BY a.pmcid""",
         "assignments": """
             SELECT s.pmcid, s.author_position, s.role, a.orcids[s.author_position] AS orcid
             FROM census_roles s JOIN articles a USING (pmcid) ORDER BY ALL""",
+        "openalex_assignments": """
+            SELECT pmcid, author_position, role FROM oa_rows ORDER BY ALL""",
         "statements": f"""
             SELECT pmcid, license, style, statement FROM articles
             WHERE statement IS NOT NULL AND regexp_matches(coalesce(license, ''), '{OPEN_LICENCE}')
@@ -166,9 +195,8 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
             path = tmp / f"{table}.parquet"
             con.execute(f"COPY ({query}) TO '{path}' (FORMAT parquet)")
             (counts[table],) = store.one(con, f"SELECT count(*) FROM read_parquet('{path}')") or (0,)
-        # The OpenAlex roles are scoring data, never exported: their meta keys are not this export's provenance.
-        sql = "SELECT key, value FROM meta WHERE NOT starts_with(key, 'openalex_roles_') ORDER BY key"
-        provenance = dict(con.execute(sql).fetchall())
+        if not counts["openalex_assignments"]:
+            provenance = {key: value for key, value in provenance.items() if not key.startswith("openalex_roles_")}
         # One digest over every finished unit's file hash: names the exact bulk files the data came from.
         (units, digest) = store.one(
             con,
@@ -211,6 +239,28 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
         shutil.rmtree(tmp, ignore_errors=True)
         raise
     return counts
+
+
+def _openalex_rows(con: duckdb.DuckDBPyConnection, digest: str | None) -> None:
+    """Select publishable OpenAlex roles and verify that they come from the cache named in meta."""
+    has_digest = store.one(
+        con, "SELECT 1 FROM duckdb_columns() WHERE table_name = 'openalex_assignments' AND column_name = 'cache_sha256'"
+    )
+    if not has_digest:
+        con.execute(
+            "CREATE OR REPLACE TEMP VIEW oa_rows AS"
+            " SELECT NULL::VARCHAR AS pmcid, NULL::INTEGER AS author_position, NULL::VARCHAR AS role WHERE false"
+        )
+        return
+    con.execute(
+        """CREATE OR REPLACE TEMP VIEW oa_rows AS
+        SELECT o.pmcid, o.author_position, o.role, o.cache_sha256
+        FROM openalex_assignments o JOIN census_articles a USING (pmcid)
+        WHERE a.style NOT IN ('error', 'missing', 'retry') AND o.n_authors = a.n_authors
+          AND o.cache_sha256 IS NOT NULL"""
+    )
+    if store.one(con, "SELECT 1 FROM oa_rows WHERE cache_sha256 IS DISTINCT FROM ? LIMIT 1", [digest]):
+        raise ValueError("roles come from different OpenAlex caches; rerun `census openalex --all` with the full cache")
 
 
 def commit() -> str | None:

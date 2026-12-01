@@ -202,13 +202,19 @@ def cmd_release(args: argparse.Namespace) -> None:
 def _release(args: argparse.Namespace) -> None:
     out = args.out or DATA / "release" / args.snapshot
     if args.verify:
-        if problems := release.verify(out, args.cache):
+        if problems := release.verify(out, args.cache, args.openalex_cache):
             raise Failure("\n".join(problems))
-        print(f"{out}: intact, bulk files match the recorded checksums")
+        print(f"{out}: intact, external inputs match the recorded checksums")
         return
     with store.connect(_db(args), read_only=True) as con:
         counts = release.release(
-            con, out, args.snapshot, args.cache, args.work or DATA / "ledger" / args.snapshot, args.partial
+            con,
+            out,
+            args.snapshot,
+            args.cache,
+            args.work or DATA / "ledger" / args.snapshot,
+            args.partial,
+            args.openalex_cache,
         )
     print(f"{out}: " + ", ".join(f"{v} {k}" for k, v in counts.items()))
 
@@ -216,7 +222,7 @@ def _release(args: argparse.Namespace) -> None:
 def cmd_aggregate(args: argparse.Namespace) -> None:
     out = args.out or ROOT.parent / "public" / "data" / "census.json"
     with store.connect(_db(args), read_only=True) as con:
-        size = aggregate.aggregate(con, out, args.snapshot, partial=args.partial)
+        size = aggregate.aggregate(con, out, args.snapshot, partial=args.partial, openalex_cache=args.openalex_cache)
     print(f"{out}: {size} bytes")
 
 
@@ -274,10 +280,10 @@ def cmd_openalex(args: argparse.Namespace) -> None:
         sent = openalex.fetch((d for d, _ in articles.values() if d), args.cache, os.environ.get("OPENALEX_API_KEY"))
     except openalex.Stopped as error:
         raise Unfinished(f"{error}; rerun to resume from {args.cache}") from None
-    # Not store.connect, as for `model apply`: this touches only openalex_assignments and two meta rows.
+    # Like `model apply`, this updates the comparison table and its metadata without checking parser pins.
     try:
         with duckdb.connect(str(db)) as con:
-            counts = openalex.write(con, articles, args.cache)
+            counts = openalex.write(con, articles, args.cache, full_refresh=args.all)
     except duckdb.IOException as error:  # another process holds the database's write lock
         raise Unfinished(f"{error}; the answers are in {args.cache}, rerun once the database is free") from None
     print(
@@ -718,15 +724,27 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--out", type=Path, help="new directory (default: census/data/release/<snapshot>)")
     cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="where the bulk files are kept")
     cmd.add_argument(
+        "--openalex-cache",
+        type=Path,
+        default=DATA / "openalex-roles.jsonl",
+        help="OpenAlex responses used by exported roles (default: census/data/openalex-roles.jsonl)",
+    )
+    cmd.add_argument(
         "--work", type=Path, help="sourceledger's record and build workspace (default: census/data/ledger/<snapshot>)"
     )
     cmd.add_argument(
-        "--verify", action="store_true", help="check an existing release and the bulk files, write nothing"
+        "--verify", action="store_true", help="check an existing release and its external inputs, write nothing"
     )
     cmd.set_defaults(func=cmd_release)
     cmd = sub.add_parser("aggregate", parents=[snap, db], help="write the counts the app's census page shows")
     cmd.add_argument("--partial", action="store_true", help="aggregate even with unfinished units or no fields")
     cmd.add_argument("--out", type=Path, help="JSON path (default: public/data/census.json in the app)")
+    cmd.add_argument(
+        "--openalex-cache",
+        type=Path,
+        default=DATA / "openalex-roles.jsonl",
+        help="cached OpenAlex responses (default: census/data/openalex-roles.jsonl)",
+    )
     cmd.set_defaults(func=cmd_aggregate)
     cmd = sub.add_parser(
         "norms", parents=[snap, db], help="write role shares per field and author position for the app"

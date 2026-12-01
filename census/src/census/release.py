@@ -23,9 +23,11 @@ REPO = "https://github.com/simonvanlierde/credit-matrix"
 INPUTS = "inputs.csv"
 """The bulk files' names, sizes and sha256, shipped so a recipient can check their own copies."""
 PREFIX = "bulk-"
+OPENALEX_INPUT = "openalex-role-cache"
 OUTPUTS = {
     "articles": ("articles.parquet", "CC0-1.0", "CC0 1.0"),
     "assignments": ("assignments.parquet", "CC0-1.0", "CC0 1.0"),
+    "openalex_assignments": ("openalex_assignments.parquet", "CC0-1.0", "CC0 1.0"),
     "statements": ("statements.parquet", export.STATEMENT_LICENSE, export.STATEMENT_TERMS),
     "meta": ("meta.json", "CC0-1.0", "CC0 1.0"),
     "readme": ("README.md", "CC0-1.0", "CC0 1.0"),
@@ -43,12 +45,20 @@ def _sourceledger():
 
 
 def release(
-    con: duckdb.DuckDBPyConnection, out: Path, name: str, cache: Path, work: Path, partial: bool = False
+    con: duckdb.DuckDBPyConnection,
+    out: Path,
+    name: str,
+    cache: Path,
+    work: Path,
+    partial: bool = False,
+    openalex_cache: Path | None = None,
 ) -> dict[str, int]:
     """Write the sourceledger release folder `out` and return the export's row counts.
 
     `cache` holds the bulk files. `work` holds the fetch log, receipts and raw output copies. Raises
-    ValueError for a unit whose file is missing from `cache`, or whose hash no longer matches the database.
+    ValueError for an input whose file is missing or whose hash no longer matches the database.
+    `openalex_cache` defaults to `openalex-roles.jsonl` beside the bulk cache; it is required only
+    when the export contains OpenAlex roles.
     """
     work.mkdir(parents=True, exist_ok=True)
     # SourceLedger locks individual writes. Hold a separate lock across the shared raw writes and build.
@@ -67,11 +77,27 @@ def release(
         if out.exists() and (not out.is_dir() or any(out.iterdir())):
             raise FileExistsError(f"{out} already exists; a release goes into a new folder")
         with TemporaryDirectory(prefix="build-", dir=work) as build:
-            return _release(con, out, name, cache, work, Path(build), partial)
+            return _release(
+                con,
+                out,
+                name,
+                cache,
+                work,
+                Path(build),
+                partial,
+                openalex_cache or cache.parent / "openalex-roles.jsonl",
+            )
 
 
 def _release(
-    con: duckdb.DuckDBPyConnection, out: Path, name: str, cache: Path, work: Path, build: Path, partial: bool
+    con: duckdb.DuckDBPyConnection,
+    out: Path,
+    name: str,
+    cache: Path,
+    work: Path,
+    build: Path,
+    partial: bool,
+    openalex_cache: Path,
 ) -> dict[str, int]:
     sl = _sourceledger()
     stage = build / "export"
@@ -99,7 +125,7 @@ def _release(
     (stage / "ATTRIBUTION.md").write_text(
         "# Sources\n\nThe Europe PMC files the dataset was read from carry mixed licences and are not"
         " republished; their hashes are in inputs.csv.\n\n"
-        + "\n".join(sl.attribution([generic]))
+        + "\n".join(sl.attribution([generic, *([_openalex_input(name)] if counts["openalex_assignments"] else [])]))
         + "\n\nThe files of this dataset:\n\n"
         + "\n".join(sl.attribution(outputs))
         + "\n"
@@ -115,6 +141,17 @@ def _release(
         source["sha256"] = digest
         sl.record(source, path, copy=False, raw=raw, log=log)
         external[source["id"]] = path
+    if counts["openalex_assignments"]:
+        if not openalex_cache.is_file():
+            raise ValueError(
+                "OpenAlex roles cache is missing; pass --openalex-cache with the cache used by the database"
+            )
+        meta = json.loads((stage / "meta.json").read_text())
+        source = _openalex_input(name)
+        source["sha256"] = meta["provenance"]["openalex_roles_sha256"]
+        sl.record(source, openalex_cache, copy=False, raw=raw, log=log)
+        external[source["id"]] = openalex_cache
+        inputs.append(source)
     for source in outputs:
         path = stage / Path(source["url"]).name
         source["max_bytes"] = max(1, path.stat().st_size)
@@ -147,6 +184,22 @@ def _input(unit: str, snapshot: str) -> dict:
     }
 
 
+def _openalex_input(snapshot: str) -> dict:
+    return {
+        "id": OPENALEX_INPUT,
+        "name": "OpenAlex cached role responses",
+        "status": "implemented",
+        "url": "https://api.openalex.org/works",
+        "vintage": snapshot,
+        "terms": "OpenAlex CC0 metadata; the release ships the derived roles and retains the response cache externally",
+        "terms_url": "https://docs.openalex.org/",
+        "license": "CC0-1.0",
+        "redistribute": False,
+        "format": "file",
+        "max_bytes": 2**40,
+    }
+
+
 def _output(key: str, snapshot: str) -> dict:
     file, licence, terms = OUTPUTS[key]
     return {
@@ -167,8 +220,8 @@ def _output(key: str, snapshot: str) -> dict:
     }
 
 
-def verify(out: Path, cache: Path) -> list[str]:
-    """Check the release and its cache files. Older releases hold bulk checksums only in inputs.csv."""
+def verify(out: Path, cache: Path, openalex_cache: Path | None = None) -> list[str]:
+    """Check release files and external bulk/OpenAlex caches. Older releases use inputs.csv for bulk hashes."""
     sl = _sourceledger()
     from sourceledger.report import read_received
 
@@ -188,6 +241,8 @@ def verify(out: Path, cache: Path) -> list[str]:
         raise ValueError(f"{INPUTS} must list at least one bulk file and each name only once")
     paths = {sid: cache / row["unit"] for sid, row in indexed.items()}
     if isinstance(package, dict) and "excluded_inputs" in package:
+        if isinstance(package["excluded_inputs"], dict) and OPENALEX_INPUT in package["excluded_inputs"]:
+            paths[OPENALEX_INPUT] = openalex_cache or cache.parent / "openalex-roles.jsonl"
         problems = sl.verify(out, external_inputs=paths)
         if not problems:
             for sid, row in indexed.items():

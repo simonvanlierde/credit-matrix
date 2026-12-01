@@ -63,11 +63,18 @@ export type FigureFace =
 export type FigureFontProvider = (face: FigureFace) => Uint8Array | Promise<Uint8Array>;
 
 /**
- * A `font` family a figure cannot use: not found, installed only as a web font (WOFF), or a variable font
- * whose default instance is not the upright regular one.
+ * A font family or file a figure cannot read or use.
  */
 export class FigureFontFileError extends Error {
   override readonly name = "FigureFontFileError";
+
+  /** `"variable-axis"`: a variable font whose wght, ital or slnt range cannot reach upright weight 400. */
+  constructor(
+    message: string,
+    readonly code: "file" | "variable-axis" = "file",
+  ) {
+    super(message);
+  }
 }
 
 /** The `credit-matrix-fonts` release whose files the download fetches and whose hashes are listed here. */

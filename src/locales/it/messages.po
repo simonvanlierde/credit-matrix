@@ -1057,6 +1057,9 @@ msgstr "Scarica {format}"
 msgid "a11yInspector"
 msgstr "Dichiarazione, team, revisione e prassi nelle pubblicazioni"
 
+msgid "a11yInspectorToggle"
+msgstr "Mostra o nascondi il pannello"
+
 msgid "tabTeam"
 msgstr "Team"
 
@@ -1434,6 +1437,18 @@ msgstr "Adozione nel tempo"
 
 msgid "censusAdoptionCaption"
 msgstr "Quota di articoli di ricerca con ruoli CRediT per almeno un autore, per anno di pubblicazione. Il {year} è ancora in corso di pubblicazione, perciò il suo tratto di linea è tratteggiato."
+
+msgid "censusCompareTitle"
+msgstr "OpenAlex accanto al censimento"
+
+msgid "censusCompareCaption"
+msgstr "Quota di tutti gli articoli di ricerca con ruoli CRediT, per anno di pubblicazione. La seconda linea conta gli articoli con ruoli in entrambe le fonti e lo stesso numero di autori. Abbiamo cercato in OpenAlex {queried} dei {eligible} articoli idonei. Sono idonei gli articoli con ruoli nel censimento e un DOI utilizzabile per la ricerca. Dati OpenAlex (CC0), recuperati a partire dal {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Censimento"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Ruoli registrati nel censimento e in OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Ruoli per autore"
@@ -1992,3 +2007,36 @@ msgstr "Nessun contatto"
 
 msgid "annGroupAdded"
 msgstr "{name} aggiunto come gruppo."
+
+msgid "heatmapCustomFont"
+msgstr "Carattere da questo dispositivo"
+
+msgid "heatmapCustomFontHint"
+msgstr "TTF, OTF, WOFF o WOFF2, fino a 32 MiB. Salvato su questo dispositivo; mai caricato né condiviso con una bozza."
+
+msgid "heatmapCustomFontActive"
+msgstr "Questa figura usa {family}."
+
+msgid "heatmapCustomFontRemove"
+msgstr "Rimuovi carattere personalizzato"
+
+msgid "heatmapCustomFontLoading"
+msgstr "Verifica e salvataggio del carattere…"
+
+msgid "heatmapCustomFontInvalid"
+msgstr "Impossibile usare questo carattere. Scegli un altro file di carattere."
+
+msgid "heatmapCustomFontStorageError"
+msgstr "Impossibile salvare o caricare il carattere su questo dispositivo. Consenti i dati del sito e riprova."
+
+msgid "aboutPrivacyFonts"
+msgstr "I caratteri personalizzati delle figure rimangono nello spazio IndexedDB di questo browser finché non li rimuovi o cancelli i dati del sito. Non vengono mai caricati né inclusi nelle bozze condivise o nelle esportazioni JSON. Le figure scaricate incorporano il carattere."
+
+msgid "heatmapCustomFontTooLarge"
+msgstr "Scegli un carattere più piccolo di 32 MiB."
+
+msgid "heatmapCustomFontAxis"
+msgstr "Questo carattere variabile non può disegnare testo dritto con peso normale (400). Scegli un altro file di carattere."
+
+msgid "heatmapCustomFontRestricted"
+msgstr "La licenza di questo carattere limita l’incorporamento. Viene incorporato comunque: verifica che la licenza ti permetta di condividere la figura."

@@ -1,0 +1,65 @@
+name: Mutation diff
+
+# A ready pull request that changes the mutated src/core code (stryker.config.mjs) gets Stryker on
+# the files it changed, and the job lists the survivors that test/mutation-baseline.txt
+# does not have. It is advisory, not a required check: it never blocks a merge, and it cannot see
+# survivors in files the pull request left alone. The weekly Mutation workflow is the full gate.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "src/core/export/**"
+      - "src/core/import.ts"
+      - "src/core/share-payload.ts"
+      - "src/core/parse-authors.ts"
+      - "src/core/statement.ts"
+      - ".github/workflows/mutation-diff.yml"
+      - "scripts/mutation-diff.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    name: Mutation (changed files)
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # The diff needs the merge base with the target branch.
+          fetch-depth: 0
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          node-version-file: .node-version
+          cache: true
+          save-cache: false
+          install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The core tests import the compiled message catalogs, which are build output, not in git.
+      - name: Compile message catalogs
+        run: pnpm i18n:compile
+
+      # Same worker count and timeout as the weekly run, for the same reasons.
+      - name: Run Stryker on the changed files
+        run: pnpm mutation:diff --concurrency 4 --timeoutMS 30000
+        env:
+          MUTATION_BASE: origin/${{ github.base_ref }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mutation-diff-report
+          path: reports/mutation/
+          retention-days: 14
+          if-no-files-found: ignore

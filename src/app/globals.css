@@ -267,6 +267,15 @@ html {
   scroll-padding-top: 4rem;
 }
 
+/* Below md the inspector is a sheet fixed to the bottom (page.tsx), which would
+   cover the same way. 3.5rem matches the page's max-md:pb-14 and clears the
+   collapsed sheet; an open one closes when focus leaves it (Inspector.tsx). */
+@media (width < 48rem) {
+  html:has(#inspector) {
+    scroll-padding-bottom: 3.5rem;
+  }
+}
+
 /* The co-author page stands alone: no app header, no workspace skip links, and
    the page scrolls as a document under its sticky Send bar. */
 body:has([data-coauthor-page]) {
@@ -759,6 +768,12 @@ html[data-welcome-skip] dialog[data-first-run]:not([open]) {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
   animation: guide-pulse 1.6s var(--ease-out, ease-out) 3;
+}
+
+/* The sheet toggle sits in the screen corner, where an outer ring would be cut off. */
+:root[data-guide="copy"] #inspector [data-guide-target="copy"][aria-expanded] {
+  outline-offset: -4px;
+  animation: none;
 }
 
 @keyframes guide-pulse {

@@ -142,10 +142,32 @@ jobs:
 
       - name: Install PDF inspection tools
         run: sudo apt-get update -q && sudo apt-get install -yq poppler-utils
+
+      # The repository holds where each real name is, not the name; the shared-names test needs the
+      # names, which the script fetches from PubMed Central and checks against their hashes.
+      - name: Cache the real names (restore only on a pull request)
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: conformance/names/.cache
+          key: ${{ runner.os }}-real-names-${{ hashFiles('conformance/names/real-names-v2.json', 'conformance/names/fetch_real_names.py') }}
+
+      - name: Cache the real names
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: conformance/names/.cache
+          key: ${{ runner.os }}-real-names-${{ hashFiles('conformance/names/real-names-v2.json', 'conformance/names/fetch_real_names.py') }}
+
+      - name: Fetch the real names
+        run: uv run --script conformance/names/fetch_real_names.py
+
       # `verify` is the pre-push gate: lint, types, unit tests and document builds.
       # The coverage output feeds Codecov below.
       - name: Lint, typecheck, test
         run: pnpm verify
+        env:
+          REQUIRE_REAL_NAMES: "1"
 
       # The JATS4R rules and SchXslt2 are pinned in the script, so its hash is the key.
       - name: Cache the JATS4R rules (restore only on a pull request)
@@ -405,6 +427,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [check]
+    # actions: read lets a pull request download main's bundle sizes; pull-requests: read lets it
+    # read the bundle-growth label even if the repository goes private.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     if: ${{ !cancelled() && needs.check.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -441,9 +469,43 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # The app's JavaScript stays under the gzip budget in scripts/check-bundle-size.mjs.
+      # The sizes of main's build at the pull request's base commit, so a pull request that grows a
+      # bundle by more than the growth check allows fails here. No other build stands in for it:
+      # main's changes since the base would count as this pull request's growth. Labels are read
+      # live: a re-run after adding bundle-growth would otherwise see the labels of the event that
+      # started the run.
+      - name: Fetch main's bundle sizes
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -c "$BASE_SHA" -e push -L 1 --json databaseId -q '.[].databaseId')
+          if [[ -n $id ]] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n bundle-sizes -D "$RUNNER_TEMP/base"; then
+            cp "$RUNNER_TEMP/base/.bundle-sizes.json" .bundle-sizes.base.json
+          else
+            echo "::notice::No bundle sizes from main's build of the base commit ${BASE_SHA:0:8} (not on main, still running, failed, or older than 90 days), so the growth check skips. Re-run once that build has finished to check."
+          fi
+          if ! labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels -q '.labels[].name'); then
+            echo "::warning::Could not read this pull request's labels, so bundle-growth is not seen."
+          elif grep -qx bundle-growth <<<"$labels"; then
+            echo "BUNDLE_GROWTH_OK=1" >> "$GITHUB_ENV"
+          fi
+
+      # Ceilings and per-change growth: scripts/check-bundle-size.mjs.
       - name: Check bundle size
         run: pnpm check:bundle
+
+      - name: Upload bundle sizes
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bundle-sizes
+          path: .bundle-sizes.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
 
       # The deploy job ships this exact out/, so a bad route or assets path in
       # wrangler.jsonc is caught here first. The dry run needs no credentials.

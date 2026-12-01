@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The shared name cases move to `conformance/names/people-v3.json`, which adds the particles and suffixes the parser uses, display names a splitter must split, six ORCID forms people paste, and each name as a CSL-JSON name object. `real-names-v2.json` says where to find 2,376 real author names in the census's CC BY and CC0 articles, drawn seeded, without the names themselves; `fetch_real_names.py` rebuilds them from PubMed Central and checks each against its hash. The parser misses 33 of the 2,000 random ones, each listed by id. JSON Schemas describe both files, and `score.py` scores an outside splitter on them. `people-v1.json` is removed: consumers pin v3. See [the name cases](conformance/names/README.md).
 - A draft can hold a consortium, such as "The COVIDSurg Collaborative", as one contributor. The
   author list has an "Add a group" button; a group takes roles, an optional short name for chips
   and the heatmap, an optional ROR id, optional members and a contact person who answers review
@@ -46,6 +47,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   statement reader runs up to four threads. Safari ignores `credentialless` and reads with one.
 - The CLI reference says [which statements OpenAlex reads](docs/cli.md#which-statements-openalex-reads):
   all four English formats, but not a French statement or one without a writing role.
+- Figures can use a font file from your device: **Heatmap → Figure settings → Advanced → Font from
+  this device** takes a `.ttf`, `.otf`, `.woff` or `.woff2` file. It stays in this browser's
+  IndexedDB, never in drafts, JSON exports or share links, until **Remove custom font**; the Reset
+  in Figure settings keeps it. The package's `FigureOptions.fontData` takes the same file as a
+  `Uint8Array`, in Node or a browser, and wins over `font`. See
+  [Use your own font](integrations/figures/README.md#use-your-own-font).
+- WOFF and WOFF2 fonts embed in figures, from `fontData` or found in a font folder. The WOFF2
+  decoder loads only for a WOFF2 file.
+- `FigureFontFileError` has a `code`: `"variable-axis"` for a variable font that cannot reach upright
+  weight 400, otherwise `"file"`.
 
 ### Changed
 
@@ -69,9 +80,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The statement reader no longer uses transformers.js. Its worker runs the model on onnxruntime-web
   with its own tokenizer. The service worker deletes `transformers-cache`, the 70 MB Cache Storage
   entry the earlier reader kept, and so does the reader once its model loads.
+- A variable font is drawn at weight 400 and upright (`ital` and `slnt` 0) where it has those axes,
+  with its optical size at the label size in CSS px, rather than at its default instance. One whose
+  axes cannot reach those values is refused with `FigureFontFileError`.
+- `onFont` reports a `fontData` font's file as `"(memory)"`.
 
 ### Fixed
 
+- A family name written with a Unicode hyphen (U+2010 or U+2011), such as "Skłodowska‐Curie", keeps its hyphen; the parser used to drop it and join the two names.
 - The statement parser keeps a role after initials followed by a lower-case word ("E.B. contributed
   to the writing of the original draft"), reads "(authors 5-48: R.A., ...)" as those authors, and
   reads "all of the authors" as all authors.

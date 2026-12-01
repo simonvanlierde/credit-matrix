@@ -29,6 +29,7 @@
     "version": "bash scripts/sync-citation.sh",
     "prepare": "lefthook install || true",
     "mutation": "stryker run && node scripts/mutation-baseline.mjs",
+    "mutation:diff": "node scripts/mutation-diff.mjs",
     "bench": "pnpm i18n:compile && vitest bench --run --config vitest.bench.config.mts",
     "i18n:compile": "node scripts/compile-catalogs.mjs"
   },
@@ -73,6 +74,7 @@
     "@vitest/coverage-v8": "^5.0.3",
     "ajv": "8.20.0",
     "credit-matrix": "workspace:*",
+    "fake-indexeddb": "^6.2.8",
     "fast-check": "4.11.0",
     "harfbuzzjs": "1.6.4",
     "jsdom": "^31.0.0",

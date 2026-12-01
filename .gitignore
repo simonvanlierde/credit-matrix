@@ -46,3 +46,5 @@ src/locales/keys.ts
 
 # Pinned citation converter wheels, downloaded by the build.
 /public/citesync/
+.bundle-sizes.json
+.bundle-sizes.base.json

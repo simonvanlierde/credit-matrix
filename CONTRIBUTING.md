@@ -77,7 +77,10 @@ comments when one gets slower or faster than on main.
 
 I add a dependency only when it saves real work, is maintained, and has a license compatible with
 MIT. Prefer the platform or a few lines of code over a new package. After a build, `pnpm check:bundle`
-checks separate gzip budgets for the app and its figure exporter. `pnpm-lock.yaml` pins every
+checks each bundle against a ceiling about 20% above its size. On a pull request, it also compares
+sizes with the build of the exact base commit. Growth over 5% and 2 kB fails until the PR has the
+`bundle-growth` label. If that build's sizes are unavailable, CI skips the growth comparison.
+Rerun the check once the base build has finished and uploaded its sizes. `pnpm-lock.yaml` pins every
 version; commit it with any change to `package.json`. CI installs with `--frozen-lockfile`, so a
 stale lockfile fails. pnpm refuses releases younger than 3 days (`minimumReleaseAge` in
 `pnpm-workspace.yaml`). Renovate proposes updates every Monday and waits 7 days after a release
@@ -92,7 +95,7 @@ Add a dated changelog entry before running `pnpm version`: rename `## [Unrelease
 the `[Unreleased]` link at `compare/v<version>...HEAD` and add a `[<version>]` link to
 `compare/v<previous>...v<version>`. Its lifecycle script takes the
 version from the root package and the date from that entry.
-It runs the citesync commit pinned in [`scripts/sync-citation.sh`](scripts/sync-citation.sh)
+It runs the citesync release pinned in [`scripts/sync-citation.sh`](scripts/sync-citation.sh)
 through `uvx` to update CITATION.cff, codemeta.json, .zenodo.json, the four committed citation exports (including
 `schema.jsonld`), the published `src/core/package.json` and Quarto's `_extension.yml`.
 The first run needs access to the Python package index; later runs can use uv's cache.
@@ -165,8 +168,13 @@ at the `v<version>` tag, since Typst Universe shows only the package folder.
   and `statement.ts`). It changes the code one small edit at a time and runs the `core` tests
   against each change, to find code the tests run but do not check. The header of
   `test/mutation-baseline.txt` keeps the current score. It takes about 4 minutes with its 8
-  workers, so pull requests do not run it; the Mutation workflow runs it weekly, and from the
-  Actions tab with "Run workflow". It fails on a survivor the list does not have, and only warns
+  workers, so pull requests do not run it in full; the Mutation workflow runs it weekly, and from the
+  Actions tab with "Run workflow". `pnpm mutation:diff` mutates the selected source files that changed
+  since the merge base with `origin/main` (set `MUTATION_BASE` for another base) and lists
+  the survivors the baseline lacks. The Mutation diff workflow runs it on ready pull requests that
+  touch that code; it is advisory, not a required check. It cannot see survivors in files you did
+  not change, and a line you edit that carries a kept survivor shows up as new until you re-run
+  `pnpm mutation` and commit the list. The full run fails on a survivor the list does not have, and only warns
   when the runner kills a listed one (it times out on some mutants a local run lets live). Run it on
   the Node version in `.node-version`: another version moves the score by about half a point. It
   writes an HTML report to `reports/mutation/` and the mutants no test kills to

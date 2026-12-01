@@ -80,7 +80,7 @@ describe("round-trip exports", () => {
 
   it("rejects only a numeric version above the supported one as newer", () => {
     expect(() => fromJson('{"version": 3, "authors": []}')).toThrow(NewerVersionError);
-    expect(() => fromJson('{"version": "2", "authors": []}')).not.toThrow(NewerVersionError);
+    expect(() => fromJson('{"version": "7", "authors": []}')).not.toThrow(NewerVersionError);
     expect(() => fromJson("[]")).not.toThrow(NewerVersionError);
     expect(() => fromJson("null")).not.toThrow(NewerVersionError);
     expect(fromJson('{"version": 1, "authors": []}')).toEqual({ authors: [] });

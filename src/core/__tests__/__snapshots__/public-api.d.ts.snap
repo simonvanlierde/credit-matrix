@@ -116,11 +116,13 @@ type FigureFace = "sans" | "sans-jp" | "sans-sc" | "serif" | "serif-jp" | "serif
  */
 type FigureFontProvider = (face: FigureFace) => Uint8Array | Promise<Uint8Array>;
 /**
- * A `font` family a figure cannot use: not found, installed only as a web font (WOFF), or a variable font
- * whose default instance is not the upright regular one.
+ * A font family or file a figure cannot read or use.
  */
 export declare class FigureFontFileError extends Error {
+  readonly code: "file" | "variable-axis";
   readonly name = "FigureFontFileError";
+  /** `"variable-axis"`: a variable font whose wght, ital or slnt range cannot reach upright weight 400. */
+  constructor(message: string, code?: "file" | "variable-axis");
 }
 export declare class FigureFontError extends Error {
   readonly characters: string;
@@ -136,6 +138,8 @@ export interface FigureOptions extends Omit<HeatmapSvgOptions, "font"> {
   font?: "sans" | "serif" | (string & {});
   /** Folders searched for a `font` family before the system font folders, the first one first. */
   fontPath?: string[];
+  /** A font file selected by the caller, used without searching installed font folders. */
+  fontData?: Uint8Array;
   /** Search only `fontPath`, not the system font folders. */
   ignoreSystemFonts?: boolean;
   /**

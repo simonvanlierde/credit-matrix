@@ -1,22 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { ContributorSchema, isGroup, isValidRor, MAX_GROUP_MEMBERS, normalizeRor, type Person } from "../author";
+import {
+  ContributorSchema,
+  isGroup,
+  isValidRor,
+  MAX_AUTHOR_NAME_LENGTH,
+  MAX_GROUP_MEMBERS,
+  normalizeRor,
+  type Person,
+} from "../author";
 import { toCodemeta } from "../export/codemeta";
 import { fromCrossrefContributors, toCrossrefContributors } from "../export/crossref";
 import { fromCsv, toCsv } from "../export/csv";
 import { toMyst, toQuarto } from "../export/frontmatter";
+import { buildHeatmapSvg } from "../export/heatmap-svg";
 import { fromJson, toJson } from "../export/json";
 import { toRoCrateFragment } from "../export/ro-crate";
 import { fromTenzing, toTenzing } from "../export/tenzing";
 import { toJats4rXml } from "../export/xml";
-import { fromJats4rXml } from "../export/xml-import";
+import { fromJats4rXml, type XmlElement } from "../export/xml-import";
 import { generateStatement } from "../generate-statement";
 import { importAny } from "../import";
 import { type Author, AuthorSchema, PersonSchema } from "../index";
 import { keepKnownIds, newContributors } from "../merge-row";
-import { createAuthor, createGroup, groupInitials, normalizeRoster } from "../parse-authors";
+import {
+  createAuthor,
+  createGroup,
+  groupInitials,
+  normalizeRoster,
+  relinkGroups,
+  tryCreateGroup,
+} from "../parse-authors";
 import { decodeShareHash, encodeShareHash } from "../share-link";
 import { fromSharePayload, toSharePayload } from "../share-payload";
-import { parseStatement, statementAuthor } from "../statement";
+import { parseStatement, resolveInitials, statementAuthor } from "../statement";
 
 // Caltech's ROR id: a real one, so the checksum is tested against a published value.
 const ROR = "05dxps055";
@@ -46,12 +62,19 @@ describe("group model", () => {
   it("derives chip initials from the alias, else the name without a leading The", () => {
     expect(groupInitials("The COVIDSurg Collaborative")).toBe("CC");
     expect(groupInitials("COVIDSurg Collaborative")).toBe("CC");
-    expect(groupInitials("The COVIDSurg Collaborative", "COVIDSurg")).toBe("COVIDSurg");
+    expect(groupInitials("The COVIDSurg Collaborative", " COVIDSurg ")).toBe("COVIDSurg");
+    expect(groupInitials("THE Lab Study", "  ")).toBe("LS");
     expect(groupInitials("The")).toBe("The");
+    expect(groupInitials("The 1970")).toBe("The");
+    expect(groupInitials("Theatre Study")).toBe("TS");
+    expect(groupInitials("Blythe Study")).toBe("BS");
+    expect(groupInitials("123 𐐨lpha -- Beta")).toBe("𐐀B");
+    expect(groupInitials(" 123 ")).toBe("123");
   });
 
   it("keeps a one-word or unspaced name whole as chip text", () => {
     expect(groupInitials("COVIDSurg")).toBe("COVIDSurg");
+    expect(groupInitials("COVIDSurg 2020")).toBe("COVIDSurg");
     expect(groupInitials("The Lancet")).toBe("Lancet");
     expect(groupInitials("新冠协作组")).toBe("新冠协作组");
   });
@@ -79,6 +102,83 @@ describe("group model", () => {
       members: [{ name: "Ada", personId: person?.id }, { name: "Gone" }],
       contactId: person?.id,
     });
+  });
+
+  it("keeps links with the first person when an invalid id is repeated, and ignores group ids", () => {
+    const [, first, second, , group] = normalizeRoster([
+      createGroup("Invalid Id Group", { id: "old id" }),
+      createAuthor("Ada Lovelace", { id: "old id" }),
+      createAuthor("Grace Hopper", { id: "old id" }),
+      createGroup("Other Group", { id: "other" }),
+      createGroup("Study Group", {
+        members: [
+          { name: "Ada", personId: "old id" },
+          { name: "Other Group", personId: "other" },
+        ],
+        contactId: "old id",
+      }),
+    ]);
+    expect(first?.id).not.toBe(second?.id);
+    expect(group).toMatchObject({
+      members: [{ name: "Ada", personId: first?.id }, { name: "Other Group" }],
+      contactId: first?.id,
+    });
+    expect(group).not.toHaveProperty("members.1.personId");
+  });
+
+  it("drops repeated links when people are merged and keeps a contact only if the group still lists them", () => {
+    const ada = createAuthor("Ada Lovelace", { id: "ada" });
+    const group = createGroup("Study Group", {
+      members: [
+        { name: "Ada", personId: "ada" },
+        { name: "Lovelace", personId: "duplicate" },
+        { name: "Ghost", personId: "gone" },
+        { name: "Guest" },
+      ],
+      contactId: "ada",
+    });
+    const [, relinked] = relinkGroups(
+      [ada, group],
+      new Map([
+        ["duplicate", "ada"],
+        ["gone", "missing"],
+      ]),
+    );
+    expect(relinked).toEqual({
+      ...group,
+      members: [{ name: "Ada", personId: "ada" }, { name: "Lovelace" }, { name: "Ghost" }, { name: "Guest" }],
+    });
+    const unlistedContact = { ...group, members: [{ name: "Guest" }] };
+    expect(relinkGroups([ada, unlistedContact])[1]).not.toHaveProperty("contactId");
+    const unchanged = { ...group, members: [{ name: "Ada", personId: "ada" }] };
+    expect(relinkGroups([ada, unchanged])[1]).toBe(unchanged);
+    const grace = createAuthor("Grace Hopper", { id: "grace" });
+    expect(relinkGroups([ada, unchanged, grace], new Map([["ada", "grace"]]))[1]).toBe(unchanged);
+    const invalidLink = { ...unchanged, members: [{ name: "Group", personId: unchanged.id }] };
+    expect(relinkGroups([ada, invalidLink])[1]).toHaveProperty("members", [{ name: "Group" }]);
+  });
+
+  it("keeps both member names and links the person once", () => {
+    const group = createGroup("Study Group", {
+      members: [
+        { name: "Ada", personId: "ada" },
+        { name: "Lovelace", personId: "ada" },
+      ],
+    });
+    expect(group.members).toEqual([{ name: "Ada", personId: "ada" }, { name: "Lovelace" }]);
+    expect(normalizeRoster([group])[0]).toHaveProperty("members", [{ name: "Ada" }, { name: "Lovelace" }]);
+  });
+
+  it("accepts a group name at the limit and caps aliases and member names at that limit", () => {
+    const name = "A".repeat(MAX_AUTHOR_NAME_LENGTH);
+    expect(createGroup(name, { alias: ` ${name}B `, members: [{ name: `${name}C` }] })).toMatchObject({
+      name,
+      alias: name,
+      members: [{ name }],
+    });
+    expect(() => createGroup(`${name}B`)).toThrow(`Author name must be ${MAX_AUTHOR_NAME_LENGTH} characters or fewer.`);
+    expect(() => createGroup("123")).toThrow("Author name must contain at least one letter.");
+    expect(tryCreateGroup("123")).toEqual([]);
   });
 
   it("is a discriminated union on kind, and a row without kind is a person", () => {
@@ -169,9 +269,10 @@ describe("pasted statements", () => {
       statementAuthor,
     );
 
-  it("match a group on its name or alias, never on initials", () => {
+  it("matches a group on its name or alias, never on initials", () => {
     expect(parseStatement("A: Software", roster()).assignments).toEqual([]);
     expect(parseStatement("A.C.: Software", roster()).assignments).toEqual([]);
+    expect(resolveInitials("S", [statementAuthor(createGroup("Study Group"))])).toBeNull();
     expect(parseStatement("Alpha Consortium: Software", roster()).assignments).toEqual([
       { author: 0, role: "Software" },
     ]);
@@ -179,6 +280,17 @@ describe("pasted statements", () => {
       { author: 0, role: "Software" },
       { author: 1, role: "Methodology" },
     ]);
+  });
+
+  it("normalizes a group alias and ignores an alias on a person row", () => {
+    const authors = [
+      { given: "", surname: "Study Group", group: true, alias: "Cafe\u0301" },
+      { given: "", surname: "Darwin", alias: "ALPHA" },
+    ];
+    expect(parseStatement("Café: Software; ALPHA: Methodology", authors).assignments).toEqual([
+      { author: 0, role: "Software" },
+    ]);
+    expect(statementAuthor({ name: "Darwin" })).toEqual({ given: "", surname: "" });
   });
 });
 
@@ -219,6 +331,13 @@ describe("share links", () => {
     const payload = toSharePayload({ authors: [covid()] });
     expect(JSON.parse(payload).v).toBe(3);
     expect(fromSharePayload(payload).authors[0]).toEqual(covid());
+  });
+
+  it("omits an empty member list and preserves a non-author group", () => {
+    const group = createGroup("Helpers", { id: "helpers", contributorType: "non-author" });
+    const payload = toSharePayload({ authors: [group] });
+    expect(JSON.parse(payload).a[0]).not.toHaveProperty("m");
+    expect(fromSharePayload(payload).authors).toEqual([group]);
   });
 
   it("round-trips a contact and a member's person link", () => {
@@ -269,6 +388,7 @@ describe("JATS", () => {
     const xml = toJats4rXml(roster(), { jatsVersion: "1.4" });
     expect(xml).toContain('dtd-version="1.4"');
     expect(xml).toContain("<collab-wrap><collab-name>The COVIDSurg Collaborative</collab-name><contrib-group");
+    expect(xml).not.toContain('ref-type="other"');
     const [group] = fromJats4rXml(xml);
     expect(group).toMatchObject({
       kind: "group",
@@ -278,10 +398,102 @@ describe("JATS", () => {
     expect(fromJats4rXml(xml)).toHaveLength(2);
   });
 
-  it("gives no two 1.4 member lists the same id", () => {
-    const xml = toJats4rXml([covid(), createGroup("Beta Group", { members: [{ name: "Zed" }] })], {
-      jatsVersion: "1.4",
+  it.each(["1.3", "1.4"] as const)(
+    "writes no member list or member reference for an empty group in JATS %s",
+    (jatsVersion) => {
+      const xml = toJats4rXml([createGroup("Study Group")], { jatsVersion });
+      expect(xml).toContain(`JATS-archivearticle${jatsVersion.replace(".", "-")}-mathml3.dtd`);
+      expect(xml.match(/<contrib-group\b/g)).toHaveLength(1);
+      expect(xml).not.toContain('ref-type="other"');
+      expect(
+        new DOMParser().parseFromString(xml, "application/xml").querySelector("article-meta")?.textContent?.trim(),
+      ).toBe("Study Group");
+      expect(fromJats4rXml(xml)[0]).toMatchObject({ name: "Study Group", members: [] });
+    },
+  );
+
+  it("reads shared JATS member lists, including structured and unstructured names", () => {
+    const members = `
+      <contrib><name><surname>King</surname><given-names>Martin</given-names><suffix>Jr.</suffix></name></contrib>
+      <contrib><name><given-names>Ada</given-names><suffix>Jr.</suffix></name></contrib>
+      <contrib><string-name>Grace Hopper</string-name></contrib>
+      <contrib><name>Ada Lovelace</name></contrib>
+      <contrib><collab>Nested Group</collab><xref ref-type="other" rid="reading-group"/></contrib>
+      <contrib/>
+    `;
+    const linked = (name: string, ror: string) =>
+      `<contrib><collab>${name}<xref ref-type="other" rid="members">1</xref></collab><contrib-id contrib-id-type="ror">${ror}</contrib-id></contrib>`;
+    const rows = fromJats4rXml(`<article><contrib-group>
+      ${linked("Study<!-- separator -->Group<contrib><string-name>Guest</string-name></contrib>", "05dxps056")}
+      ${linked("Methods Group", ROR)}
+      <contrib><collab>123</collab></contrib>
+      <contrib><collab> </collab></contrib>
+      <contrib><collab>Registry Group</collab></contrib>
+      </contrib-group><contrib-group id="members">${members}</contrib-group>
+      <contrib-group id="reading-group"><contrib><name><surname>Darwin</surname></name></contrib></contrib-group>
+      </article>`);
+    const expected = [
+      { name: "Martin King Jr." },
+      { name: "Ada Jr." },
+      { name: "Grace Hopper" },
+      { name: "Ada Lovelace" },
+    ];
+    expect(rows).toMatchObject([
+      { kind: "group", name: "Study Group", members: expected },
+      { kind: "group", name: "Methods Group", ror: ROR, members: expected },
+      { kind: "group", name: "Registry Group", members: [] },
+      { kind: "person", name: "Darwin" },
+    ]);
+    expect(rows[0]).not.toHaveProperty("ror");
+    expect(rows[2]).not.toHaveProperty("ror");
+  });
+
+  it("does not count blank contribs towards the JATS member limit", () => {
+    const member = "<contrib><string-name>Ada</string-name></contrib>";
+    const xml = `<article><contrib><collab>Study Group</collab><contrib-group><contrib/>${member.repeat(MAX_GROUP_MEMBERS)}</contrib-group></contrib></article>`;
+    expect(fromJats4rXml(xml)[0]).toHaveProperty("members.length", MAX_GROUP_MEMBERS);
+  });
+
+  it("skips an oversized JATS group without promoting a member to the roster", () => {
+    const name = "A".repeat(MAX_AUTHOR_NAME_LENGTH + 1);
+    const xml = `<article><contrib><collab>${name}<contrib-group><contrib><name><surname>Darwin</surname></name></contrib></contrib-group></collab></contrib></article>`;
+    expect(fromJats4rXml(xml)).toEqual([]);
+  });
+
+  it("reads a group from an XML parser that only supplies its text content", () => {
+    const element = {
+      getAttribute: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    const contrib = (collab: Pick<XmlElement, "childNodes" | "textContent">): XmlElement => ({
+      ...element,
+      textContent: collab.textContent,
+      querySelector: (selector) =>
+        selector === "collab" || selector === "collab, collab-name" ? { ...element, ...collab } : null,
     });
+    const groups = [
+      contrib({ textContent: "Study Group" }),
+      contrib({ textContent: null }),
+      contrib({ textContent: null, childNodes: [{ nodeType: 3, textContent: null }] }),
+    ];
+    const parser = {
+      parseFromString: () => ({
+        ...element,
+        querySelectorAll: (selector: string) => (selector === "contrib" ? groups : []),
+      }),
+    };
+    expect(fromJats4rXml("<article/>", { parser })).toMatchObject([{ kind: "group", name: "Study Group" }]);
+  });
+
+  it.each(["1.3", "1.4"] as const)("keeps two JATS %s member lists apart", (jatsVersion) => {
+    const xml = toJats4rXml([covid(), createGroup("Beta Group", { members: [{ name: "Zed" }] })], { jatsVersion });
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    expect(
+      Array.from(doc.querySelector("article-meta")?.childNodes ?? [])
+        .filter((node) => node.nodeType === 3)
+        .every((node) => !node.textContent?.trim()),
+    ).toBe(true);
     const ids = [...xml.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
     expect(new Set(ids).size).toBe(ids.length);
     expect(fromJats4rXml(xml).map((a) => (isGroup(a) ? a.members : []))).toEqual([
@@ -305,7 +517,7 @@ describe("JATS", () => {
     // Older files nest the member list in the <collab>: its names are not part of the group's.
     expect(
       read(
-        "<collab>Old Group<contrib-group><contrib><string-name>Ann</string-name></contrib></contrib-group></collab>",
+        "<collab>Old Group<contrib-group><contrib><string-name>Ann</string-name></contrib><aff>University</aff></contrib-group></collab>",
       ),
     ).toEqual([["group", "Old Group"]]);
   });
@@ -331,6 +543,44 @@ describe("Crossref", () => {
       ["group", "The COVIDSurg Collaborative"],
       ["person", "Ada Lovelace"],
     ]);
+  });
+
+  it("writes a role-free organization without a dropped-role comment", () => {
+    const xml = toCrossrefContributors([createGroup("Research Team")]);
+    expect(xml.split("\n").slice(1)).toEqual([
+      "<contributors>",
+      '  <organization sequence="first" contributor_role="author">Research Team</organization>',
+      "</contributors>",
+    ]);
+  });
+
+  it("numbers an organization after the first author and lists all of its dropped roles", () => {
+    const group = createGroup("Research Team", {
+      contributions: [
+        { role: "Investigation", score: 100 },
+        { role: "Software", score: 100 },
+      ],
+    });
+    const xml = toCrossrefContributors([createAuthor("Ada Lovelace"), group]);
+    expect(xml).toContain('<organization sequence="additional" contributor_role="author">Research Team</organization>');
+    expect(xml).toContain("(Investigation; Software)");
+  });
+
+  it("collapses an organization name's whitespace and skips invalid organizations", () => {
+    expect(
+      fromCrossrefContributors(`<contributors>
+      <organization>  Research\n   Team  </organization>
+      <organization>123</organization>
+      <organization> </organization>
+      </contributors>`),
+    ).toMatchObject([{ kind: "group", name: "Research Team" }]);
+  });
+
+  it("ignores an organization with no text in an XML parser adapter", () => {
+    const empty = { querySelector: () => null, querySelectorAll: () => [] };
+    const organization = { ...empty, getAttribute: () => null, localName: "organization", textContent: null };
+    const parser = { parseFromString: () => ({ ...empty, querySelectorAll: () => [organization] }) };
+    expect(fromCrossrefContributors("<contributors/>", { parser })).toEqual([]);
   });
 
   it("leaves out a group credited only in the Acknowledgements, with a comment", () => {
@@ -381,6 +631,22 @@ describe("CodeMeta and RO-Crate", () => {
     });
   });
 
+  it("keeps the author group when CodeMeta also lists it as a contributor", async () => {
+    const organization = (name: string) => ({ "@type": "Organization", name });
+    const text = JSON.stringify({
+      "@context": "https://w3id.org/codemeta/3.0",
+      "@type": "SoftwareSourceCode",
+      author: [organization("Straße Lab")],
+      contributor: [organization("Straße LAB"), organization("Strasse Lab")],
+    });
+    const { authors } = await importAny(text);
+    expect(authors).toMatchObject([
+      { kind: "group", name: "Straße Lab", contributorType: "author" },
+      { kind: "group", name: "Strasse Lab", contributorType: "non-author" },
+    ]);
+    expect(authors[0]).not.toHaveProperty("alias");
+  });
+
   it("puts the Organization in an RO-Crate graph", () => {
     const graph = toRoCrateFragment([covid()]).metadata["@graph"];
     expect(graph.find((entry) => entry["@id"] === `https://ror.org/${ROR}`)).toMatchObject({
@@ -403,12 +669,18 @@ describe("tabular formats", () => {
 
   it("round-trips a group through CSV without splitting a comma name", () => {
     const roster = [createAuthor("Ada Lovelace"), covid(), createGroup("Smith, Jones & Lee Collaborative")];
-    const back = fromCsv(toCsv(roster));
+    const csv = toCsv(roster);
+    const [header, person, , emptyGroup] = csv.split("\n");
+    expect(header).toContain(",Kind,Alias,ROR,Members,Members are,");
+    expect(person).toContain(",person,,,,,");
+    expect(emptyGroup).toContain(",group,,,,collaborators,");
+    const back = fromCsv(csv);
     expect(back.map((a) => [a.kind, a.name])).toEqual(roster.map((a) => [a.kind, a.name]));
     expect(back[1]).toMatchObject({
       alias: "COVIDSurg",
       ror: ROR,
       members: [{ name: "Ada Lovelace" }, { name: "Smith, Jones & Lee" }],
+      membersAre: "authors",
     });
   });
 
@@ -423,6 +695,12 @@ describe("tabular formats", () => {
     expect(fromCsv(toCsv([createGroup("Other Group")]))[0]).toMatchObject({ membersAre: "collaborators" });
   });
 
+  it("reads a group from a CSV with no member columns", () => {
+    expect(fromCsv("Name,Kind\nStudy Group,group")).toMatchObject([
+      { kind: "group", name: "Study Group", members: [], membersAre: "collaborators" },
+    ]);
+  });
+
   it("keeps the columns of a roster of people unchanged", () => {
     expect(toCsv([createAuthor("Ada Lovelace")]).split("\n")[0]).not.toContain("Kind");
   });
@@ -434,5 +712,14 @@ describe("front matter", () => {
       '  - name: "The COVIDSurg Collaborative"\n    kind: group\n    alias: "COVIDSurg"\n',
     );
     expect(toMyst([covid()])).not.toContain("orcid");
+    expect(toQuarto([createGroup("Research Team")])).not.toContain("alias:");
   });
+});
+
+it("uses a group's alias or full name on heatmap labels with acronyms off", () => {
+  const plain = createGroup("Study Group");
+  const svg = buildHeatmapSvg([covid(), plain], { acronyms: false });
+  expect(svg).toContain(">COVIDSurg</text>");
+  expect(svg).toContain(">Study Group</text>");
+  expect(svg).not.toContain(`>${plain.initials}</text>`);
 });

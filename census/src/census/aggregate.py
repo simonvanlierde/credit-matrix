@@ -4,13 +4,15 @@ Research articles only, as in `census report`: corrections, editorials and the l
 """
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import duckdb
 
-from census import readers, store
+from census import openalex, readers, store
 from census.export import DATASET_VERSION, commit
 from census.fields import has_fields
+from census.roles import ROLE_PATTERNS
 
 # The counts are facts derived from the CC0 role-fact files, so the same dedication applies to them.
 LICENSE = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -68,8 +70,50 @@ QUERIES = {
 }
 
 
+def _compare_openalex(
+    con: duckdb.DuckDBPyConnection, years: list[dict], cache: Path
+) -> tuple[str | None, dict[str, int]]:
+    # Label runs can overwrite the local roles table. Use the same cached responses for both the
+    # coverage gate and the overlap, including requests that returned no work or no roles.
+    known = openalex.cached(cache)
+    cohort = con.execute(
+        f"SELECT a.year, a.doi, a.n_authors FROM census_articles a WHERE {_RESEARCH}"
+        " AND a.n_authors_with_roles > 0 AND a.doi IS NOT NULL AND a.year IN (SELECT unnest(?))",
+        [[row["year"] for row in years]],
+    )
+    overlap: Counter[int] = Counter()
+    eligible = queried = 0
+    oldest = None
+    while batch := cohort.fetchmany(100_000):
+        for year, doi, n_authors in batch:
+            doi = openalex.normal(doi)
+            if not openalex.askable(doi):
+                continue
+            eligible += 1
+            answer = known.get(doi)
+            if answer is None:
+                continue
+            queried += 1
+            _, fetched, work = answer
+            oldest = min(oldest, fetched) if oldest else fetched
+            if work and work[0] == n_authors and any(role in ROLE_PATTERNS for _, role in work[1]):
+                overlap[year] += 1
+
+    if oldest and queried == eligible:
+        for row in years:
+            row["with_openalex"] = overlap[row["year"]]
+        return oldest, {"eligible": eligible, "queried": queried}
+    return None, {"eligible": eligible, "queried": queried}
+
+
 def aggregate(
-    con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool = False, min_articles: int = MIN_ARTICLES
+    con: duckdb.DuckDBPyConnection,
+    out: Path,
+    name: str,
+    partial: bool = False,
+    min_articles: int = MIN_ARTICLES,
+    *,
+    openalex_cache: Path | None = None,
 ) -> int:
     """Write the page's counts to `out` as JSON and return its size in bytes.
 
@@ -105,23 +149,30 @@ def aggregate(
 
     parsed = "SELECT count(*) FROM articles WHERE style NOT IN ('error', 'missing', 'retry')"
     (articles,) = store.one(con, parsed) or (0,)
+    year_rows = rows("years")
+    first = min((row["year"] for row in year_rows if row.pop("with_credit") >= min_articles), default=None)
+    year_rows = [row for row in year_rows if first is not None and row["year"] >= first]
+    openalex_fetched, lookups = None, None
+    if complete and year_rows and openalex_cache is not None and openalex_cache.is_file():
+        openalex_fetched, lookups = _compare_openalex(con, year_rows, openalex_cache)
+    years = {row["year"] for row in year_rows}
     data = {
         "snapshot": name,
         "dataset_version": DATASET_VERSION,
         "license": LICENSE,
         "code_commit": commit(),
         "openalex_sources": meta.get("openalex_sources"),
+        "openalex_roles_fetched": openalex_fetched,
+        "openalex_lookups": lookups,
         "parser": meta.get("parser"),
         "encoder": meta.get("encoder"),
         "complete": complete,
         "articles": articles,
         "focus_year": year,
-        **{key: rows(key) for key in QUERIES},
+        "years": year_rows,
+        "styles": [row for row in rows("styles") if row["year"] in years],
+        **{key: rows(key) for key in ("fields", "publishers", "roles")},
     }
-    first = min((row["year"] for row in data["years"] if row.pop("with_credit") >= min_articles), default=None)
-    data["years"] = [row for row in data["years"] if first is not None and row["year"] >= first]
-    years = {row["year"] for row in data["years"]}
-    data["styles"] = [row for row in data["styles"] if row["year"] in years]
     out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n"
     out.write_text(text, encoding="utf-8")

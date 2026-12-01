@@ -1057,6 +1057,9 @@ msgstr "Descargar {format}"
 msgid "a11yInspector"
 msgstr "Declaración, equipo, revisión y práctica en publicaciones"
 
+msgid "a11yInspectorToggle"
+msgstr "Mostrar u ocultar el panel"
+
 msgid "tabTeam"
 msgstr "Equipo"
 
@@ -1434,6 +1437,18 @@ msgstr "Adopción a lo largo del tiempo"
 
 msgid "censusAdoptionCaption"
 msgstr "Proporción de artículos de investigación con roles CRediT para al menos un autor, por año de publicación. {year} aún se está publicando, así que su tramo de la línea es discontinuo."
+
+msgid "censusCompareTitle"
+msgstr "OpenAlex junto al censo"
+
+msgid "censusCompareCaption"
+msgstr "Proporción de todos los artículos de investigación con roles CRediT, por año de publicación. La segunda línea cuenta los artículos con roles en ambas fuentes y el mismo número de autores. Consultamos en OpenAlex {queried} de {eligible} artículos elegibles. Son elegibles los artículos con roles en el censo y un DOI que se pueda consultar. Datos de OpenAlex (CC0), obtenidos desde el {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Censo"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Roles registrados en el censo y en OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Roles por autor"
@@ -1992,3 +2007,36 @@ msgstr "Sin contacto"
 
 msgid "annGroupAdded"
 msgstr "{name} añadido como grupo."
+
+msgid "heatmapCustomFont"
+msgstr "Fuente de este dispositivo"
+
+msgid "heatmapCustomFontHint"
+msgstr "TTF, OTF, WOFF o WOFF2, hasta 32 MiB. Se guarda en este dispositivo; nunca se sube ni se comparte con un borrador."
+
+msgid "heatmapCustomFontActive"
+msgstr "Se usa {family} para esta figura."
+
+msgid "heatmapCustomFontRemove"
+msgstr "Eliminar fuente personalizada"
+
+msgid "heatmapCustomFontLoading"
+msgstr "Comprobando y guardando la fuente…"
+
+msgid "heatmapCustomFontInvalid"
+msgstr "No se puede usar esta fuente. Elige otro archivo de fuente."
+
+msgid "heatmapCustomFontStorageError"
+msgstr "No se puede guardar o cargar la fuente en este dispositivo. Permite los datos del sitio e inténtalo de nuevo."
+
+msgid "aboutPrivacyFonts"
+msgstr "Las fuentes personalizadas de las figuras permanecen en el almacenamiento IndexedDB de este navegador hasta que las elimines o borres los datos del sitio. Nunca se suben ni se incluyen en borradores compartidos o exportaciones JSON. Las figuras descargadas llevan la fuente incrustada."
+
+msgid "heatmapCustomFontTooLarge"
+msgstr "Elige una fuente de menos de 32 MiB."
+
+msgid "heatmapCustomFontAxis"
+msgstr "Esta fuente variable no puede dibujar texto recto con peso normal (400). Elige otro archivo de fuente."
+
+msgid "heatmapCustomFontRestricted"
+msgstr "La licencia de esta fuente restringe la incrustación. Se incrusta de todos modos: comprueba que la licencia te permite compartir la figura."

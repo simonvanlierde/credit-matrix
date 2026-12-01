@@ -63,6 +63,7 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
         "attribution.md",
         "inputs.csv",
         "meta.json",
+        "openalex_assignments.parquet",
         "readme.md",
         "statements.parquet",
     ]
@@ -222,3 +223,63 @@ def test_statements_licence_keeps_the_source_terms(setup, licence):
     assert con.execute("SELECT license FROM read_parquet(?)", [str(out / "data/statements.parquet")]).fetchall() == [
         (licence,)
     ]
+
+
+@pytest.mark.parametrize("relocated", [False, True])
+def test_release_records_openalex_cache_without_copying_it(setup, relocated):
+    con, cache, tmp = setup
+    path = tmp / ("custom-responses.jsonl" if relocated else "openalex-roles.jsonl")
+    options = {"openalex_cache": path} if relocated else {}
+    path.write_bytes(b"cached OpenAlex responses\n")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    con.execute(
+        "CREATE TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER, cache_sha256 VARCHAR)"
+    )
+    con.execute("INSERT INTO openalex_assignments VALUES ('PMC1', 1, 'software', 1, ?)", [digest])
+    con.execute("INSERT INTO meta VALUES ('openalex_roles_sha256', ?)", [digest])
+    out, work = tmp / "release", tmp / "ledger"
+    counts = release.release(con, out, "t", cache, work, partial=True, **options)
+    assert counts["openalex_assignments"] == 1
+    package = json.loads((out / "datapackage.json").read_text())
+    assert package["excluded_inputs"]["openalex-role-cache"] == {"bytes": path.stat().st_size, "sha256": digest}
+    assert not list(out.rglob("*.jsonl"))
+    assert release.verify(out, cache, **options) == []
+    path.write_bytes(b"edited OpenAlex responses\n")
+    assert any("openalex-role-cache" in p and "SHA-256" in p for p in release.verify(out, cache, **options))
+    with pytest.raises(ValueError, match="sha256"):
+        release.release(con, tmp / "changed-release", "t", cache, work, partial=True, **options)
+    path.unlink()
+    with pytest.raises(ValueError, match=r"OpenAlex.*cache"):
+        release.release(con, tmp / "missing-release", "t", cache, work, partial=True, **options)
+
+    path.write_bytes(b"cached OpenAlex responses\n")
+    con.close()
+    argv = [
+        "release",
+        "--db",
+        str(tmp / "o.duckdb"),
+        "--out",
+        str(tmp / "cli-release"),
+        "--cache",
+        str(cache),
+        "--openalex-cache",
+        str(path),
+        "--work",
+        str(tmp / "cli-work"),
+    ]
+    assert cli.main([*argv, "--partial"]) == 0
+    assert cli.main([*argv, "--verify"]) == 0
+
+
+@pytest.mark.parametrize("excluded", [None, 42])
+def test_verify_reports_malformed_external_input_manifest(setup, excluded):
+    con, cache, tmp = setup
+    out = tmp / "release"
+    release.release(con, out, "t", cache, tmp / "work", partial=True)
+    descriptor = out / "datapackage.json"
+    package = json.loads(descriptor.read_text())
+    package["excluded_inputs"] = excluded
+    descriptor.write_text(json.dumps(package))
+    assert release.verify(out, cache)
+    con.close()
+    assert cli.main(["release", "--verify", "--out", str(out), "--cache", str(cache)]) == 1

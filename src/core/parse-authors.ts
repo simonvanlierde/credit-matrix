@@ -75,8 +75,9 @@ export function parseNameParts(name: string): {
 
 /** A name part with the punctuation and digits `parseNameParts` drops removed. */
 export function cleanNamePart(value: string): string {
-  // Keep the middle dots (・ ·) and joiners (ZWNJ, ZWJ) that spell names in ja, ca and fa.
-  return value.replace(/[^\p{L}\p{M}'’ʼ\-\s・·\u200C\u200D]/gu, "").trim();
+  // Keep the middle dots (・ ·) and joiners (ZWNJ, ZWJ) that spell names in ja, ca and fa, and the
+  // Unicode hyphens (U+2010, U+2011) publishers put in double-barrelled names ("Culshaw‐Maurer").
+  return value.replace(/[^\p{L}\p{M}'’ʼ\-\u2010\u2011\s・·\u200C\u200D]/gu, "").trim();
 }
 
 /** A run of scripts written without spaces between family and given name. */

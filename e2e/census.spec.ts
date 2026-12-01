@@ -50,6 +50,19 @@ test.describe("CRediT census page", () => {
     await expect(page.getByRole("region", { name: "Adoption over time, as a table" })).toBeVisible();
   });
 
+  test("shows the overlap and the lookup denominator", async ({ page }) => {
+    await page.goto("/census");
+    const format = new Intl.NumberFormat("en");
+    const { queried, eligible } = data.openalex_lookups;
+    await expect(page.getByRole("img", { name: "OpenAlex beside the census" })).toBeVisible();
+    await expect(
+      page.getByText("Roles recorded by both the census and OpenAlex", { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText(`${format.format(queried)} of ${format.format(eligible)} eligible articles`),
+    ).toBeVisible();
+  });
+
   test("says how it reads statements, with links to the code and the model card", async ({ page }) => {
     await page.goto("/census");
     const how = page.getByRole("region", { name: "How the census reads statements" });

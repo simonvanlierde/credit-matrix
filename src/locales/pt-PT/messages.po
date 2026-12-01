@@ -1057,6 +1057,9 @@ msgstr "Descarregar {format}"
 msgid "a11yInspector"
 msgstr "Declaração, equipa, revisão e prática nas publicações"
 
+msgid "a11yInspectorToggle"
+msgstr "Mostrar ou ocultar o painel"
+
 msgid "tabTeam"
 msgstr "Equipa"
 
@@ -1434,6 +1437,18 @@ msgstr "Adoção ao longo do tempo"
 
 msgid "censusAdoptionCaption"
 msgstr "Proporção de artigos de investigação com funções CRediT para pelo menos um autor, por ano de publicação. {year} ainda está a ser publicado, por isso o seu troço da linha é tracejado."
+
+msgid "censusCompareTitle"
+msgstr "OpenAlex ao lado do censo"
+
+msgid "censusCompareCaption"
+msgstr "Proporção de todos os artigos de investigação com funções CRediT, por ano de publicação. A segunda linha conta os artigos com funções em ambas as fontes e o mesmo número de autores. Consultámos no OpenAlex {queried} dos {eligible} artigos elegíveis. São elegíveis os artigos com funções no censo e um DOI que possa ser consultado. Dados do OpenAlex (CC0), obtidos a partir de {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Censo"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Funções registadas no censo e no OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Funções por autor"
@@ -1992,3 +2007,36 @@ msgstr "Sem contacto"
 
 msgid "annGroupAdded"
 msgstr "{name} adicionado como grupo."
+
+msgid "heatmapCustomFont"
+msgstr "Tipo de letra deste dispositivo"
+
+msgid "heatmapCustomFontHint"
+msgstr "TTF, OTF, WOFF ou WOFF2, até 32 MiB. Guardado neste dispositivo; nunca enviado nem partilhado com um rascunho."
+
+msgid "heatmapCustomFontActive"
+msgstr "A figura usa {family}."
+
+msgid "heatmapCustomFontRemove"
+msgstr "Remover tipo de letra personalizado"
+
+msgid "heatmapCustomFontLoading"
+msgstr "A verificar e a guardar o tipo de letra…"
+
+msgid "heatmapCustomFontInvalid"
+msgstr "Não é possível usar este tipo de letra. Escolha outro ficheiro de tipo de letra."
+
+msgid "heatmapCustomFontStorageError"
+msgstr "Não é possível guardar ou carregar o tipo de letra neste dispositivo. Permita os dados do site e tente novamente."
+
+msgid "aboutPrivacyFonts"
+msgstr "Os tipos de letra personalizados das figuras permanecem no armazenamento IndexedDB deste navegador até os remover ou limpar os dados do site. Nunca são enviados nem incluídos em rascunhos partilhados ou exportações JSON. As figuras descarregadas incorporam o tipo de letra."
+
+msgid "heatmapCustomFontTooLarge"
+msgstr "Escolha um tipo de letra com menos de 32 MiB."
+
+msgid "heatmapCustomFontAxis"
+msgstr "Este tipo de letra variável não consegue desenhar texto direito com peso normal (400). Escolha outro ficheiro de tipo de letra."
+
+msgid "heatmapCustomFontRestricted"
+msgstr "A licença deste tipo de letra restringe a incorporação. É incorporado mesmo assim: verifique se a licença lhe permite partilhar a figura."

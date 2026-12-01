@@ -1057,6 +1057,9 @@ msgstr "{format} をダウンロード"
 msgid "a11yInspector"
 msgstr "声明・チーム・確認・出版論文の傾向"
 
+msgid "a11yInspectorToggle"
+msgstr "パネルの表示と非表示"
+
 msgid "tabTeam"
 msgstr "チーム"
 
@@ -1434,6 +1437,18 @@ msgstr "採用の推移"
 
 msgid "censusAdoptionCaption"
 msgstr "少なくとも 1 人の著者に CRediT の役割がある研究論文の割合（出版年別）。{year} 年の論文はまだ出版が続いているため、その区間は破線です。"
+
+msgid "censusCompareTitle"
+msgstr "センサスと OpenAlex の比較"
+
+msgid "censusCompareCaption"
+msgstr "CRediT の役割が記載された論文が全研究論文に占める割合を、出版年別に示します。2 本目の線は、両方の情報源に役割があり、著者数が一致する論文を数えます。対象の {eligible} 件のうち {queried} 件を OpenAlex で照会しました。対象は、センサスに役割の記録があり、照会可能な DOI を持つ論文です。OpenAlex のデータ（CC0）は {date} 以降に取得しました。"
+
+msgid "censusSeriesCensus"
+msgstr "センサス"
+
+msgid "censusSeriesOpenAlex"
+msgstr "センサスと OpenAlex の両方に記録された役割"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "著者あたりの役割数"
@@ -1992,3 +2007,36 @@ msgstr "担当者なし"
 
 msgid "annGroupAdded"
 msgstr "{name} をグループとして追加しました。"
+
+msgid "heatmapCustomFont"
+msgstr "この端末のフォント"
+
+msgid "heatmapCustomFontHint"
+msgstr "TTF、OTF、WOFF、WOFF2形式、最大32 MiB。この端末に保存され、アップロードや下書きとの共有は行われません。"
+
+msgid "heatmapCustomFontActive"
+msgstr "この図では{family}を使用しています。"
+
+msgid "heatmapCustomFontRemove"
+msgstr "カスタムフォントを削除"
+
+msgid "heatmapCustomFontLoading"
+msgstr "フォントを確認して保存しています…"
+
+msgid "heatmapCustomFontInvalid"
+msgstr "このフォントは使用できません。別のフォントファイルを選択してください。"
+
+msgid "heatmapCustomFontStorageError"
+msgstr "この端末でフォントを保存または読み込めません。サイトデータを許可して、もう一度お試しください。"
+
+msgid "aboutPrivacyFonts"
+msgstr "図のカスタムフォントは、削除するかサイトデータを消去するまで、このブラウザーのIndexedDBに保存されます。アップロードされることはなく、共有される下書きやJSONエクスポートにも含まれません。ダウンロードした図にはフォントが埋め込まれます。"
+
+msgid "heatmapCustomFontTooLarge"
+msgstr "32 MiB未満のフォントを選択してください。"
+
+msgid "heatmapCustomFontAxis"
+msgstr "この可変フォントは標準の太さ（400）の正体の文字を描けません。別のフォントファイルを選択してください。"
+
+msgid "heatmapCustomFontRestricted"
+msgstr "このフォントのライセンスは埋め込みを制限しています。それでも埋め込まれます。図を共有できるかライセンスを確認してください。"

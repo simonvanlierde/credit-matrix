@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/simonvanlierde/credit-matrix/main/conformance/names/real-names-v2.schema.json",
+  "title": "Real author names, version 2: where each name is",
+  "description": "The place and hash of each author name drawn by build_real_names.py; fetch_real_names.py rebuilds the names from PubMed Central. README.md holds the sampling design.",
+  "type": "object",
+  "required": ["version", "source", "units", "names"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "source": {
+      "type": "string"
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^PMC\\d+_PMC\\d+\\.xml\\.gz$"
+      }
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "license", "domain", "sample", "name_sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^PMC\\d+/\\d+$",
+            "description": "PMC id of the article and the author's 0-based position"
+          },
+          "license": {
+            "type": "string",
+            "pattern": "^https?://creativecommons\\.org/"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "sample": {
+            "enum": [
+              "random",
+              "name-style eastern",
+              "name-style given-only",
+              "name-style islensk",
+              "prefix",
+              "suffix",
+              "alternatives"
+            ]
+          },
+          "name_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "First 16 hex digits of the SHA-256 of the name fields, as fetch_real_names.name_hash computes it"
+          }
+        }
+      }
+    }
+  }
+}

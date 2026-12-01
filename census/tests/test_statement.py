@@ -796,3 +796,72 @@ def test_supervisor_list_stops_before_the_next_subject(text):
         (2, "investigation"),
         (3, "writing-original-draft"),
     ]
+
+
+def test_a_full_name_in_brackets_after_equal_initials_names_the_author():
+    # MDPI writes "G.M. (Giovanni Messina)" when two authors share initials.
+    authors = [Author("Gabriella", "Marsala"), Author("Giovanni", "Messina"), Author("Rita", "Pace")]
+    text = "Conceptualization, G.M. (Giovanni Messina) and R.P.; software, G.M. (Gabriella Marsala)."
+    parsed = parse_statement(text + " Validation, G.M.", authors)
+    assert parsed.assignments == {
+        (1, "conceptualization"),
+        (2, "conceptualization"),
+        (0, "software"),
+    }
+    assert parsed.unresolved == ["G.M."]
+
+
+def test_a_bracketed_name_takes_precedence_over_the_initials():
+    authors = [Author("Ann", "Clark"), Author("Ana B.", "Coles")]
+    parsed = parse_statement("Software, A.C. (Ana Coles). Validation, A.C.", authors)
+    assert parsed.assignments == {(1, "software"), (0, "validation")}
+
+
+def test_a_bracketed_name_matches_initials_of_a_hyphenated_surname():
+    authors = [Author("Ada M.", "Harper-West"), Author("Anna Mae", "Hall-Wright")]
+    parsed = parse_statement("Software, A.M.H.-W. (Ada M. Harper-West).", authors)
+    assert parsed.assignments == {(0, "software")}
+    assert parsed.unresolved == []
+
+
+def test_a_name_with_fewer_given_names_or_another_middle_initial_spelling_still_names_the_author():
+    authors = [
+        Author("Eman M. G.", "Younis"),
+        Author("Anneloes E", "Bohte"),
+        Author("Wei", "Li"),
+        Author("Wei Xi", "Li"),
+    ]
+    text = "Eman Younis: supervision. Anneloes E. Bohte: software. Wei Li: validation. Wei Xi Li: methodology."
+    assert parse_statement(text, authors).assignments == {
+        (0, "supervision"),
+        (1, "software"),
+        (2, "validation"),
+        (3, "methodology"),
+    }
+
+
+def test_a_bracketed_name_joins_only_when_its_initials_follow_the_equal_initials():
+    authors = [Author("Anna", "Brown"), Author("Dara", "Evans")]
+    text = "Software: D.E. (A.B.). Validation: A.B."
+    assert parse_statement(text, authors).assignments == {(1, "software"), (0, "validation")}
+    text = "Software, D.E. (Anna Brown)"
+    assert parse_statement(text, authors).assignments == {(1, "software")}
+
+
+def test_a_shorter_name_that_fits_a_compound_surname_of_another_author_stays_unresolved():
+    for authors, text in [
+        ([Author("Ana Maria", "Silva"), Author("Ana", "Silva Costa")], "Ana Silva: software"),
+        ([Author("Liam Paul", "Reyes"), Author("Liam", "Paul Reyes")], "Liam Reyes: software"),
+        ([Author("Ana Maria", "Silva"), Author("Ana Julia", "Silva Costa")], "Ana Silva: software"),
+        ([Author("Ana Maria", "Silva"), Author("Ana", "Silva-Costa")], "Ana Silva: software"),
+    ]:
+        assert parse_statement(text, authors).assignments == set()
+
+
+def test_long_runs_of_dots_and_brackets_parse_quickly():
+    import time
+
+    authors = [Author("Ana " + "." * 5000 + "x", "Silva"), Author("Dara", "Evans")]
+    start = time.perf_counter()
+    parse_statement("A. " * 5000 + ". (" * 5000, authors)
+    assert time.perf_counter() - start < 2

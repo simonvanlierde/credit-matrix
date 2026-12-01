@@ -1057,6 +1057,9 @@ msgstr "Download {format}"
 msgid "a11yInspector"
 msgstr "Statement, team, review and published practice"
 
+msgid "a11yInspectorToggle"
+msgstr "Show or hide the panel"
+
 msgid "tabTeam"
 msgstr "Team"
 
@@ -1434,6 +1437,18 @@ msgstr "Adoption over time"
 
 msgid "censusAdoptionCaption"
 msgstr "Share of research articles with CRediT roles for at least one author, by publication year. {year} is still being published, so its stretch of the line is dashed."
+
+msgid "censusCompareTitle"
+msgstr "OpenAlex beside the census"
+
+msgid "censusCompareCaption"
+msgstr "Share of all research articles with CRediT roles, by publication year. The second line counts articles with roles in both sources and matching author counts. We looked up {queried} of {eligible} eligible articles in OpenAlex. Eligible articles have census roles and a queryable DOI. OpenAlex data (CC0), fetched from {date}."
+
+msgid "censusSeriesCensus"
+msgstr "Census"
+
+msgid "censusSeriesOpenAlex"
+msgstr "Roles recorded by both the census and OpenAlex"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Roles per author"
@@ -1992,3 +2007,36 @@ msgstr "No contact"
 
 msgid "annGroupAdded"
 msgstr "{name} added as a group."
+
+msgid "heatmapCustomFont"
+msgstr "Font from this device"
+
+msgid "heatmapCustomFontHint"
+msgstr "TTF, OTF, WOFF or WOFF2, up to 32 MiB. Saved on this device; never uploaded or shared with a draft."
+
+msgid "heatmapCustomFontActive"
+msgstr "Using {family} for this figure."
+
+msgid "heatmapCustomFontRemove"
+msgstr "Remove custom font"
+
+msgid "heatmapCustomFontLoading"
+msgstr "Checking and saving the font…"
+
+msgid "heatmapCustomFontInvalid"
+msgstr "Cannot use this font. Choose another font file."
+
+msgid "heatmapCustomFontStorageError"
+msgstr "Cannot save or load the font on this device. Allow site data and try again."
+
+msgid "aboutPrivacyFonts"
+msgstr "Custom figure fonts stay in this browser’s IndexedDB storage until you remove them or clear site data. They are never uploaded and are not included in shared drafts or JSON exports. Downloaded figures embed the font."
+
+msgid "heatmapCustomFontTooLarge"
+msgstr "Choose a font smaller than 32 MiB."
+
+msgid "heatmapCustomFontAxis"
+msgstr "This variable font cannot draw upright text at regular weight (400). Choose another font file."
+
+msgid "heatmapCustomFontRestricted"
+msgstr "This font’s license restricts embedding. It is embedded anyway: check that the license lets you share the figure."
