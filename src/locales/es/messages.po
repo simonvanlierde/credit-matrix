@@ -1087,8 +1087,8 @@ msgstr "Su campo guardado, <name>{field}</name>, no tiene datos en esta instant�
 msgid "normsCoverage"
 msgstr "{articles, number} artículos de investigación de acceso abierto en <name>{field}</name> con roles CRediT, de los archivos de Europe PMC del {date}. Se cuentan los autores con al menos un rol."
 
-msgid "normsUnvalidated"
-msgstr "Los roles se leyeron de forma automática y no se revisaron a mano: en {tagged, number} artículos cuyas editoriales también etiquetan los roles, el analizador coincide con las etiquetas con una puntuación F1 de {f1} (1 es perfecto)."
+msgid "normsChecked"
+msgstr "Los roles se leyeron de forma automática. Una persona revisó {articles, number} artículos al azar frente a las declaraciones que publican: todos los roles eran correctos en el {exact} de ellos, ponderado según lo frecuente que es cada tipo de declaración."
 
 msgid "normsYourPosition"
 msgstr "Su posición en este borrador: {position, select, single {autor único} first {primer autor} middle {autor intermedio} other {último autor}}."
@@ -1427,7 +1427,7 @@ msgid "censusAccuracyTitle"
 msgstr "Precisión de estas cifras"
 
 msgid "censusAccuracy"
-msgstr "He comprobado el modelo que lee las declaraciones en texto libre con {articles} artículos con los que no se entrenó. Frente a etiquetas de referencia, su puntuación F1 es {worded} en las declaraciones que usan nombres de roles CRediT y {narrative} en las declaraciones en prosa (1 significa que se encuentra cada rol y ninguno es erróneo). Las etiquetas de referencia proceden de ejecuciones de modelos de lenguaje, no de una persona. Los roles que las editoriales etiquetan se toman tal como están etiquetados, y nadie ha revisado esas etiquetas."
+msgstr "He comprobado el modelo que lee las declaraciones en texto libre con {articles} artículos con los que no se entrenó. Frente a etiquetas de referencia, su puntuación F1 es {worded} en las declaraciones que usan nombres de roles CRediT y {narrative} en las declaraciones en prosa (1 significa que se encuentra cada rol y ninguno es erróneo). Las etiquetas de referencia proceden de ejecuciones de modelos de lenguaje, no de una persona. En los artículos cuyas editoriales etiquetan los roles, el censo lee en su lugar la declaración publicada, porque las etiquetas a menudo la contradicen."
 
 msgid "censusIncomplete"
 msgstr "Esta instantánea está incompleta: algunos archivos de origen no se leyeron o hay revistas sin campo todavía."
@@ -1628,7 +1628,7 @@ msgid "censusHowTitle"
 msgstr "Cómo lee el censo las declaraciones"
 
 msgid "censusHowRules"
-msgstr "Si la editorial etiqueta los roles de cada autor en el XML JATS, el censo toma las etiquetas. Si los roles son texto libre junto a cada autor, los lee un analizador basado en reglas, que solo cuenta los términos de CRediT."
+msgstr "Si la editorial etiqueta los roles de cada autor en el XML JATS y además publica una declaración de contribuciones, un analizador basado en reglas lee la declaración; el censo conserva las etiquetas solo cuando el analizador encuentra menos autores de los que nombran. Si los roles son texto libre junto a cada autor, los lee el mismo analizador, que solo cuenta los términos de CRediT."
 
 msgid "censusHowModel"
 msgstr "Cualquier otra declaración en texto libre la lee un codificador ajustado, Ettin-68M, el modelo de navegador del censo. Lee las declaraciones con nombres de roles CRediT y también las declaraciones en prosa, como «designed the study», en las que el analizador de reglas no lee ningún rol. Con 200 artículos con los que no se entrenó, su puntuación F1 es 0,97 con términos CRediT y 0,96 con prosa, frente a 0,86 y 0,00 del analizador de reglas."

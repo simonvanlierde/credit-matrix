@@ -1087,8 +1087,8 @@ msgstr "A sua área guardada, <name>{field}</name>, não tem dados nesta versão
 msgid "normsCoverage"
 msgstr "{articles, number} artigos de investigação em acesso aberto em <name>{field}</name> com funções CRediT, dos ficheiros da Europe PMC de {date}. Contam-se os autores com pelo menos uma função."
 
-msgid "normsUnvalidated"
-msgstr "As funções foram lidas automaticamente e não verificadas à mão: em {tagged, number} artigos cujas editoras também etiquetam as funções, o analisador concorda com as etiquetas com uma pontuação F1 de {f1} (1 é perfeito)."
+msgid "normsChecked"
+msgstr "As funções foram lidas automaticamente. Uma pessoa verificou {articles, number} artigos ao acaso face às declarações que publicam: todas as funções estavam certas em {exact} deles, ponderado pela frequência de cada tipo de declaração."
 
 msgid "normsYourPosition"
 msgstr "A sua posição neste rascunho: {position, select, single {autor único} first {primeiro autor} middle {autor intermédio} other {último autor}}."
@@ -1427,7 +1427,7 @@ msgid "censusAccuracyTitle"
 msgstr "Qual é a exatidão destes números"
 
 msgid "censusAccuracy"
-msgstr "Verifiquei o modelo que lê as declarações em texto livre em {articles} artigos com que não foi treinado. Face a etiquetas de referência, a sua pontuação F1 é {worded} nas declarações que usam nomes de funções CRediT e {narrative} nas declarações em prosa (1 significa que cada função é encontrada e nenhuma está errada). As etiquetas de referência vêm de execuções de modelos de linguagem, não de uma pessoa. As funções que as editoras etiquetam são tomadas como estão etiquetadas, e ninguém verificou essas etiquetas."
+msgstr "Verifiquei o modelo que lê as declarações em texto livre em {articles} artigos com que não foi treinado. Face a etiquetas de referência, a sua pontuação F1 é {worded} nas declarações que usam nomes de funções CRediT e {narrative} nas declarações em prosa (1 significa que cada função é encontrada e nenhuma está errada). As etiquetas de referência vêm de execuções de modelos de linguagem, não de uma pessoa. Nos artigos cujas editoras etiquetam as funções, o censo lê antes a declaração publicada, porque as etiquetas muitas vezes a contradizem."
 
 msgid "censusIncomplete"
 msgstr "Este instantâneo está incompleto: alguns ficheiros de origem não foram lidos, ou há revistas ainda sem área."
@@ -1628,7 +1628,7 @@ msgid "censusHowTitle"
 msgstr "Como o censo lê as declarações"
 
 msgid "censusHowRules"
-msgstr "Quando a editora etiqueta as funções de cada autor no XML JATS, o censo usa as etiquetas. Quando as funções são texto livre junto a cada autor, lê-as um analisador baseado em regras, que só conta os termos CRediT."
+msgstr "Quando a editora etiqueta as funções de cada autor no XML JATS e também publica uma declaração de contribuições, um analisador baseado em regras lê a declaração; o censo só mantém as etiquetas quando o analisador encontra menos autores do que elas nomeiam. Quando as funções são texto livre junto a cada autor, lê-as o mesmo analisador, que só conta os termos CRediT."
 
 msgid "censusHowModel"
 msgstr "Qualquer outra declaração em texto livre é lida por um codificador afinado, Ettin-68M, o modelo de navegador do censo. Lê as declarações com nomes de funções CRediT e também as declarações em prosa, como «designed the study», de que o analisador de regras não tira nenhuma função. Em 200 artigos com que não foi treinado, a sua pontuação F1 é 0,97 com termos CRediT e 0,96 com prosa, contra 0,86 e 0,00 do analisador de regras."

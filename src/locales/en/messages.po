@@ -1087,8 +1087,8 @@ msgstr "Your saved field, <name>{field}</name>, has no data in this snapshot. Ch
 msgid "normsCoverage"
 msgstr "{articles, number} open-access research articles in <name>{field}</name> with CRediT roles, from Europe PMC files of {date}. Shares count authors with at least one role."
 
-msgid "normsUnvalidated"
-msgstr "Roles were read automatically and not checked by hand: on {tagged, number} papers whose publishers also tag the roles, the parser matches the tags at an F1 score of {f1} (1 is perfect)."
+msgid "normsChecked"
+msgstr "Roles were read automatically. A person checked {articles, number} random articles against the statements they print: every role was right in {exact} of them, weighted by how common each kind of statement is."
 
 msgid "normsYourPosition"
 msgstr "Your position in this draft: {position, select, single {sole} first {first} middle {middle} other {last}} author."
@@ -1427,7 +1427,7 @@ msgid "censusAccuracyTitle"
 msgstr "How accurate these figures are"
 
 msgid "censusAccuracy"
-msgstr "I checked the model that reads free-text statements on {articles} articles it was not trained on. Against reference labels, its F1 score is {worded} for statements that use CRediT role names and {narrative} for statements in prose (1 means every role found and none wrong). The reference labels come from language-model runs, not from a person. Roles that publishers tag are taken as tagged, and nobody has checked those tags."
+msgstr "I checked the model that reads free-text statements on {articles} articles it was not trained on. Against reference labels, its F1 score is {worded} for statements that use CRediT role names and {narrative} for statements in prose (1 means every role found and none wrong). The reference labels come from language-model runs, not from a person. For articles whose publishers tag the roles, the census reads the statement they print instead, because the tags often disagree with it."
 
 msgid "censusIncomplete"
 msgstr "This snapshot is incomplete: some source files were not read, or some journals have no field yet."
@@ -1628,7 +1628,7 @@ msgid "censusHowTitle"
 msgstr "How the census reads statements"
 
 msgid "censusHowRules"
-msgstr "Where the publisher tags each author's roles in the JATS XML, the census takes the tags. Where roles are free text beside each author, a rule parser reads them. The rule parser counts only CRediT wording."
+msgstr "Where the publisher tags each author's roles in the JATS XML and also prints a contributions statement, a rule parser reads the statement; the census keeps the tags only where the parser finds fewer authors than the tags name. Where roles are free text beside each author, the rule parser reads them. It counts only CRediT wording."
 
 msgid "censusHowModel"
 msgstr "Every other free-text statement is read by a fine-tuned encoder, Ettin-68M, the census's browser model. It reads statements with CRediT role names and also statements in prose, such as \"designed the study\", which the rule parser reads as giving no roles. On 200 articles it was not trained on, its F1 score is 0.97 for CRediT wording and 0.96 for prose, against 0.86 and 0.00 for the rule parser."

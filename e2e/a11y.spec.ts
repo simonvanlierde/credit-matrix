@@ -329,7 +329,7 @@ test.describe("Accessibility (axe-core)", () => {
     const table = panel.getByRole("table", { name: "Share of authors given each role, by author position" });
     await expect(table.getByRole("row")).toHaveCount(15);
     await expect(table.getByRole("rowheader", { name: "Conceptualization" })).toBeVisible();
-    await expect(panel.getByText(/not checked by hand/)).toBeVisible();
+    await expect(panel.getByText(/A person checked/)).toBeVisible();
     // Nobody in the sample is marked as you, so no column is marked and the panel says how to.
     await expect(panel.getByText(/choose “This is me”/)).toBeVisible();
     expect((await scan(page)).violations).toEqual([]);

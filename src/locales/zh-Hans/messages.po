@@ -1087,8 +1087,8 @@ msgstr "您保存的领域“<name>{field}</name>”在此快照中没有数据�
 msgid "normsCoverage"
 msgstr "<name>{field}</name>领域带有 CRediT 角色的开放获取研究论文 {articles, number} 篇，来自 {date} 的 Europe PMC 文件。仅统计至少有一种角色的作者。"
 
-msgid "normsUnvalidated"
-msgstr "角色由程序自动读取，未经人工核查；在出版商同时标注角色的 {tagged, number} 篇论文中，解析器与标注的一致程度为 F1 分数 {f1}（1 为完全一致）。"
+msgid "normsChecked"
+msgstr "角色由程序自动读取。有人随机抽取 {articles, number} 篇论文，与其刊印的声明逐一核对：按各类声明的常见程度加权，{exact} 的论文所有角色都正确。"
 
 msgid "normsYourPosition"
 msgstr "您在此草稿中的位次：{position, select, single {唯一作者} first {第一作者} middle {中间作者} other {末位作者}}。"
@@ -1427,7 +1427,7 @@ msgid "censusAccuracyTitle"
 msgstr "这些数据有多准确"
 
 msgid "censusAccuracy"
-msgstr "我在 {articles} 篇未用于训练的文章上检查了读取自由文本声明的模型。对照参考标注，它在使用 CRediT 角色名称的声明上 F1 为 {worded}，在叙述性声明上为 {narrative}（1 表示找到了每个角色且没有错误）。参考标注来自语言模型的多次运行，并非出自人工。出版商标注的角色按其标注采用，而这些标注没有人核对过。"
+msgstr "我在 {articles} 篇未用于训练的文章上检查了读取自由文本声明的模型。对照参考标注，它在使用 CRediT 角色名称的声明上 F1 为 {worded}，在叙述性声明上为 {narrative}（1 表示找到了每个角色且没有错误）。参考标注来自语言模型的多次运行，并非出自人工。对于出版商标注了角色的文章，普查改为读取刊印的声明，因为标注常常与声明不符。"
 
 msgid "censusIncomplete"
 msgstr "此快照不完整：部分源文件未读取，或有期刊尚无学科领域。"
@@ -1628,7 +1628,7 @@ msgid "censusHowTitle"
 msgstr "普查如何读取贡献声明"
 
 msgid "censusHowRules"
-msgstr "如果出版商在 JATS XML 中为每位作者标注了角色，普查就采用这些标注。如果角色是写在每位作者旁的自由文本，则由基于规则的解析器读取，它只认 CRediT 用语。"
+msgstr "如果出版商在 JATS XML 中为每位作者标注了角色，同时也刊印了贡献声明，就由基于规则的解析器读取该声明；只有当解析器找到的作者少于标注中的作者时，普查才采用标注。如果角色是写在每位作者旁的自由文本，也由同一解析器读取，它只认 CRediT 用语。"
 
 msgid "censusHowModel"
 msgstr "其余每一份自由文本声明由经过微调的编码器 Ettin-68M 读取，它是普查的浏览器模型。它既读取使用 CRediT 角色名称的声明，也读取叙述性声明，例如“designed the study”，规则解析器无法从后者得出任何角色。在 200 篇未用于训练的文章上，它对 CRediT 用语的 F1 为 0.97，对叙述性文本为 0.96，而规则解析器分别为 0.86 和 0.00。"

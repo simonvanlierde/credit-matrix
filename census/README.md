@@ -116,13 +116,16 @@ output as `expected` here, so a change to one parser needs the same change in th
 
 ## Who reads the roles
 
-The rule parser fills `assignments` for every article. The census's figures take the roles from
-the source that suits each style, defined once in `src/census/readers.py` as the temporary views
-`census_roles` and `census_articles` that `report`, `export`, `aggregate` and `norms` read:
+`assignments` holds the publisher's tags for tagged articles and the rule parser's reading for every
+other article; `paired` holds the rule parser's reading of a tagged article's printed statement. The
+census's figures take the roles from the source that suits each style, defined once in
+`src/census/readers.py` as the temporary views `census_roles` and `census_articles` that `report`,
+`export`, `aggregate` and `norms` read:
 
 | Style | Roles come from | `reader` |
 | --- | --- | --- |
-| `jats4r`, `plos_uri` | the publisher's tags | `tags` |
+| `jats4r`, `plos_uri`, with a printed statement | the rule parser on the printed statement (`paired`) | `text` |
+| `jats4r`, `plos_uri`, without one, or where the parser finds fewer authors than the tags | the publisher's tags | `tags` |
 | `contrib_text` | the rule parser (per-author text) | `rules` |
 | `statement_text`, and `none` with a statement (narrative) | the encoder | `encoder` |
 | `none` without a statement | no roles | null |
@@ -133,7 +136,28 @@ parts that miss any statement the encoder is to read. Until a run is applied, `s
 falls back to the rules and a narrative statement has no roles. `census_articles` holds the
 `articles` columns with `n_authors_with_roles` counted from `census_roles`, so the articles with roles
 and the roles per author agree. The `articles.n_authors_with_roles` column and `assignments` keep the
-rule parser's reading, which the paired scores and the label scoring measure.
+first reading (tags or rules), which the tag agreement scores and the label scoring measure.
+
+Tagged articles read the printed statement because the tags and the statement often disagree, and
+readers see the statement. Among tagged articles whose statement the parser read, the two differ in
+62% of `jats4r` articles (75% at MDPI, 15% at Frontiers) and 18% of `plos_uri` ones. A language
+model compared both readings with the printed text on samples of these disagreements, shown as
+unlabelled sides A and B: an earlier sample of 29, almost all MDPI, where A was always the tags (not
+the 20 MDPI disagreements under Validation), and two of 30 drawn with seed 20261202, where the side
+was random (sheets, key and verdicts in `data/labels/printed-reader/`):
+
+| Sample | Tags right | Parser right | Parser, else tags when it finds fewer authors |
+| --- | --- | --- | --- |
+| `jats4r`, mostly MDPI (29, 1 unclear) | 2 | 20 | 22 |
+| `jats4r`, other publishers (30) | 17 | 10 | 23 |
+| `plos_uri` (30, 23 of them Frontiers) | 19 | 9 | 26 |
+
+The parser's errors are almost all omissions. In the two samples of 30, where it found fewer
+authors than the tags it was wrong in 33 of 34 articles. The tags' errors include roles on authors
+the statement never names, validation tagged as visualization, and authors with the same surname
+swapped. No publisher's sample
+differed clearly enough for its own rule; at Oxford University Press (9 judged) the tags and the
+chosen reading were right about equally often.
 
 ## Tables
 
@@ -153,8 +177,9 @@ rule parser's reading, which the paired scores and the label scoring measure.
   multidisciplinary. OpenAlex has no free bulk route to topics per article, so fields are per
   journal.
 - `paired`: for articles whose roles are tagged and that also print a statement, what the statement
-  parser reads from it. The `paired_scores` view scores that against the tags per publisher, which
-  measures the parser on tens of thousands of articles without hand labels.
+  parser reads from it. The `paired_scores` view gives its agreement with the tags per publisher. It
+  is not the parser's accuracy: where the two differ, either side can be wrong (see Who reads the
+  roles).
 - `units`: each bulk file or manifest chunk read, with its sha256, article count and whether it is
   finished.
 - `meta`: the source, schema version, parser hash, the applied encoder run, inventory date, the OpenAlex snapshot date
@@ -218,13 +243,20 @@ authors given each role, with the article and author counts behind it. It counts
 articles with roles and a field, and only authors with at least one role, so an author whose
 initials the parser could not resolve does not count as holding none. Fields with fewer than 1,000
 such articles are left out (`--min-articles`), and a position with fewer than 50 authors in a field gets no shares. The file
-names the snapshot, dataset version, code commit and the date of the newest bulk file, and the
-parser's F1 against publisher tags with its article count (the `(all)` row of the paired scores); it
-holds no names and no per-article rows. Rerun it after `fields` and commit the file.
+names the snapshot, dataset version, code commit and the date of the newest bulk file. With
+`--labelled` it also holds the share of a hand check's articles the census reads exactly right,
+weighted by the key beside the label file, and how many articles it has (see Human check). Without
+it the app shows no accuracy note. It holds no names and no per-article rows. Rerun it after
+`fields` and commit the file:
+
+```sh
+uv run census norms --labelled data/labels/oa-2026-11-human-a.csv
+```
 
 ## Measuring accuracy
 
-`census report` includes the paired scores. For formats with no tagged twin, hand labels:
+`census report` includes the rule parser's agreement with publisher tags (`paired_scores`). To
+measure accuracy, hand labels:
 
 ```sh
 uv run census label --per-style 50   # blind sample to data/labels/<snapshot>.csv
@@ -286,24 +318,32 @@ corrected it, so the labels share the agent's reading where the person agreed. T
 steps are in `data/labels/oa-2026-11-human-README.md`.
 
 Part A is 20 articles per style from 2022 to 2026, none of them in a training or label set.
-Exact is the share of articles with every (author, role) pair right:
+Exact is the share of articles with every (author, role) pair right. The census columns are the
+census as it reads now (tagged articles from their printed text, see Who reads the roles), with the
+encoder the check was drawn with (`ettin-68m-both-s1`):
 
 | Style | Census exact | Census F1 | Rules exact | OpenAlex exact | OpenAlex F1 |
 | --- | --- | --- | --- | --- | --- |
-| `jats4r` | 0.60 | 0.922 | 1.00 | 0.60 | 0.922 |
-| `plos_uri` | 0.90 | 0.990 | 0.80 | 0.90 | 0.990 |
+| `jats4r` | 1.00 | 1.000 | 1.00 | 0.60 | 0.922 |
+| `plos_uri` | 0.95 | 0.993 | 0.80 | 0.90 | 0.990 |
 | `contrib_text` | 0.85 | 0.994 | 0.85 | 0.20 | 0.517 |
 | `statement_text` | 0.85 | 0.989 | 0.45 | 0.45 | 0.673 |
 | `none` | 0.80 | 0.983 | 0.05 | 0.10 | 0.026 |
-| Weighted by pool | 0.79 | | 0.56 | 0.48 | |
+| Weighted by pool | 0.89 | | 0.56 | 0.48 | |
 
 Each style has only 20 articles, so an exact of 0.80 has a 95% interval of about 0.58 to 0.92.
 
-The census reads the role tags for `jats4r` and `plos_uri`, and the rules read the printed text,
-which is what the labels follow. In 8 of the 20 `jats4r` articles the publisher's tags disagree
-with the printed statement, so the census misses there and the rules do not. OpenAlex reads the
-same tags and has the same misses. On the 20 MDPI disagreements under Validation, a language
-model judged the tags wrong in 18.
+When the check was drawn, the census read the role tags for `jats4r` and `plos_uri`: exact 0.60
+and 0.90 (F1 0.922 and 0.990), 0.79 weighted. In 8 of the 20 `jats4r` articles the publisher's
+tags disagree with the printed statement, which is what the labels follow, so the census missed
+there and the rules did not. OpenAlex reads the same tags and has the same misses. On the 20 MDPI
+disagreements under Validation, a language model judged the tags wrong in 18. Reading the printed
+text and keeping the tags where the parser finds fewer authors gets `plos_uri` one article more
+than either source alone.
+
+With the encoder applied to `oa-2026-10.duckdb` now (`ettin-68m-onepass-b8-s2`), `statement_text`
+scores 0.80 and `none` 0.70, so the weighted exact is 0.845. That is the figure
+`census norms --labelled` writes for the app, since the app's shares come from that database.
 
 OpenAlex never added a pair the labels lack on free text. It misses statements instead: it has no
 roles for 18 of the 20 `none` articles and 10 of the 20 `statement_text` ones, and 8 `contrib_text`
@@ -313,7 +353,8 @@ Part B is 50 gold500b and test200b articles where OpenAlex and the census disagr
 what goes wrong rather than how often. The census is exactly right on 33, the rules on 15 and
 OpenAlex on 1.
 
-The census missed 37 articles across both parts:
+The census as drawn (reading tags) missed 37 articles across both parts; reading the printed text
+removes the 9 tag misses:
 
 | Cause | Articles |
 | --- | --- |
@@ -329,7 +370,7 @@ stricter reading would score the census higher.
 
 ## Validation
 
-The paired scores cover only publishers with 1,000 or more tagged articles that also print a
+The tag agreement scores cover only publishers with 1,000 or more tagged articles that also print a
 statement (MDPI, Frontiers, OUP, SAGE, The Royal Society, AAAS and Pensoft). `census label --set`
 (seed 20261013) writes the hand-label set for the rest. `--sizes 700 150 150` draws a larger set
 with that many `statement_text`, `contrib_text` and `none` rows; the default is 100, 30 and 30.
@@ -360,7 +401,8 @@ seed adds new ones; its weights then stand for the articles left:
 - `data/labels/oa-2026-10-set-disagreements.csv`: 20 MDPI articles where the parser and the tags
   disagree, with both shown, drawn with their own seed so the label set can change without changing
   them. Fill `wrong` with `tag`, `parser`, `both` or `neither`, and `notes`; `census score` on that
-  file counts the answers. If the tags are often the wrong ones, the paired F1 understates accuracy.
+  file counts the answers. The tags were often the wrong ones, so tag agreement is not the parser's
+  accuracy.
 
 Two language-model runs labelled the set, and a third settled where they differed
 (`oa-2026-10-set-opus-adj-defb.csv`; `oa-2026-10-set.csv` is the blank sheet, which scores as empty

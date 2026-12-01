@@ -421,11 +421,11 @@ def score(
     predictions: dict[str, set[tuple[int, str]]] | None = None,
 ) -> list[tuple]:
     """Precision, recall and F1 over (author, role) pairs, and the share of articles exactly right with
-    its 95% interval, per style, per style and publisher, or per style and role. Per role, an article
-    counts only where the role is predicted or in its gold, and is exactly right when that role's
-    authors are. The style is the database's. The stratum
-    and weight come from `key` (by default `key_path(path)` when it exists); without a key file each
-    row weighs 1 under the database's publisher. The article count is unweighted. `predictions` are
+    its 95% interval, per style, per style and publisher, per style and role, or over all rows (`all`).
+    Per role, an article counts only where the role is predicted or in its gold, and is exactly right
+    when that role's authors are. The style is the database's. The stratum and weight come from `key`
+    (by default `key_path(path)` when it exists); without a key file each row weighs 1 under the
+    database's publisher. The article count is unweighted. `predictions` are
     scored instead of the parser's `assignments`; an article missing from them predicts nothing."""
     key = key or key_path(path)
     strata = {}
@@ -450,7 +450,7 @@ def score(
                 for slug in {role for _, role in predicted | gold}
             ]
             continue
-        group = style if by == "style" else f"{style}: {publisher}"
+        group = {"style": style, "all": "all"}.get(by, f"{style}: {publisher}")
         articles.append((group, predicted, gold, weight))
     return table(articles)
 

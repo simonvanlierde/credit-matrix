@@ -14,9 +14,9 @@ export interface FieldNorms {
   code_commit: string | null;
   /** Date of the newest Europe PMC bulk file read, YYYY-MM-DD. */
   files_date: string | null;
-  /** Parser F1 against publisher tags over every tagged article, and how many articles that is. */
-  parser_f1: number | null;
-  parser_f1_articles: number;
+  /** Weighted share (0..1) of hand-checked articles with every role right, and how many were checked. */
+  checked_exact: number | null;
+  checked_articles: number;
   min_articles: number;
   min_authors: number;
   positions: string[];

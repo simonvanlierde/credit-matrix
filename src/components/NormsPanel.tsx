@@ -77,11 +77,11 @@ export function NormsPanel() {
                   name: english(field ?? ""),
                 })}
               </p>
-              {NORMS.parser_f1 !== null && (
+              {NORMS.checked_exact !== null && (
                 <p>
-                  {t("normsUnvalidated", {
-                    tagged: NORMS.parser_f1_articles,
-                    f1: format.number(NORMS.parser_f1, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                  {t("normsChecked", {
+                    articles: NORMS.checked_articles,
+                    exact: format.number(NORMS.checked_exact, { style: "percent" }),
                   })}
                 </p>
               )}

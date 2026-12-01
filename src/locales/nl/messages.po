@@ -1087,8 +1087,8 @@ msgstr "Uw opgeslagen vakgebied, <name>{field}</name>, heeft geen gegevens in de
 msgid "normsCoverage"
 msgstr "{articles, number} open-access onderzoeksartikelen in <name>{field}</name> met CRediT-rollen, uit Europe PMC-bestanden van {date}. Alleen auteurs met minstens één rol tellen mee."
 
-msgid "normsUnvalidated"
-msgstr "De rollen zijn automatisch gelezen en niet met de hand gecontroleerd: in {tagged, number} artikelen waarvan de uitgever de rollen ook tagt, komt de parser met een F1-score van {f1} overeen met die tags (1 is perfect)."
+msgid "normsChecked"
+msgstr "De rollen zijn automatisch gelezen. Iemand heeft {articles, number} willekeurige artikelen naast hun gedrukte verklaring gelegd: in {exact} daarvan klopte elke rol, gewogen naar hoe vaak elk soort verklaring voorkomt."
 
 msgid "normsYourPosition"
 msgstr "Uw positie in dit concept: {position, select, single {enige auteur} first {eerste auteur} middle {middelste auteur} other {laatste auteur}}."
@@ -1427,7 +1427,7 @@ msgid "censusAccuracyTitle"
 msgstr "Hoe nauwkeurig deze cijfers zijn"
 
 msgid "censusAccuracy"
-msgstr "Ik heb het model dat verklaringen in vrije tekst leest gecontroleerd op {articles} artikelen waarmee het niet is getraind. Tegen referentielabels is de F1-score {worded} voor verklaringen met CRediT-rolnamen en {narrative} voor verklaringen in lopende tekst (1 betekent: elke rol gevonden en geen enkele fout). De referentielabels komen van runs van taalmodellen, niet van een persoon. Rollen die uitgevers taggen worden overgenomen zoals ze getagd zijn, en niemand heeft die tags gecontroleerd."
+msgstr "Ik heb het model dat verklaringen in vrije tekst leest gecontroleerd op {articles} artikelen waarmee het niet is getraind. Tegen referentielabels is de F1-score {worded} voor verklaringen met CRediT-rolnamen en {narrative} voor verklaringen in lopende tekst (1 betekent: elke rol gevonden en geen enkele fout). De referentielabels komen van runs van taalmodellen, niet van een persoon. Bij artikelen waarvan de uitgever de rollen tagt, leest de census in plaats daarvan de gedrukte verklaring, omdat de tags daar vaak van afwijken."
 
 msgid "censusIncomplete"
 msgstr "Deze momentopname is onvolledig: sommige bronbestanden zijn niet gelezen, of tijdschriften hebben nog geen vakgebied."
@@ -1628,7 +1628,7 @@ msgid "censusHowTitle"
 msgstr "Hoe de census verklaringen leest"
 
 msgid "censusHowRules"
-msgstr "Waar de uitgever de rollen van elke auteur in de JATS-XML tagt, neemt de census de tags over. Staan de rollen als vrije tekst naast elke auteur, dan leest een regelparser ze. Die telt alleen CRediT-termen."
+msgstr "Waar de uitgever de rollen van elke auteur in de JATS-XML tagt en ook een verklaring over de bijdragen drukt, leest een regelparser die verklaring; de census houdt de tags alleen aan waar de parser minder auteurs vindt dan de tags noemen. Staan de rollen als vrije tekst naast elke auteur, dan leest dezelfde parser ze. Die telt alleen CRediT-termen."
 
 msgid "censusHowModel"
 msgstr "Elke andere verklaring in vrije tekst wordt gelezen door een fijn afgestemde encoder, Ettin-68M, het browsermodel van de census. Hij leest verklaringen met CRediT-rolnamen en ook verklaringen in lopende tekst, zoals ‘designed the study’, waaruit de regelparser geen rollen haalt. Op 200 artikelen waarmee hij niet is getraind, is zijn F1-score 0,97 voor CRediT-termen en 0,96 voor lopende tekst, tegen 0,86 en 0,00 voor de regelparser."
