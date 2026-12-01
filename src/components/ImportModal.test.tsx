@@ -526,7 +526,7 @@ describe("a pasted CRediT statement", () => {
     return reading;
   };
 
-  it("reads prose with the model, marks close calls, and applies the roles it gives", async () => {
+  it("adds only selected model roles and warns when the statement is cut", async () => {
     const reading = deferReading({ phase: "read", done: 1, of: 2 });
     const { onApplyStatement } = renderModal(2, undefined, {
       authors: [createAuthor("Lovelace, Ada"), createAuthor("Charles Darwin")],
@@ -551,17 +551,26 @@ describe("a pasted CRediT statement", () => {
       [0.98, 0.1, 0.5],
       [0.05, 0.97, 0.3],
     ];
-    await act(async () => reading.resolve({ labels, probabilities, threshold: 0.4 }));
+    await act(async () => reading.resolve({ labels, probabilities, threshold: 0.4, truncated: true }));
     expect(screen.getByText(english.statementReaderUsed).getAttribute("role")).toBe("status");
     expect(document.activeElement?.id).toBe("statement-review-title");
-    expect(listOf("Lovelace, Ada")).toBe("Conceptualization, Software (check this)");
-    expect(listOf("Charles Darwin")).toBe("Formal analysisCheck this, not added: Software");
+    expect(screen.getByText(english.statementReaderPartial)).toBeTruthy();
+    expect(screen.getByText(english.statementReviewSuggestions)).toBeTruthy();
+    expect(listOf("Lovelace, Ada")).toBe("Suggested rolesConceptualizationSoftware (check this)");
+    expect(listOf("Charles Darwin")).toBe("Suggested rolesFormal analysisCheck this, not added: Software");
 
-    fireEvent.click(screen.getByRole("button", { name: english.statementApply }));
+    const apply = screen.getByRole<HTMLButtonElement>("button", { name: english.statementApply });
+    expect(apply.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Conceptualization" }));
+    const software = screen.getByRole("button", { name: "Software (check this)" });
+    fireEvent.click(software);
+    fireEvent.click(software);
+    fireEvent.click(screen.getByRole("button", { name: "Formal analysis" }));
+    fireEvent.click(apply);
     const [next, added] = onApplyStatement.mock.calls[0] ?? [];
-    expect(added).toBe(3);
+    expect(added).toBe(2);
     const roles = (author: Contributor) => author.contributions.filter((c) => c.score > 0).map((c) => c.role);
-    expect(next.map(roles)).toEqual([["Conceptualization", "Software"], ["Formal analysis"]]);
+    expect(next.map(roles)).toEqual([["Conceptualization"], ["Formal analysis"]]);
   });
 
   it("checks the rules' roles with the model, and adds a suggestion only when taken", async () => {
@@ -617,13 +626,49 @@ describe("a pasted CRediT statement", () => {
     const suggestion = () => screen.getByRole("button", { name: "Conceptualization" });
     // The rules read roles for YL, so the model checks them rather than standing alone, before and after a pick.
     expect(screen.getByText(english.statementReaderChecked)).toBeTruthy();
-    expect(suggestion().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Conceptualization" })).toBeNull();
     await pick("YL", "Yang Lin");
     expect(screen.getByText(english.statementReaderChecked)).toBeTruthy();
     expect(suggestion().getAttribute("aria-pressed")).toBe("false");
     expect(listOf("Yang Lin")).toBe(
       `Data curation (not found by the model)${english.statementSuggested}Conceptualization`,
     );
+  });
+
+  it("requires a choice for shared initials in prose and clears suggestions when that choice changes", async () => {
+    vi.mocked(readStatement).mockResolvedValue({
+      labels: ["software"],
+      probabilities: [[0.98], [0.97]],
+      threshold: 0.4,
+    });
+    const { onApplyStatement } = renderModal(2, undefined, {
+      authors: [createAuthor("Ada Lovelace"), createAuthor("Avery Lane")],
+    });
+    paste("A.L. wrote the analysis code.");
+    await review();
+    await act(async () => fireEvent.click(readButton()));
+
+    const apply = screen.getByRole<HTMLButtonElement>("button", { name: english.statementApply });
+    const suggestion = () => screen.getByRole("button", { name: "Software" });
+    expect(apply.disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Software" })).toBeNull();
+    expect(screen.getByText(english.statementReviewPickAuthor)).toBeTruthy();
+
+    await pick("A.L.", "Ada Lovelace");
+    expect(listOf("Ada Lovelace")).toContain("Software");
+    fireEvent.click(suggestion());
+    expect(apply.disabled).toBe(false);
+    await pick("A.L.", "Avery Lane");
+    expect(listOf("Avery Lane")).toContain("Software");
+    expect(apply.disabled).toBe(true);
+    await pick("A.L.", "Ada Lovelace");
+    expect(suggestion().getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(suggestion());
+    fireEvent.click(apply);
+
+    const [next] = onApplyStatement.mock.calls[0] ?? [];
+    const roles = (author: Contributor) => author.contributions.filter((c) => c.score > 0).map((c) => c.role);
+    expect(next.map(roles)).toEqual([["Software"], []]);
   });
 
   it("keeps the rules' roles and says so when the model cannot load", async () => {

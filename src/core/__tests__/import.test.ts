@@ -112,6 +112,7 @@ describe("detectFormat", () => {
     "Grace Hopper (Visualization Lab), Ada Lovelace",
     "Grace Hopper, Data Curation Unit\nAda Lovelace",
     "Prof. Grace Hopper, Prof. Ada Lovelace",
+    "A. L. Lovelace, C. D. Darwin",
     "Jan van der Berg, Ana da Silva",
   ])("keeps a name list that merely mentions a role word as names: %s", (text) => {
     expect(detectFormat(text)).toBe("names");
@@ -119,6 +120,8 @@ describe("detectFormat", () => {
 
   it.each([
     "A.B. conceived the study. C.D. wrote the paper and analysed the data.",
+    "A.L. wrote the analysis code.",
+    "A. L. designed the experiments.",
     "All authors contributed to the study design.",
     "The authors wrote the manuscript together",
   ])("sends prose about what authors did to the statement path: %s", (text) => {

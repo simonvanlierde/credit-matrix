@@ -243,12 +243,12 @@ const INITIALS_BEFORE_RE = /(?<!\p{L})\p{Lu}\.?(?: ?- ?)?\p{Lu}\.?[ ,;:-]*$/u;
 const SENTENCE_END_RE = /(?<!\p{Ll})\p{Ll}{2,}[.!?](?= \p{Lu}|$)/gu;
 const LOWER_WORD_RE = /(?<!\p{L})\p{Ll}{2,}(?!\p{L})/gu;
 const AUTHOR_VERB_RE =
-  /\bauthors?\b[^.;]{0,80}?\b(?:wrote|written|performed|contributed|conceived|designed|drafted|revised|analy[sz]ed|collected|supervised|edited|reviewed|carried out)\b/iu;
+  /(?:\bauthors?\b[^.;]{0,80}?|^(?:\p{Lu}\.\s*){2,6})\b(?:wrote|written|performed|contributed|conceived|designed|drafted|revised|analy[sz]ed|collected|supervised|edited|reviewed|carried out)\b/iu;
 
 /**
  * Whether pasted text reads as a contribution statement rather than a list of names: CRediT wording
  * laid out as assignments (a colon after a name or role, or initials next to a role), or prose about
- * what authors did (two sentences or more, or "authors" with a verb such as "wrote"). Prose names no
+ * what authors did (two sentences or more, or "authors" or dotted initials with an action). Prose names no
  * contributors to import, so it belongs with statements even when {@link parseStatement} finds no role.
  */
 export function readsAsStatement(text: string): boolean {

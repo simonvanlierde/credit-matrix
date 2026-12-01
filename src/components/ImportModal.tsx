@@ -73,12 +73,17 @@ interface StatementReview {
     id: string;
     name: string;
     roles: (ReadRole & { set: boolean })[];
-    suggested: { role: CreditRoleName; accepted: boolean }[];
+    suggested: (ReadRole & { accepted: boolean })[];
     maybe: CreditRoleName[];
   }[];
   /** Names or initials that fit no contributor, or several, with the roles left out unless picked. */
-  unmatched: { token: string; candidates: { id: string; name: string }[]; roles: CreditRoleName[] }[];
-  /** Roles the roster does not have yet. Ones already set are left as they are. */
+  unmatched: {
+    token: string;
+    candidates: { id: string; name: string }[];
+    roles: CreditRoleName[];
+    modelChoice: boolean;
+  }[];
+  /** The number of selected roles the roster does not have yet. */
   added: number;
   /** Contributors who gain at least one role. */
   people: number;
@@ -134,17 +139,30 @@ function reviewStatement(
   const found = [...assignments, ...picked];
   // Counted before picks, so picking who a token means never switches to or from the model's own reading.
   const rulesRead = assignments.length > 0 || unmatched.some(({ roles }) => roles.length > 0);
+  const readings = combine(
+    authors.map((_, i) => found.filter((a) => a.author === i).map(({ role }) => role)),
+    model,
+    rulesRead,
+  );
+  // The model scores each author, so its suggestions cannot say which shared mention it read.
+  const held = new Set<number>();
+  const matches = unmatched.map((u) => {
+    const modelChoice = u.candidates.length > 1 && u.candidates.some((i) => readings[i]?.suggested.length);
+    if (modelChoice) {
+      for (const i of u.candidates) {
+        if (picks[u.token] !== authors[i]?.id) held.add(i);
+      }
+    }
+    return {
+      ...u,
+      modelChoice,
+      candidates: u.candidates.flatMap((i) => (authors[i] ? [{ id: authors[i].id, name: authors[i].name }] : [])),
+    };
+  });
   return summarize(
     authors,
-    combine(
-      authors.map((_, i) => found.filter((a) => a.author === i).map(({ role }) => role)),
-      model,
-      rulesRead,
-    ),
-    unmatched.map((u) => ({
-      ...u,
-      candidates: u.candidates.flatMap((i) => (authors[i] ? [{ id: authors[i].id, name: authors[i].name }] : [])),
-    })),
+    readings.map((reading, i) => (held.has(i) ? { ...reading, suggested: [], maybe: [] } : reading)),
+    matches,
     accepted,
     rulesRead,
   );
@@ -173,9 +191,10 @@ function summarize(
     const reading = readings[i] ?? { roles: [], suggested: [], maybe: [] };
     const notes = new Map(reading.roles.map(({ role, note }) => [role, note]));
     // A suggestion the grid already has adds nothing, so it is not offered.
-    const suggested = byCreditOrder(reading.suggested)
+    const modelNotes = new Map(reading.suggested.map(({ role, note }) => [role, note]));
+    const suggested = byCreditOrder(modelNotes.keys())
       .filter((role) => !set.has(role))
-      .map((role) => ({ role, accepted: accepted.has(suggestionKey(author.id, role)) }));
+      .map((role) => ({ role, note: modelNotes.get(role), accepted: accepted.has(suggestionKey(author.id, role)) }));
     for (const { role } of suggested.filter((s) => s.accepted)) notes.set(role, undefined);
     return {
       id: author.id,
@@ -929,9 +948,11 @@ export function ImportModal({
               </h3>
               <p id="statement-review-summary" className="mt-1 text-on-surface-variant">
                 {review.rows.every((row) => row.roles.length === 0)
-                  ? namesCredit(reviewed.statement) || modelRead?.status === "done"
-                    ? t("errStatementNoRoles")
-                    : `${t("errStatementNoRoles")} ${t("statementOnlyCredit")}`
+                  ? review.rows.some((row) => row.suggested.length > 0) || review.unmatched.some((u) => u.modelChoice)
+                    ? t("statementReviewSuggestions")
+                    : namesCredit(reviewed.statement) || modelRead?.status === "done"
+                      ? t("errStatementNoRoles")
+                      : `${t("errStatementNoRoles")} ${t("statementOnlyCredit")}`
                   : review.added === 0
                     ? t("statementNothingNew")
                     : graded
@@ -974,6 +995,9 @@ export function ImportModal({
                           maximumFractionDigits: 0,
                         }),
                       })}
+                  {modelRead?.status === "done" && modelRead.result.truncated && (
+                    <span className="mt-1 block font-semibold">{t("statementReaderPartial")}</span>
+                  )}
                 </p>
                 {modelRead?.status !== "done" && (
                   <button
@@ -1034,7 +1058,7 @@ export function ImportModal({
                             <span id={`statement-suggest-${row.id}`} className="text-on-surface-variant">
                               {t("statementSuggested")}
                             </span>
-                            {row.suggested.map(({ role, accepted }) => (
+                            {row.suggested.map(({ role, note, accepted }) => (
                               <button
                                 key={role}
                                 type="button"
@@ -1056,7 +1080,9 @@ export function ImportModal({
                                 ) : (
                                   <Plus aria-hidden="true" className="size-3.5" />
                                 )}
-                                {translateInterfaceRole(role)}
+                                {note === "check"
+                                  ? t("statementCheckRole", { role: translateInterfaceRole(role) })
+                                  : translateInterfaceRole(role)}
                               </button>
                             ))}
                           </div>
@@ -1077,7 +1103,7 @@ export function ImportModal({
                       .map(({ id, name }) => {
                         // Only a token with a picker can still give this person roles.
                         const tokens = review.unmatched
-                          .filter((u) => u.roles.length > 0 && u.candidates.length > 1)
+                          .filter((u) => (u.modelChoice || u.roles.length > 0) && u.candidates.length > 1)
                           .filter((u) => u.candidates.some((c) => c.id === id))
                           .map((u) => u.token);
                         return tokens.length
@@ -1094,9 +1120,9 @@ export function ImportModal({
                   <div className="min-w-0">
                     <p className="font-semibold">{t("statementUnmatchedTitle")}</p>
                     <ul className="mt-0.5 space-y-0.5">
-                      {review.unmatched.map(({ token, candidates, roles }, k) => {
+                      {review.unmatched.map(({ token, candidates, roles, modelChoice }, k) => {
                         const rolesText = roles.map(translateInterfaceRole).join(", ");
-                        if (candidates.length > 1 && roles.length > 0) {
+                        if (candidates.length > 1 && (roles.length > 0 || modelChoice)) {
                           return (
                             <li key={token} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-0.5">
                               <span id={`statement-pick-${k}`} className="font-medium break-words">
@@ -1105,7 +1131,13 @@ export function ImportModal({
                               <Select
                                 value={reviewed.picks[token] ?? LEAVE_OUT}
                                 onValueChange={(id) =>
-                                  setReviewed({ ...reviewed, picks: { ...reviewed.picks, [token]: id } })
+                                  setReviewed({
+                                    ...reviewed,
+                                    picks: { ...reviewed.picks, [token]: id },
+                                    accepted: reviewed.accepted.filter(
+                                      (key) => !candidates.some((candidate) => key.startsWith(`${candidate.id} `)),
+                                    ),
+                                  })
                                 }
                               >
                                 <SelectTrigger
@@ -1125,7 +1157,7 @@ export function ImportModal({
                                 </SelectContent>
                               </Select>
                               <span id={`statement-pick-roles-${k}`} className="min-w-0 break-words">
-                                {rolesText}
+                                {rolesText || t("statementReviewPickAuthor")}
                               </span>
                             </li>
                           );

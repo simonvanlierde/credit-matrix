@@ -1388,7 +1388,16 @@ msgid "statementDoubtRole"
 msgstr "{role} (non trovato dal modello)"
 
 msgid "statementSuggested"
-msgstr "Il modello trova anche:"
+msgstr "Ruoli suggeriti"
+
+msgid "statementReviewSuggestions"
+msgstr "Seleziona i ruoli da aggiungere."
+
+msgid "statementReviewPickAuthor"
+msgstr "Scegli la persona indicata nella dichiarazione per vedere i ruoli suggeriti."
+
+msgid "statementReaderPartial"
+msgstr "Il modello ha letto solo l’inizio della dichiarazione. Controlla il resto prima di applicare i ruoli."
 
 msgid "errStatementTooLong"
 msgstr "Questo testo supera i {limit} caratteri. Incolla solo la dichiarazione dei contributi."

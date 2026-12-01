@@ -6,7 +6,7 @@ import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { env, InferenceSession, Tensor } from "onnxruntime-web/wasm";
 import shipped from "../../census/model.json";
 import type { ReaderReply, ReaderRequest } from "./statement-reader";
-import { chunks, MARKER, MODEL_FILE } from "./statement-reader";
+import { chunks, MARKER, MODEL_FILE, statementRoom } from "./statement-reader";
 import { type TokenizerJson, tokenizer } from "./tokenizer";
 
 // The commit, not the tag: a tag can be moved without an app release. `base` is set only by vite.config.mts's
@@ -166,8 +166,11 @@ async function onRequest({ data }: MessageEvent<ReaderRequest>) {
       throw error;
     });
     const probabilities: number[][] = authors.map(() => []);
+    const authorTokens = authors.map(encode);
+    const statementTokens = encode(statement);
+    const truncated = statementTokens.length > statementRoom(authorTokens);
     let done = 0;
-    for (const chunk of chunks(authors.map(encode), encode(statement), ids)) {
+    for (const chunk of chunks(authorTokens, statementTokens, ids)) {
       // A cancel waits in the task queue behind this loop's microtasks: let it in first.
       await new Promise((resolve) => setTimeout(resolve));
       if (cancelled.has(id)) return;
@@ -185,7 +188,7 @@ async function onRequest({ data }: MessageEvent<ReaderRequest>) {
       });
       done += chunk.authors.length;
     }
-    post({ id, result: { probabilities, labels, threshold } });
+    post({ id, result: { probabilities, labels, threshold, ...(truncated ? { truncated } : {}) } });
   } catch (error) {
     post({ id, error: error instanceof Error ? error.message : String(error) });
   } finally {

@@ -172,6 +172,15 @@ describe("the statement reader worker", () => {
     });
   });
 
+  it.each([false, true])("reports a cut statement only when it exceeds the token budget (%s)", async (truncated) => {
+    // Ada uses four tokens including the marker. [CLS] and two [SEP] use three more.
+    await handle({ id: 0, statement: "S".repeat(1017 + Number(truncated)), authors: ["Ada"] });
+    expect(ort.run.mock.calls[0]?.[0].input_ids.dims).toEqual([1, 1024]);
+    expect(last()).toHaveProperty("result");
+    if (truncated) expect(last()).toHaveProperty("result.truncated", true);
+    else expect(last()).not.toHaveProperty("result.truncated");
+  });
+
   it("reads a long byline in chunks, and puts each author's row back in byline order", async () => {
     // 300 letters each: cut at 256, so three authors fit beside the statement and the fourth goes on.
     const long = (letter: string) => letter.repeat(300);
