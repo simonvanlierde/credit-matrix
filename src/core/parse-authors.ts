@@ -70,7 +70,6 @@ export function parseNameParts(name: string): {
   if (
     lead >= 1 &&
     isParticle(parts[lead] ?? "") &&
-    !isParticle(parts[lead + 1] ?? "") &&
     !isGivenNameEnd(parts[lead + 1] ?? "") &&
     !parts.slice(lead + 1, end).some((part) => /^\p{L}\p{M}*$/u.test(part))
   )

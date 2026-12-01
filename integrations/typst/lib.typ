@@ -92,7 +92,6 @@
   if (
     lead >= 1
       and _is-particle(parts.at(lead))
-      and not _is-particle(parts.at(lead + 1))
       and _fold(parts.at(lead + 1)) not in _data.given_name_ends
       and parts.slice(lead + 1, end).all(p => p.match(regex("^\p{L}\p{M}*$")) == none)
   ) { start = lead }

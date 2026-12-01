@@ -146,8 +146,11 @@ describe("parseNameParts", () => {
     expect(parseNameParts("Maria de Fátima Silva")).toEqual({ firstName: "Maria", middleName: "de", surname: "Silva" });
     expect(parseNameParts("Maria das Gracas Cardoso").surname).toBe("Cardoso");
     expect(parseNameParts("María de los Ángeles Pérez").surname).toBe("Pérez");
-    // An initial is not a surname word.
+    // An initial is not a surname word, though one before the particle is fine.
     expect(parseNameParts("Ana de J. Silva").surname).toBe("Silva");
+    expect(parseNameParts("Ana M. de Sousa Santos").surname).toBe("de Sousa Santos");
+    // The first word never starts a surname.
+    expect(parseNameParts("de Sousa Santos").surname).toBe("Santos");
   });
 
   it("treats a single-token name as a first name with empty surname", () => {
