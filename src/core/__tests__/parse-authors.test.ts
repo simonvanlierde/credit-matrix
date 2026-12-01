@@ -568,6 +568,14 @@ describe("normalizeRoster name parts", () => {
     });
   });
 
+  it.each([
+    { name: "Carberry Lane", expected: { firstName: "Carberry", middleName: "", surname: "Lane" } },
+    { name: "Carberry Lane Quincy", expected: { firstName: "Carberry", middleName: "Lane", surname: "Quincy" } },
+  ])("re-parses a stale middle name without a first name in $name", ({ name, expected }) => {
+    const stored = { ...createAuthor(name), firstName: "", middleName: "Quincy", surname: "Carberry Lane" };
+    expect(rebuilt(stored)).toEqual(expected);
+  });
+
   it("fills in the roles a stored row is missing", () => {
     const grace = createAuthor("Grace Hopper");
     const [row] = normalizeRoster([{ ...grace, contributions: grace.contributions.slice(0, 3) }]);
