@@ -410,10 +410,11 @@ function tierHits(chunks: string[], parts: ReturnType<typeof nameParts>[]): numb
     (g, s, w) => (s.length > 0 || w.length === 0) && fits(chunks, [...s, ...g]),
     (g, s, w) => (s.length > 0 || w.length === 0) && fits(chunks, [...g.slice(0, 1), ...s]),
     (g, s) => fitsLoosely(chunks, g, s),
-    (g, _s, w) => letters === [...g, ...w].map(first).join("") || fits(chunks, [...g, ...w]),
+    (g, s, w) => letters === [...g, ...w].map(first).join("") || (s.length < w.length && fits(chunks, [...g, ...w])),
     (g, _s, _w, c) => fits(chunks, [...g, ...c]),
     (g, _s, _w, c) => fits(chunks, [...g, ...c.slice(0, 1)]) || fits(chunks, [...g.slice(0, 1), ...c.slice(0, 1)]),
-    (g, _s, w) => fits(chunks, [...g, ...w.slice(0, 1)]) || fits(chunks, [...g.slice(0, 1), ...w.slice(0, 1)]),
+    (g, _s, w, c) =>
+      w[0] !== c[0] && (fits(chunks, [...g, ...w.slice(0, 1)]) || fits(chunks, [...g.slice(0, 1), ...w.slice(0, 1)])),
   ];
   for (const tier of tiers) {
     const hits = parts.flatMap((p, i) => (tier(...p) ? [i] : []));

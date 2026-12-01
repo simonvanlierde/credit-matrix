@@ -209,10 +209,10 @@ def _hits(chunks: list[str], parts: list[tuple[Parts, Parts, Parts, Parts]]) -> 
         lambda g, s, w, c: (bool(s) or not w) and _fits(chunks, s + g),
         lambda g, s, w, c: (bool(s) or not w) and _fits(chunks, g[:1] + s),
         lambda g, s, w, c: _fits_loosely(chunks, g, s),
-        lambda g, s, w, c: letters == "".join(p[0] for p in g + w) or _fits(chunks, g + w),
+        lambda g, s, w, c: letters == "".join(p[0] for p in g + w) or (len(s) < len(w) and _fits(chunks, g + w)),
         lambda g, s, w, c: _fits(chunks, g + c),
         lambda g, s, w, c: _fits(chunks, g + c[:1]) or _fits(chunks, g[:1] + c[:1]),
-        lambda g, s, w, c: _fits(chunks, g + w[:1]) or _fits(chunks, g[:1] + w[:1]),
+        lambda g, s, w, c: bool(w) and w[0] != c[0] and (_fits(chunks, g + w[:1]) or _fits(chunks, g[:1] + w[:1])),
     )
     for fits in tiers:
         if hits := [i for i, p in enumerate(parts) if fits(*p)]:
