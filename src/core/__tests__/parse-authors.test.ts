@@ -484,6 +484,7 @@ describe("name parsing edge cases", () => {
   it("splits dotted initials and keeps other dotted words whole", () => {
     expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     expect(parseNameParts("Curie, M.S")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    expect(parseNameParts("Curie, M.S.K.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     // A dotted credential at the end stays one word, as before initials were split.
     expect(parseNameParts("Ada Lovelace M.D.").surname).toBe("MD");
     expect(parseNameParts("Ada Lovelace Ph.D.").surname).toBe("PhD");
