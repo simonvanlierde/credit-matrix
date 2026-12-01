@@ -179,9 +179,10 @@ const UNRESOLVED = -3;
 // the token before another initial with a dot, so "EF. AB is the guarantor" stops at "EF.".
 // Lower-case particles between dots ("F.d.S.N." for Fernanda da Silva Nunes) belong to the token.
 const PARTICLES = String.raw`(?:\.[a-z](?=\.))*`;
+// Reject a truncated dotted token so the length cap falls back to the previous name boundary.
 const INITIALS_RE = new RegExp(
   String.raw`(?<![\p{L}\p{N}_.])${U}[a-z]{0,2}${PARTICLES}` +
-    String.raw`(?:(?:\.(?! )|\. (?=${U}\.)|\.? - )?${U}[a-z]{0,2}${PARTICLES}){0,5}\.?(?!${W})`,
+    String.raw`(?:(?:\.(?! )|\. (?=${U}\.)|\.? - )?${U}[a-z]{0,2}${PARTICLES}){0,5}\.?(?!${W}|\.\p{L})`,
   "gu",
 );
 // "(The) remaining authors" reads as "all other authors" where it opens a clause or heads one ("Remaining
@@ -280,7 +281,7 @@ function nameParts(author: StatementAuthor): [Parts, Parts, Parts, Parts] {
   const words = author.surname.split(/[\s-]+/u).filter(Boolean);
   const surname = words.filter((p) => !isLowerWord(p));
   const core = words.filter((p) => !isParticle(p));
-  return [given, surname.length ? surname : words, words, core.length ? core : words];
+  return [given, surname, words, core.length ? core : words];
 }
 
 function fits(chunks: string[], parts: Parts): boolean {
@@ -390,9 +391,9 @@ function anyMarked(authors: readonly StatementAuthor[]): boolean {
 function tierHits(chunks: string[], parts: ReturnType<typeof nameParts>[]): number[] {
   const letters = chunks.join("");
   const tiers: ((g: Parts, s: Parts, w: Parts, c: Parts) => boolean)[] = [
-    (g, s) => fits(chunks, [...g, ...s]),
-    (g, s) => fits(chunks, [...s, ...g]),
-    (g, s) => fits(chunks, [...g.slice(0, 1), ...s]),
+    (g, s, w) => (s.length > 0 || w.length === 0) && fits(chunks, [...g, ...s]),
+    (g, s, w) => (s.length > 0 || w.length === 0) && fits(chunks, [...s, ...g]),
+    (g, s, w) => (s.length > 0 || w.length === 0) && fits(chunks, [...g.slice(0, 1), ...s]),
     (g, s) => fitsLoosely(chunks, g, s),
     (g, _s, w) => letters === [...g, ...w].map(first).join("") || fits(chunks, [...g, ...w]),
     (g, _s, _w, c) => fits(chunks, [...g, ...c]),

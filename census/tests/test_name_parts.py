@@ -1,4 +1,5 @@
 import json
+import time
 from importlib.resources import files
 from pathlib import Path
 
@@ -55,3 +56,23 @@ def test_a_surname_never_disappears_when_every_word_is_a_particle(particle, case
 
 def test_given_only_names_still_resolve_their_initials():
     assert resolve_initials("A", [Author("Anna", "")]) == 0
+
+
+def test_lowercase_surname_does_not_add_a_loose_given_name_match():
+    authors = [Author("Mira amber collective", "group"), Author("Mary", "Álvarez-Gallego")]
+    assert resolve_initials("MAG", authors) == 1
+
+
+def test_adjacent_dotted_names_do_not_truncate_the_second_name():
+    authors = [Author("Quinn Peter", "Reed"), Author("Anna-Beth C.", "Le")]
+    parsed = parse_statement("Formal analysis: Q.P.R. A.B.C.L.", authors)
+    assert parsed.assignments == {(0, "formal-analysis"), (1, "formal-analysis")}
+    assert parsed.unresolved == []
+
+
+def test_long_dotted_initials_do_not_match_a_truncated_prefix():
+    start = time.perf_counter()
+    parsed = parse_statement("A." * 59_000 + ": software.", [Author("Anna", "Bell")])
+    assert parsed.assignments == set()
+    assert parsed.unresolved == []
+    assert time.perf_counter() - start < 2

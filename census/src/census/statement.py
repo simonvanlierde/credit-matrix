@@ -66,9 +66,10 @@ against the same ones as the first."""
 _U = r"[^\W\d_a-z]"
 # Lower-case particles between dots ("F.d.S.N." for Fernanda da Silva Nunes) belong to the token.
 _PARTICLES = r"(?:\.[a-z](?=\.))*"
+# Reject a truncated dotted token so the length cap falls back to the previous name boundary.
 _INITIALS_RE = re.compile(
     rf"(?<![\w.]){_U}[a-z]{{0,2}}{_PARTICLES}"
-    rf"(?:(?:\.(?! )|\. (?={_U}\.)|\.? - )?{_U}[a-z]{{0,2}}{_PARTICLES}){{0,5}}\.?(?!\w)"
+    rf"(?:(?:\.(?! )|\. (?={_U}\.)|\.? - )?{_U}[a-z]{{0,2}}{_PARTICLES}){{0,5}}\.?(?!\w|\.[^\W\d_])"
 )
 # "(The) remaining authors" reads as "all other authors" where it opens a clause or heads one ("Remaining
 # authors: validation"), and "all remaining authors" anywhere. Elsewhere it is prose ("with input from the
@@ -107,7 +108,7 @@ def _name_parts(author: Author) -> tuple[Parts, Parts, Parts, Parts]:
     core = tuple(
         p for p in words if not _PARTICLE_RE.fullmatch(p.casefold().replace("\u2019", "'").replace("\u02bc", "'"))
     )
-    return given, surname or words, words, core or words
+    return given, surname, words, core or words
 
 
 # Đ has no decomposition; Vietnamese statements write it as D, like Á as A.
@@ -190,9 +191,9 @@ def _hits(chunks: list[str], parts: list[tuple[Parts, Parts, Parts, Parts]]) -> 
     """Authors fitting the first order in `resolve_initials` that any author fits."""
     letters = "".join(chunks)
     tiers = (
-        lambda g, s, w, c: _fits(chunks, g + s),
-        lambda g, s, w, c: _fits(chunks, s + g),
-        lambda g, s, w, c: _fits(chunks, g[:1] + s),
+        lambda g, s, w, c: (bool(s) or not w) and _fits(chunks, g + s),
+        lambda g, s, w, c: (bool(s) or not w) and _fits(chunks, s + g),
+        lambda g, s, w, c: (bool(s) or not w) and _fits(chunks, g[:1] + s),
         lambda g, s, w, c: _fits_loosely(chunks, g, s),
         lambda g, s, w, c: letters == "".join(p[0] for p in g + w) or _fits(chunks, g + w),
         lambda g, s, w, c: _fits(chunks, g + c),

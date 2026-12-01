@@ -1627,3 +1627,23 @@ describe("surname words that are all particles", () => {
     expect(resolveInitials("A", [author("Anna", "")])).toBe(0);
   });
 });
+
+it("does not add a loose given-name match for a lowercase surname", () => {
+  expect(resolveInitials("MAG", [author("Mira amber collective", "group"), author("Mary", "Álvarez-Gallego")])).toBe(1);
+});
+
+it("does not truncate the second of two adjacent dotted names", () => {
+  expect(
+    run("Formal analysis: Q.P.R. A.B.C.L.", [author("Quinn Peter", "Reed"), author("Anna-Beth C.", "Le")]),
+  ).toEqual({
+    pairs: [
+      [0, "formal-analysis"],
+      [1, "formal-analysis"],
+    ],
+    unresolved: [],
+  });
+});
+
+it("does not match a truncated prefix of long dotted initials", () => {
+  expect(run(`${"A.".repeat(59_000)}: software.`, [author("Anna", "Bell")])).toEqual({ pairs: [], unresolved: [] });
+}, 2000);
