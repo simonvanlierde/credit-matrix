@@ -106,7 +106,10 @@ export function suffixOf(author: Person): string {
   if (commaSuffix) return wordsOf(unsuffixed.split(",")[0] ?? "") === wordsOf(author.surname) ? commaSuffix : "";
   const words = author.name.trim().split(/\s+/);
   const last = words.at(-1) ?? "";
-  return words.length > 2 && isSuffix(last) && wordsOf(last) !== wordsOf(author.surname).split(" ").at(-1) ? last : "";
+  const storedEnd = wordsOf(author.surname || author.middleName || author.firstName)
+    .split(" ")
+    .at(-1);
+  return words.length > 1 && isSuffix(last) && wordsOf(last) !== storedEnd ? last : "";
 }
 
 function wordsOf(text: string): string {

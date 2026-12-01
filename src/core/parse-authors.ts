@@ -1,5 +1,5 @@
 // biome-ignore lint/style/noRestrictedImports: the shared name data ships in the census wheel and bundles into this package.
-import NAME_PARTS from "../../census/src/census/name-parts.json";
+import NAME_PARTS from "../../census/src/census/name-parts.json" with { type: "json" };
 import type { Contribution, Contributor, ContributorType, Group, Member, Person } from "./author";
 import {
   isGroup,
@@ -456,9 +456,9 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
     string[],
     string[],
   ];
-  // A generational suffix ends the name, not the surname, as in `parseNameParts`,
-  // unless the stored surname has it ("King Jr.").
-  const suffixed = named.length > 2 && isSuffix(named.at(-1) ?? "") && last.at(-1) !== named.at(-1);
+  // A suffix can follow a given-only or family-only name. Keep it when it belongs to a stored part.
+  const storedEnd = last.at(-1) ?? middle.at(-1) ?? first.at(-1);
+  const suffixed = named.length > 1 && isSuffix(named.at(-1) ?? "") && storedEnd !== named.at(-1);
   const all = suffixed ? named.slice(0, -1) : named;
   const between = all.slice(first.length, all.length - last.length);
   const fits =
@@ -468,7 +468,7 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
     opens([...all].reverse(), [...last].reverse()) &&
     opens(between, middle) &&
     (last.length > 0 || between.length === middle.length);
-  const familyOnly = first.length === 0 && middle.length === 0 && named.join(" ") === last.join(" ");
+  const familyOnly = first.length === 0 && middle.length === 0 && all.join(" ") === last.join(" ");
   const familyFirst = first.length > 0 && last.length > 0 && named.join("") === [...last, ...first, ...middle].join("");
   return fits || familyFirst || familyOnly ? { firstName, middleName, surname } : undefined;
 }

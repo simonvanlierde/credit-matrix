@@ -68,6 +68,33 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
   const jats = (name: string) =>
     `<article><front><article-meta><contrib-group><contrib contrib-type="author"><string-name>${name}</string-name></contrib></contrib-group></article-meta></front></article>`;
 
+  it.each([
+    ["", "Carberry Lane", "Jr.", "C"],
+    ["", "Carberry", "Jr.", "C"],
+    ["Josiah", "", "Jr.", "J"],
+    ["Josiah", "", "Jr", "J"],
+    ["", "Carberry Lane Jr.", "", "C"],
+  ])(
+    "round-trips partial JATS name parts %s / %s / %s through a roster rebuild",
+    (given, surname, suffix, initials) => {
+      const source = jats(
+        [
+          given && `<given-names>${given}</given-names>`,
+          surname && `<surname>${surname}</surname>`,
+          suffix && `<suffix>${suffix}</suffix>`,
+        ]
+          .filter(Boolean)
+          .join(""),
+      );
+      const parts = { firstName: given, surname, initials };
+      const roster = normalizeRoster(fromJats4rXml(source));
+      expect(roster[0]).toMatchObject(parts);
+      const roundTrip = toJats4rXml(roster);
+      if (suffix) expect(roundTrip).toContain(`<suffix>${suffix}</suffix>`);
+      expect(normalizeRoster(fromJats4rXml(roundTrip))[0]).toMatchObject(parts);
+    },
+  );
+
   it("keeps a compound JATS surname when a suffix follows it", () => {
     const [maria] = normalizeRoster(
       fromJats4rXml(jats("<given-names>Maria</given-names><surname>Garcia Lopez</surname><suffix>Jr.</suffix>")),

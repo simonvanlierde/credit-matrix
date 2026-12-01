@@ -531,7 +531,8 @@ describe("normalizeRoster name parts", () => {
     });
     expect(parts("Martin Luther King Jr.", "Martin", "Luther", "King Jr.")).toMatchObject({ surname: "King Jr." });
     expect(parts("Ann B Jr", "Ann", "B", "Jr")).toMatchObject({ surname: "Jr" });
-    expect(parts("Ann Jr", "Ann", "", "")).toMatchObject({ surname: "Jr" });
+    expect(parts("Ann Jr", "Ann", "", "")).toMatchObject({ surname: "" });
+    expect(parseNameParts("Ann Jr")).toMatchObject({ surname: "Jr" });
   });
 
   it("re-parses a renamed row whose surname no longer ends the name", () => {
