@@ -3,7 +3,7 @@
 import type { Contributor, Group, Person } from "../author";
 import { activeContributions, isAllBinary, isGroup, isPerson, normalizeOrcid, scoreToLevel } from "../author";
 import { getRoleByName } from "../credit-roles";
-import { cleanNamePart, isSuffix, splitCommaSuffix } from "../parse-authors";
+import { cleanNamePart, isSuffix, namePartsFit, splitCommaSuffix } from "../parse-authors";
 import { escapeXml } from "./escape-xml";
 import { GENERATOR_NOTE } from "./generator-note";
 
@@ -98,18 +98,25 @@ export function givenNamesOf(author: Person): string {
 
 /**
  * The generational suffix of the name ("Jr." in "Martin King Jr.", "King Jr., Martin"
- * or "King, Martin, Jr."), unless the surname already ends in it ("Jr", or
- * "King Jr." from another tool).
+ * or "King, Martin, Jr."), unless the supplied name parts already account for it.
  */
 export function suffixOf(author: Person): string {
   const [unsuffixed, commaSuffix] = splitCommaSuffix(author.name);
   if (commaSuffix) return wordsOf(unsuffixed.split(",")[0] ?? "") === wordsOf(author.surname) ? commaSuffix : "";
   const words = author.name.trim().split(/\s+/);
   const last = words.at(-1) ?? "";
-  const storedEnd = wordsOf(author.surname || author.middleName || author.firstName)
-    .split(" ")
-    .at(-1);
-  return words.length > 1 && isSuffix(last) && wordsOf(last) !== storedEnd ? last : "";
+  if (words.length <= 1 || !isSuffix(last)) return "";
+  const given = [author.firstName, author.middleName].map(wordsOf).filter(Boolean).join(" ");
+  const family = wordsOf(author.surname);
+  const named = wordsOf(author.name);
+  if (
+    named === [given, family].filter(Boolean).join(" ") ||
+    (given.length > 0 &&
+      family.length > 0 &&
+      named.replaceAll(" ", "") === [family, given].join("").replaceAll(" ", ""))
+  )
+    return "";
+  return namePartsFit(words.slice(0, -1).join(" "), author) ? last : "";
 }
 
 function wordsOf(text: string): string {

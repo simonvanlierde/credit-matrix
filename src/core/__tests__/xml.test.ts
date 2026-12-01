@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { MAX_AUTHORS, MAX_GROUP_MEMBERS, MAX_IMPORT_BYTES } from "../author";
+import { fromCrossrefContributors, toCrossrefContributors } from "../export/crossref";
 import { escapeXml } from "../export/escape-xml";
-import { toJats4rXml } from "../export/xml";
+import { fromJson, toJson } from "../export/json";
+import { givenNamesOf, suffixOf, toJats4rXml } from "../export/xml";
 import { fromJats4rXml, readPerson, XmlParseError } from "../export/xml-import";
 import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors";
 
@@ -9,6 +11,83 @@ import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors
 // linkedom's here (see setup.ts), so this exercises the same entry point the
 // web app calls.
 describe("fromJats4rXml (DOMParser entry point)", () => {
+  it.each([
+    { name: "Carberry Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },
+    { name: "CarberryJosiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },
+    {
+      name: "Carberry Lane Josiah Quincy Albert III",
+      firstName: "Josiah",
+      middleName: "Quincy Albert",
+      surname: "Carberry Lane",
+      suffix: "III",
+    },
+    { name: "Jr Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Jr", suffix: "Jr." },
+    { name: "Carberry Jr Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry Jr", suffix: "Jr." },
+    { name: "Carberry Jr Jr.", firstName: "", middleName: "", surname: "Carberry Jr", suffix: "Jr." },
+    { name: "Josiah Jr Jr.", firstName: "Josiah", middleName: "Jr", surname: "", suffix: "Jr." },
+    { name: "Josiah Jr Jr.", firstName: "Josiah Jr", middleName: "", surname: "", suffix: "Jr." },
+    { name: "Carberry Josiah Jr Jr.", firstName: "Josiah Jr", middleName: "", surname: "Carberry", suffix: "Jr." },
+    {
+      name: "Carberry Josiah Quincy Jr Jr.",
+      firstName: "Josiah",
+      middleName: "Quincy Jr",
+      surname: "Carberry",
+      suffix: "Jr.",
+    },
+  ])("keeps supplied parts and a separate suffix in $name", ({ name, suffix, ...parts }) => {
+    const roster = normalizeRoster(fromJson(toJson([createAuthor(name, parts)])).authors);
+    expect(roster[0]).toMatchObject(parts);
+    const xml = toJats4rXml(roster);
+    expect(xml).toContain(`<suffix>${suffix}</suffix>`);
+    const [rebuilt] = normalizeRoster(fromJats4rXml(xml));
+    if (rebuilt?.kind !== "person") throw new Error("expected person");
+    expect(rebuilt.surname).toBe(parts.surname);
+    expect(givenNamesOf(rebuilt)).toBe([parts.firstName, parts.middleName].filter(Boolean).join(" "));
+    expect(suffixOf(rebuilt)).toBe(suffix);
+    const crossref = toCrossrefContributors(roster);
+    expect(fromCrossrefContributors(crossref)[0]?.name).toBe(
+      [parts.firstName, parts.middleName, parts.surname, suffix].filter(Boolean).join(" "),
+    );
+  });
+
+  it.each([
+    { name: "Josiah Jr", firstName: "Josiah Jr", middleName: "", surname: "", given: "Josiah Jr" },
+    {
+      name: "Josiah Quincy Jr.",
+      firstName: "Josiah",
+      middleName: "Quincy Jr",
+      surname: "",
+      given: "Josiah Quincy Jr.",
+    },
+    { name: "Josiah Carberry Jr.", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
+    { name: "Carberry Josiah Jr", firstName: "Josiah Jr", middleName: "", surname: "Carberry", given: "Josiah Jr" },
+    {
+      name: "Carberry Lane Josiah Quincy Jr",
+      firstName: "Josiah",
+      middleName: "Quincy Jr",
+      surname: "Carberry Lane",
+      given: "Josiah Quincy Jr",
+    },
+    { name: "Carberry Jr. Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
+  ])("keeps a suffix word inside its supplied part in $name", ({ name, given, ...parts }) => {
+    const roster = normalizeRoster(fromJson(toJson([createAuthor(name, parts)])).authors);
+    expect(roster[0]).toMatchObject(parts);
+    const author = roster[0];
+    if (author?.kind !== "person") throw new Error("expected person");
+    expect(suffixOf(author)).toBe("");
+    const xml = toJats4rXml(roster);
+    expect(xml).not.toContain("<suffix>");
+    expect(xml).toContain(`<given-names>${given}</given-names>`);
+    const [rebuilt] = normalizeRoster(fromJats4rXml(xml));
+    if (rebuilt?.kind !== "person") throw new Error("expected person");
+    expect(rebuilt.surname).toBe(parts.surname);
+    expect(givenNamesOf(rebuilt)).toBe(given);
+    expect(suffixOf(rebuilt)).toBe("");
+    const crossref = toCrossrefContributors(roster);
+    expect(crossref).not.toContain("<suffix>");
+    expect(fromCrossrefContributors(crossref)[0]?.name).toBe([given, parts.surname].filter(Boolean).join(" "));
+  });
+
   it("round-trips through the browser-facing parser", () => {
     const authors = parseAuthorText("Grace Hopper");
     const [grace] = authors;

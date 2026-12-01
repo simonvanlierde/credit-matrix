@@ -448,6 +448,18 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
   if (![firstName, middleName, surname].every((part) => typeof part === "string")) return undefined;
   // The word order below reads an inverted name with a suffix front to back, so it re-parses.
   if (splitCommaSuffix(name)[1]) return undefined;
+  const words = cleanNamePart(name).split(/\s+/).filter(Boolean);
+  const withoutSuffix = words.length > 1 && isSuffix(words.at(-1) ?? "") ? words.slice(0, -1).join(" ") : name;
+  return namePartsFit(name, author) || namePartsFit(withoutSuffix, author)
+    ? { firstName, middleName, surname }
+    : undefined;
+}
+
+/** Whether the supplied parts fit this display name without treating a final word as a separate suffix. */
+export function namePartsFit(
+  name: string,
+  { firstName, middleName, surname }: Pick<Person, "firstName" | "middleName" | "surname">,
+): boolean {
   const words = (text: string) => cleanNamePart(text).split(/\s+/).filter(Boolean);
   const opens = (whole: string[], part: string[]) => part.every((word, i) => whole[i] === word);
   const [named, first, middle, last] = [name, firstName, middleName, surname].map(words) as [
@@ -456,21 +468,17 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
     string[],
     string[],
   ];
-  // A suffix can follow a given-only or family-only name. Keep it when it belongs to a stored part.
-  const storedEnd = last.at(-1) ?? middle.at(-1) ?? first.at(-1);
-  const suffixed = named.length > 1 && isSuffix(named.at(-1) ?? "") && storedEnd !== named.at(-1);
-  const all = suffixed ? named.slice(0, -1) : named;
-  const between = all.slice(first.length, all.length - last.length);
+  const between = named.slice(first.length, named.length - last.length);
   const fits =
     first.length > 0 &&
-    first.length + last.length <= all.length &&
-    opens(all, first) &&
-    opens([...all].reverse(), [...last].reverse()) &&
+    first.length + last.length <= named.length &&
+    opens(named, first) &&
+    opens([...named].reverse(), [...last].reverse()) &&
     opens(between, middle) &&
     (last.length > 0 || between.length === middle.length);
-  const familyOnly = first.length === 0 && middle.length === 0 && all.join(" ") === last.join(" ");
+  const familyOnly = first.length === 0 && middle.length === 0 && named.join(" ") === last.join(" ");
   const familyFirst = first.length > 0 && last.length > 0 && named.join("") === [...last, ...first, ...middle].join("");
-  return fits || familyFirst || familyOnly ? { firstName, middleName, surname } : undefined;
+  return fits || familyFirst || familyOnly;
 }
 
 /**
