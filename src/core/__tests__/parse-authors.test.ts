@@ -476,20 +476,22 @@ describe("name parsing edge cases", () => {
     expect(parseNameParts("Grace  Ann Hopper")).toEqual({ firstName: "Grace", middleName: "Ann", surname: "Hopper" });
   });
 
-  it("reads run-together initials after an inverted surname", () => {
+  it("splits dotted initials and keeps other dotted words whole", () => {
     expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     expect(parseNameParts("Curie, M.S")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     // A dotted credential at the end stays one word, as before initials were split.
     expect(parseNameParts("Ada Lovelace M.D.").surname).toBe("MD");
     expect(parseNameParts("Ada Lovelace Ph.D.").surname).toBe("PhD");
     expect(parseNameParts("Ada Lovelace, M.D.").surname).toBe("MD");
-    // A trailing hyphen is no initial, and a dot splits any two words, not only initials.
+    // A trailing hyphen is no initial.
     expect(parseNameParts("Smith, J.-")).toEqual({ firstName: "Smith", middleName: "", surname: "J-" });
     expect(parseNameParts("St.Clair Patterson")).toEqual({
-      firstName: "St",
-      middleName: "Clair",
+      firstName: "StClair",
+      middleName: "",
       surname: "Patterson",
     });
+    expect(parseNameParts("Jane St.John Jr.")).toEqual({ firstName: "Jane", middleName: "", surname: "StJohn" });
+    expect(parseNameParts("J.R.R. Tolkien")).toEqual({ firstName: "J", middleName: "R", surname: "Tolkien" });
     expect(parseNameParts("Sartre, J.-P.")).toEqual({ firstName: "J-P", middleName: "", surname: "Sartre" });
     expect(splitNameList("Curie, M.S., Hopper, G.B.")).toEqual(["Curie, M.S.", "Hopper, G.B."]);
     const [curie] = normalizeRoster(parseAuthorText("Curie, M.S."));

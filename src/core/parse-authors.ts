@@ -614,7 +614,10 @@ function isGivenNamePart(text: string): boolean {
 
 /** The words of a name part, cleaned, with run-together initials apart ("F.R." is "F", "R"). */
 export function nameWords(text: string): string[] {
-  return cleanNamePart(text.replace(/\.(\p{L})/gu, ". $1"))
+  const dottedInitials = /^(?:\p{L}\p{M}*\.-?)+\p{L}\p{M}*\.?,?$/u;
+  return cleanNamePart(
+    text.replace(/\S+/gu, (word) => (dottedInitials.test(word) ? word.replace(/\.(\p{L})/gu, ". $1") : word)),
+  )
     .split(/\s+/)
     .filter(Boolean);
 }

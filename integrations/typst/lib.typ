@@ -49,7 +49,14 @@
 #let _is-suffix(word) = _fold(word).replace(regex("\.$"), "") in _data.suffixes
 #let _clean(text) = text.replace(regex("[^\p{L}\p{M}'’ʼ\-\s・·\x{200C}\x{200D}]"), "").trim()
 // core's nameWords: run-together initials apart ("F.R." is "F", "R").
-#let _name-words(text) = _words(_clean(text.replace(regex("\.(\p{L})"), m => ". " + m.captures.at(0))))
+#let _name-words(text) = {
+  let dotted-initials = regex("^(?:\p{L}\p{M}*\.-?)+\p{L}\p{M}*\.?,?$")
+  let split = text.replace(regex("\S+"), m => {
+    let word = m.text
+    if word.match(dotted-initials) == none { word } else { word.replace(regex("\.(\p{L})"), dot => ". " + dot.captures.at(0)) }
+  })
+  _words(_clean(split))
+}
 #let _surname-core(surname) = {
   let words = _words(surname)
   let start = words.position(w => not _is-particle(w))

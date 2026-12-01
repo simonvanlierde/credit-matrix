@@ -329,6 +329,7 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "Ada Lovelace Ph.D.",
       "J.R.R.",
       "St.Clair Patterson",
+      "Jane St.John Jr.",
       "Sartre, J.-P.",
       "J.R.R. Tolkien",
       "Darwin, Charles, Jr.",
