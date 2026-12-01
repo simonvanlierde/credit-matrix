@@ -199,10 +199,10 @@ dataset to `data/export/<snapshot>/`:
   lacks one. If the rows come from different caches, or none has a fingerprint, export asks you to
   rerun `census openalex --all` with the full cache. When the file contains rows, `meta.json`
   records the cache's oldest fetch date, request count and SHA-256 (`openalex_roles_*`).
-- `articles.parquet` has a `reader` column (`tags`, `rules`, `encoder` or null) saying who read an
+- `articles.parquet` has a `reader` column (`text`, `tags`, `rules`, `encoder` or null) saying who read an
   article's roles.
 - `statements.parquet`: the verbatim statement text of CC BY and CC0 articles only, each with its
-  licence and style, under CC BY 4.0. The text names authors as the source does.
+  source licence and style. The text names authors as the source does.
 - `meta.json`: dataset and file-schema versions, export date, code commit and hashes, whether the
   run was complete, counts, licences per file, and the pins from `meta`.
 - `README.md`: a column table for each file, the licences, and how to ask for an ORCID's removal.
