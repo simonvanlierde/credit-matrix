@@ -54,9 +54,11 @@ parser reads: front matter, back matter without references, and the body section
 can pick. It keeps a copy only when it parses to the same rows as its original, and lists each copy in
 `data/bulk-trim/trimmed.csv` with its original's size and sha256, so `census bulk --cache data/bulk-trim`
 and `census release --cache data/bulk-trim` (with or without `--verify`) still check the pinned originals. It never writes to
-`data/bulk/`. After a parser change, rerun it: it parses each copy again beside its original and adds
-the parser to `trimmed.csv`, and `census bulk` warns about copies the current parser never matched. A
-parser that reads more of the body needs the originals, and Europe PMC keeps no old files.
+`data/bulk/`. A rerun checks the requested snapshot's pins and rebuilds missing or damaged copies
+from the pinned originals. If `census bulk` fills in a missing copy with the exact original, the cache
+can hold both kinds of file. After a parser change, rerun `census trim`. It parses each copy again
+beside its original and adds the parser to `trimmed.csv`. `census bulk` warns about copies the current
+parser never matched. A parser that reads more of the body needs the originals, and Europe PMC keeps no old files.
 
 ### Interrupted or changed parser
 

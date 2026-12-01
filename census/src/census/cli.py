@@ -149,7 +149,7 @@ def cmd_bulk(args: argparse.Namespace) -> None:
         # replace files, and the hashes written at the end show which content was read.
         files = bulk.list_files()
         _write_files(pin_file, files)
-    for tmp in args.cache.glob("*.tmp"):  # half downloads of a killed run
+    for tmp in args.cache.glob("*.xml.gz.*.tmp"):  # half downloads of a killed run
         tmp.unlink(missing_ok=True)
     source = bulk.BulkSource(files, args.cache)
     if unchecked := [u for u, row in source.trimmed.items() if store.PARSER_VERSION not in row["parser"].split()]:
@@ -179,8 +179,23 @@ def cmd_trim(args: argparse.Namespace) -> None:
     if args.out.resolve() == args.cache.resolve():
         raise Failure("--out must be a new directory: trim never writes into the cache it reads")
     args.out.mkdir(parents=True, exist_ok=True)
-    done = trim.manifest(args.out)
-    todo = sorted(u for u in pinned if u not in done or not (args.out / u).exists())
+    with trim.output_lock(args.out):
+        _trim_snapshot(args, pinned)
+
+
+def _trim_snapshot(args: argparse.Namespace, pinned: dict[str, str]) -> None:
+    rows = trim.manifest(args.out)
+    ready = set()
+    for unit, digest in pinned.items():
+        path = args.out / unit
+        if (
+            (row := rows.get(unit)) is not None
+            and row["sha256"] == digest
+            and path.is_file()
+            and trim.sha256(path) == row["trimmed_sha256"]
+        ):
+            ready.add(unit)
+    todo = sorted(pinned.keys() - ready)
     if missing := [u for u in todo if not (args.cache / u).exists()]:
         raise Failure(f"{len(missing)} pinned files are not in {args.cache}, e.g. {missing[0]}")
     failed = 0
@@ -191,15 +206,17 @@ def cmd_trim(args: argparse.Namespace) -> None:
                 failed += 1
                 print(row, file=sys.stderr, flush=True)
                 continue
-            trim.append(args.out, row)
+            unit = row["unit"]
+            rows[unit] = row
+            ready.add(unit)
+            trim.write_manifest(args.out, rows)
             print(
                 f"{n}/{len(todo)} {row['unit']}: {int(row['bytes']):,} -> {int(row['trimmed_bytes']):,} bytes",
                 flush=True,
             )
         # A copy made under an older parser is parsed again beside its original, and the manifest lists
         # each parser it matched under; `census bulk` warns about a copy this parser never matched.
-        rows = trim.manifest(args.out)
-        stale = [r for r in rows.values() if store.PARSER_VERSION not in r["parser"].split()]
+        stale = [rows[u] for u in sorted(ready) if store.PARSER_VERSION not in rows[u]["parser"].split()]
         jobs = [(args.cache / r["unit"], args.out / r["unit"], r) for r in stale]
         for n, row in enumerate(pool.map(_recheck_one, jobs), 1):
             if isinstance(row, str):
@@ -207,10 +224,11 @@ def cmd_trim(args: argparse.Namespace) -> None:
                 print(row, file=sys.stderr, flush=True)
                 continue
             rows[row["unit"]] = row
-            _write_trimmed(args.out, rows)
+            trim.write_manifest(args.out, rows)
             print(f"{n}/{len(jobs)} {row['unit']}: parses as its original under {store.PARSER_VERSION}", flush=True)
-    full, small = sum(int(r["bytes"]) for r in rows.values()), sum(int(r["trimmed_bytes"]) for r in rows.values())
-    print(f"{len(rows)}/{len(pinned)} files trimmed in {args.out}: {full / 1e9:.1f} GB -> {small / 1e9:.1f} GB")
+    full = sum(int(rows[u]["bytes"]) for u in ready)
+    small = sum(int(rows[u]["trimmed_bytes"]) for u in ready)
+    print(f"{len(ready)}/{len(pinned)} files trimmed in {args.out}: {full / 1e9:.1f} GB -> {small / 1e9:.1f} GB")
     if failed:
         raise Unfinished(f"{failed} files failed; see above. The originals stay the cache for those.")
 
@@ -229,21 +247,15 @@ def _recheck_one(job: tuple[Path, Path, dict[str, str]]) -> dict[str, str] | str
     same rows; otherwise what went wrong."""
     src, copy, row = job
     try:
-        if (digest := trim.original(src, {})[1]) != row["sha256"]:
+        if (digest := trim.sha256(src)) != row["sha256"]:
             raise ValueError(f"the original hashes to {digest}, not the {row['sha256']} in {trim.MANIFEST}")
-        trim.original(copy, {copy.name: row})
+        if (digest := trim.sha256(copy)) != row["trimmed_sha256"]:
+            raise ValueError(f"the copy hashes to {digest}, not the {row['trimmed_sha256']} in {trim.MANIFEST}")
         if parse_file(src, src.name) != parse_file(copy, src.name):
             raise ValueError(f"the copy parses differently from its original under parser {store.PARSER_VERSION}")
     except Exception as error:
         return f"{src.name}: {type(error).__name__}: {error}"
     return {**row, "parser": f"{row['parser']} {store.PARSER_VERSION}"}
-
-
-def _write_trimmed(cache: Path, rows: dict[str, dict[str, str]]) -> None:
-    with net.replacing(cache / trim.MANIFEST) as tmp, tmp.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=trim.FIELDS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows.values())
 
 
 def _write_files(path: Path, files: list[dict[str, str]]) -> None:

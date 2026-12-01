@@ -76,7 +76,7 @@ def test_trim_keeps_what_the_parser_reads_and_answers_for_the_original(setup):
     found, record = bulk.BulkSource([{"unit": UNIT, "sha256": digest}], out).read(UNIT)
     assert (found, record["finished"]) == ([], False) and "not the" in record["error"]
     with pytest.raises(ValueError, match="trimmed copy hashes to"):
-        trim.original(out / UNIT, trim.manifest(out))
+        trim.fingerprints(out / UNIT, trim.manifest(out))
 
 
 def test_trim_refuses_a_copy_that_parses_differently(setup, monkeypatch, capsys):
@@ -91,14 +91,14 @@ def test_trim_refuses_a_copy_that_parses_differently(setup, monkeypatch, capsys)
     monkeypatch.setattr(trim, "trim_article", too_much)
     assert cli.main(args) == 2
     assert "differing: ['PMC1', 'PMC2']" in capsys.readouterr().err
-    assert list(out.iterdir()) == []
+    assert sorted(p.name for p in out.iterdir()) == [".trim.lock"]
 
 
 def test_trim_refuses_a_file_that_is_not_the_pinned_one(setup, capsys):
     cache, out, _, _, args = setup
     (cache / UNIT).write_bytes(gzip.compress(b"<articles/>"))
     assert cli.main(args) == 2
-    assert "is not the pinned" in capsys.readouterr().err and list(out.iterdir()) == []
+    assert "is not the pinned" in capsys.readouterr().err and sorted(p.name for p in out.iterdir()) == [".trim.lock"]
 
 
 def test_trim_never_writes_into_its_cache(setup):
@@ -124,3 +124,60 @@ def test_a_new_parser_rechecks_the_copies_and_bulk_warns_about_unchecked_ones(se
     assert trim.manifest(out)[UNIT]["parser"] == f"{first} next"
     assert cli.main([*bulk_args, "--processes", "0", "--fresh"]) == 0
     assert "warning" not in capsys.readouterr().err and digest in pin.read_text()
+
+
+@pytest.mark.parametrize("changed", ["copy", "pin"])
+def test_trim_rebuilds_invalid_copies_on_rerun(setup, changed):
+    cache, out, body, digest, args = setup
+    assert cli.main(args) == 0
+    if changed == "copy":
+        (out / UNIT).write_bytes(b"damaged")
+    else:
+        body = gzip.compress(gzip.decompress(body).replace(b">PMC3<", b">PMC4<"))
+        (cache / UNIT).write_bytes(body)
+        digest = hashlib.sha256(body).hexdigest()
+        pin = cli.SNAPSHOTS / "new.files.csv"
+        pin.write_text(f"unit,listed_date,sha256\n{UNIT},2026-10-10 04:02,{digest}\n")
+        args += ["--snapshot", "new"]
+
+    assert cli.main(args) == 0
+    found, record = bulk.BulkSource([{"unit": UNIT, "sha256": digest}], out).read(UNIT)
+    assert record["finished"], record.get("error")
+    assert found == rows.parse_file(cache / UNIT, UNIT)
+    [row] = trim.manifest(out).values()
+    assert row["sha256"] == digest
+    assert (out / trim.MANIFEST).read_text().count(UNIT) == 1
+
+
+@pytest.mark.parametrize("new_snapshot", [False, True])
+def test_bulk_can_redownload_a_missing_trimmed_copy_as_the_original(setup, new_snapshot):
+    _, out, body, digest, args = setup
+    assert cli.main(args) == 0
+    (out / UNIT).unlink()
+    if new_snapshot:
+        body = gzip.compress(gzip.decompress(body).replace(b">PMC3<", b">PMC4<"))
+        digest = hashlib.sha256(body).hexdigest()
+
+    def download(_url, path):
+        path.write_bytes(body)
+
+    source = bulk.BulkSource([{"unit": UNIT, "sha256": digest}], out, download=download)
+    for _ in range(2):
+        found, record = source.read(UNIT)
+        assert record["finished"], record.get("error")
+        assert (len(found), record["sha256"], record["size"]) == (3, digest, len(body))
+
+
+def test_trim_refuses_a_second_writer_for_the_same_output(setup, monkeypatch, capsys):
+    _, out, _, _, args = setup
+    trim_unit = trim.trim_unit
+
+    def concurrent_trim(*job):
+        monkeypatch.setattr(trim, "trim_unit", trim_unit)
+        assert cli.main(args) == 1
+        assert "another census trim is already running" in capsys.readouterr().err
+        return trim_unit(*job)
+
+    monkeypatch.setattr(trim, "trim_unit", concurrent_trim)
+    assert cli.main(args) == 0
+    assert list(trim.manifest(out)) == [UNIT]

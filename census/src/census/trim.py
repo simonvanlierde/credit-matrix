@@ -14,11 +14,15 @@ the trimmed cache still answers for the pinned originals.
 import csv
 import gzip
 import hashlib
+import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 from lxml import etree
 
 from census.jats import _CANDIDATE_TAGS, _CON_ID_RE, _TITLE_WORD_RE
+from census.net import replacing
 from census.rows import parse_file
 from census.store import PARSER_VERSION
 
@@ -90,7 +94,7 @@ def trim_file(src: Path, dest: Path) -> None:
         out.write(b"</articles>")
 
 
-def _sha256(path: Path) -> str:
+def sha256(path: Path) -> str:
     with path.open("rb") as fh:
         return hashlib.file_digest(fh, "sha256").hexdigest()
 
@@ -99,9 +103,9 @@ def trim_unit(src: Path, out: Path, pinned: str) -> dict[str, str]:
     """Trim `src` into `out` and return its manifest row. Raises ValueError, leaving nothing in `out`, when
     `src` is not the pinned file or the copy parses to other rows than the original."""
     unit = src.name
-    if (digest := _sha256(src)) != pinned:
+    if (digest := sha256(src)) != pinned:
         raise ValueError(f"sha256 {digest} is not the pinned {pinned}")
-    tmp = out / f"{unit}.tmp"
+    tmp = out / f".{unit}.part"
     try:
         trim_file(src, tmp)
         full, trimmed = parse_file(src, unit), parse_file(tmp, unit)
@@ -116,7 +120,7 @@ def trim_unit(src: Path, out: Path, pinned: str) -> dict[str, str]:
         "bytes": str(src.stat().st_size),
         "sha256": digest,
         "trimmed_bytes": str((out / unit).stat().st_size),
-        "trimmed_sha256": _sha256(out / unit),
+        "trimmed_sha256": sha256(out / unit),
         "trim_code": TRIM_CODE,
         "parser": PARSER_VERSION,
     }
@@ -131,22 +135,39 @@ def manifest(cache: Path) -> dict[str, dict[str, str]]:
         return {row["unit"]: row for row in csv.DictReader(fh)}
 
 
-def append(cache: Path, row: dict[str, str]) -> None:
-    path = cache / MANIFEST
-    new = not path.exists()
-    with path.open("a", newline="", encoding="utf-8") as fh:
+@contextmanager
+def output_lock(out: Path) -> Generator[None]:
+    """Hold the lock across both copy writes and manifest updates."""
+    with (out / ".trim.lock").open("a+b") as lock:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError) as error:
+            raise ValueError(f"another census trim is already running in {out}") from error
+        yield
+
+
+def write_manifest(cache: Path, rows: dict[str, dict[str, str]]) -> None:
+    with replacing(cache / MANIFEST) as tmp, tmp.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=FIELDS, lineterminator="\n")
-        if new:
-            writer.writeheader()
-        writer.writerow(row)
+        writer.writeheader()
+        writer.writerows(rows.values())
 
 
-def original(path: Path, trimmed: dict[str, dict[str, str]]) -> tuple[int, str]:
-    """Size and sha256 of the original bulk file that `path` stands for: the file itself, or the original
-    of a trimmed copy. Raises ValueError for a trimmed copy that no longer matches the manifest."""
-    digest = _sha256(path)
-    if (row := trimmed.get(path.name)) is None:
-        return path.stat().st_size, digest
+def fingerprints(path: Path, trimmed: dict[str, dict[str, str]], pinned: str | None = None) -> tuple[int, str, str]:
+    """Original size, original SHA-256, and on-disk SHA-256. A downloaded original may stand in
+    for a missing copy. Other bytes must match the trim manifest when it lists the unit.
+    """
+    digest = sha256(path)
+    row = trimmed.get(path.name)
+    if row is None or digest in (pinned, row["sha256"]):
+        return path.stat().st_size, digest, digest
     if digest != row["trimmed_sha256"]:
         raise ValueError(f"trimmed copy hashes to {digest}, not the {row['trimmed_sha256']} in {MANIFEST}")
-    return int(row["bytes"]), row["sha256"]
+    return int(row["bytes"]), row["sha256"], digest

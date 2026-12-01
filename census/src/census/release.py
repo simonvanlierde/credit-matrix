@@ -86,10 +86,11 @@ def release(
         path = cache / unit
         if not path.is_file():
             raise ValueError(f"{unit} is not in {cache}")
-        if (seen := trim.original(path, trimmed)[1]) != digest:
+        _, seen, on_disk = trim.fingerprints(path, trimmed, digest)
+        if seen != digest:
             raise ValueError(f"{unit} hashes to {seen}, not the {digest} in the database")
         # A trimmed copy is recorded as is: the release names no restricted file's hash outside inputs.csv.
-        sl.record(source, path, raw=raw, log=log)
+        sl.record({**source, "sha256": on_disk}, path, raw=raw, log=log)
     for source in outputs:
         sl.record(source, stage / Path(source["url"]).name, raw=raw, log=log)
     sources = inputs + outputs
@@ -153,7 +154,7 @@ def verify(out: Path, cache: Path) -> list[str]:
                 problems.append(f"{row['unit']}: not in {cache}")
                 continue
             try:
-                _, digest = trim.original(path, trimmed)
+                _, digest, _ = trim.fingerprints(path, trimmed, row["sha256"])
             except ValueError as error:
                 problems.append(f"{row['unit']}: {error}")
                 continue

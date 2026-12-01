@@ -15,7 +15,7 @@ from lxml import etree
 from census.net import download, get
 from census.rows import Rows, parse_file
 from census.store import Unit
-from census.trim import manifest, original
+from census.trim import fingerprints, manifest
 
 BASE = "https://ftp.ebi.ac.uk/pub/databases/pmc/oa/"
 _ENTRY_RE = re.compile(r'href="(PMC\d+_PMC\d+\.xml\.gz)".*?(\d{4}-\d\d-\d\d \d\d:\d\d)')
@@ -54,12 +54,13 @@ class BulkSource:
             if not path.exists():
                 self.cache.mkdir(parents=True, exist_ok=True)
                 self.download(self.base + unit, path)
+            pinned = self.pinned.get(unit)
             try:
-                size, digest = original(path, self.trimmed)  # a trimmed copy answers for its original
+                size, digest, _ = fingerprints(path, self.trimmed, pinned)
             except ValueError as error:
                 return [], {**record, "error": str(error)}
             record |= {"size": size, "sha256": digest}
-            if (pinned := self.pinned.get(unit)) and digest != pinned:
+            if pinned and digest != pinned:
                 # Europe PMC replaced the file since the snapshot pinned it: reading it would mix content.
                 return [], {**record, "error": f"sha256 {digest} is not the pinned {pinned}"}
             rows = parse_file(path, unit)
