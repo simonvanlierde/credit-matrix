@@ -46,6 +46,16 @@
       "statement": "All authors: validation. All other authors and YY: original draft. AB: writing review editing.",
       "expected": [[0, "validation"], [0, "writing-review-editing"], [1, "validation"], [2, "validation"]],
       "expected_unresolved": ["YY"]
+    },
+    {
+      "statement": "Original draft preparation. Conceptualization, ZZ; writing, AB.",
+      "expected": [[0, "writing-review-editing"]],
+      "expected_unresolved": ["ZZ"]
+    },
+    {
+      "statement": "Writing\u001creview editing: AB.",
+      "expected": [[0, "writing-original-draft"], [0, "writing-review-editing"]],
+      "expected_unresolved": []
     }
   ]
 }

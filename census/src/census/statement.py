@@ -435,7 +435,14 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
     text = original
     parsed = Parsed()
     mentions: list[tuple[int, int, str, int | str]] = [
-        (s, e, "R", _EITHER if slug == "writing-review-editing" and _EITHER_RE.match(text, s) else slug)
+        (
+            s,
+            e,
+            "R",
+            _EITHER
+            if slug == "writing-review-editing" and e - s > len(_EITHER) and _EITHER_RE.match(text, s)
+            else slug,
+        )
         for s, e, slug in find_roles(text)
     ]
     # Mask roles so their capitals ("Writing") are not read as initials.

@@ -425,6 +425,14 @@ describe("clause ends and initials", () => {
     expect(pairsOf("Conceptualization [lead]. AP: Software.", AUTHORS)).toEqual([[0, "software"]]);
   });
 
+  it("lists each writing role once for an unresolved token named twice", () => {
+    const { unmatched } = parseStatement(
+      "Writing, review, and editing, YY; writing - review & editing, YY; conceptualization, A.P.",
+      AUTHORS,
+    );
+    expect(unmatched.map((u) => u.roles)).toEqual([["Writing – original draft", "Writing – review & editing"]]);
+  });
+
   it("reads a full name in brackets after equal initials as the author", () => {
     const authors = [author("Gabriella", "Marsala"), author("Giovanni", "Messina"), author("Rita", "Pace")];
     const text = "Conceptualization, G.M. (Giovanni Messina) and R.P.; software, G.M. (Gabriella Marsala).";

@@ -727,7 +727,12 @@ export function parseStatement(statement: string, authorList: readonly Statement
   };
   let mentions: Mention[] = findRoles(text).map(([s, e, slug]) => {
     EITHER_RE.lastIndex = s;
-    return [s, e, "R", slug === "writing-review-editing" && EITHER_RE.test(text) ? EITHER : slug];
+    return [
+      s,
+      e,
+      "R",
+      slug === "writing-review-editing" && e - s > EITHER.length && EITHER_RE.test(text) ? EITHER : slug,
+    ];
   });
   const hasEither = mentions.some((m) => m[3] === EITHER);
   // Mask roles so their capitals ("Writing") are not read as initials.
