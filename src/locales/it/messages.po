@@ -1088,7 +1088,7 @@ msgid "normsCoverage"
 msgstr "{articles, number} articoli di ricerca ad accesso aperto in <name>{field}</name> con ruoli CRediT, dai file di Europe PMC del {date}. Si contano gli autori con almeno un ruolo."
 
 msgid "normsChecked"
-msgstr "I ruoli sono stati letti automaticamente. Una persona ha controllato {articles, number} articoli scelti a caso rispetto alle dichiarazioni che pubblicano: tutti i ruoli erano giusti nel {exact} di essi, ponderato per quanto è comune ogni tipo di dichiarazione."
+msgstr "I ruoli sono stati letti automaticamente. Una persona ha controllato {articles, number} articoli scelti a caso rispetto alle dichiarazioni che pubblicano: la quota di articoli con tutti i ruoli giusti è {exact}, ponderata per quanto è comune ogni tipo di dichiarazione."
 
 msgid "normsYourPosition"
 msgstr "La tua posizione in questa bozza: {position, select, single {autore unico} first {primo autore} middle {autore intermedio} other {ultimo autore}}."

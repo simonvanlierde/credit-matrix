@@ -93,7 +93,8 @@ journal matched no OpenAlex source. Fields are per journal, not per article.
 
 - `text`: a rule parser read the statement a tagged article (`jats4r`, `plos_uri`) prints. Where a
   publisher's tags and its printed statement disagree, the printed text is what readers see, and in
-  blind checks the tags were the wrong side more often.
+  blind checks the parser's reading, with the tags kept where it finds fewer authors, was right more
+  often than the tags.
 - `tags`: the publisher's own tags (`jats4r`, `plos_uri`), for a tagged article that prints no
   statement, or whose statement the parser read for fewer authors than the tags name.
 - `rules`: a rule parser read the per-author text (`contrib_text`).

@@ -141,9 +141,10 @@ first reading (tags or rules), which the tag agreement scores and the label scor
 Tagged articles read the printed statement because the tags and the statement often disagree, and
 readers see the statement. Among tagged articles whose statement the parser read, the two differ in
 62% of `jats4r` articles (75% at MDPI, 15% at Frontiers) and 18% of `plos_uri` ones. A language
-model compared both readings with the printed text on samples of these disagreements, without
-knowing which side was the tags: an earlier sample of 29, almost all MDPI, and two of 30 drawn with
-seed 20261202 (sheets, key and verdicts in `data/labels/printed-reader/`):
+model compared both readings with the printed text on samples of these disagreements, shown as
+unlabelled sides A and B: an earlier sample of 29, almost all MDPI, where A was always the tags (not
+the 20 MDPI disagreements under Validation), and two of 30 drawn with seed 20261202, where the side
+was random (sheets, key and verdicts in `data/labels/printed-reader/`):
 
 | Sample | Tags right | Parser right | Parser, else tags when it finds fewer authors |
 | --- | --- | --- | --- |
@@ -243,10 +244,14 @@ articles with roles and a field, and only authors with at least one role, so an 
 initials the parser could not resolve does not count as holding none. Fields with fewer than 1,000
 such articles are left out (`--min-articles`), and a position with fewer than 50 authors in a field gets no shares. The file
 names the snapshot, dataset version, code commit and the date of the newest bulk file. With
-`--labelled data/labels/oa-2026-11-human-a.csv` it also holds the share of that hand check's
-articles the census reads exactly right, weighted by its key, and how many articles it has (see
-Human check). It holds no names and no per-article rows. Rerun it after `fields` and commit the
-file.
+`--labelled` it also holds the share of a hand check's articles the census reads exactly right,
+weighted by the key beside the label file, and how many articles it has (see Human check). Without
+it the app shows no accuracy note. It holds no names and no per-article rows. Rerun it after
+`fields` and commit the file:
+
+```sh
+uv run census norms --labelled data/labels/oa-2026-11-human-a.csv
+```
 
 ## Measuring accuracy
 

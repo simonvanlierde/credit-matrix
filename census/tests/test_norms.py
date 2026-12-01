@@ -61,11 +61,14 @@ def test_norms_hand_check_is_the_weighted_share_exactly_right(db, tmp_path):
         "pmcid,authors,text,gold,notes\n"
         'P1,,,"1: conceptualization, writing - original draft; 2: investigation; 3: supervision, conceptualization",\n'
         "P2,,,1: software; 1: validation,\n"
+        "P5,,,1: software,\n"
     )
-    (tmp_path / "check-key.csv").write_text("pmcid,publisher,weight\nP1,A,3\nP2,B,1\n")
+    with pytest.raises(ValueError, match="no key"):
+        norms.build(con, "snap", min_articles=1, labelled=labelled)
+    (tmp_path / "check-key.csv").write_text("pmcid,publisher,weight\nP1,A,3\nP2,B,1\nP5,C,1\n")
     data = norms.build(con, "snap", min_articles=1, labelled=labelled)
-    # P1 is right and weighs 3; P2 misses validation and weighs 1.
-    assert data["checked_exact"] == 0.75 and data["checked_articles"] == 2
+    # P1 is right and weighs 3; P2 misses validation and P5 has no census roles, 1 each.
+    assert data["checked_exact"] == 0.6 and data["checked_articles"] == 3
 
 
 def test_norms_thresholds(db):
@@ -79,10 +82,14 @@ def test_norms_thresholds(db):
 def test_norms_cli(db, tmp_path, capsys):
     path, con = db
     con.close()
-    out = tmp_path / "norms.json"
-    assert cli.main(["norms", "--db", str(path), "--min-articles", "1", "--out", str(out)]) == 0
+    out, labelled = tmp_path / "norms.json", tmp_path / "check.csv"
+    labelled.write_text("pmcid,authors,text,gold,notes\nP2,,,1: software,\n")
+    (tmp_path / "check-key.csv").write_text("pmcid,publisher,weight\nP2,A,1\n")
+    argv = ["norms", "--db", str(path), "--min-articles", "1", "--out", str(out), "--labelled", str(labelled)]
+    assert cli.main(argv) == 0
     data = json.loads(out.read_text())
     assert data["snapshot"] == "oa-2026-10" and "Ecology" in data["fields"]
+    assert data["checked_exact"] == 1.0 and data["checked_articles"] == 1
     assert "1 fields" in capsys.readouterr().out
     # No names or per-article ids reach the file.
     assert "P1" not in out.read_text()

@@ -114,7 +114,7 @@ describe("NormsPanel", () => {
     expect(screen.getByText("Your position in this draft: last author.")).toBeTruthy();
     // The hand check from the file, as a whole percent.
     expect(screen.getByText(/A person checked/).textContent).toContain(
-      `right in ${Math.round((NORMS.checked_exact ?? 0) * 100)}% of them`,
+      `right in ${new Intl.NumberFormat("en", { style: "percent" }).format(NORMS.checked_exact ?? 0)} of them`,
     );
     const articles = (NORMS.fields[field]?.articles ?? 0).toLocaleString("en");
     const coverage = screen.getByText(new RegExp(`^${articles} open-access research articles`));

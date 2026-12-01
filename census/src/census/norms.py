@@ -62,7 +62,10 @@ FROM authors GROUP BY field, position
 
 def checked(con: duckdb.DuckDBPyConnection, path: Path) -> tuple[float | None, int]:
     """The weighted share of hand-labelled articles whose census roles are all right, and how many
-    articles were labelled. `path` is a label CSV with its key beside it (README "Human check")."""
+    articles were labelled. `path` is a label CSV with its key beside it (README "Human check").
+    Raises ValueError without the key: every row would weigh 1, and the share would not be weighted."""
+    if not (key := labels.key_path(path)).exists():
+        raise ValueError(f"{key}: no key beside {path.name}, so the share cannot be weighted")
     ids = [r["pmcid"] for r in labels.read_rows(path)]
     predicted: dict[str, set[tuple[int, str]]] = {}
     for pmcid, position, role in con.execute(
