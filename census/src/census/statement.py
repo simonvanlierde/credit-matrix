@@ -85,16 +85,16 @@ def _initials_re(maximum: int) -> re.Pattern[str]:
 # remaining authors"), and so is "the other authors": read as mentions, they would hand the roles nearby to
 # everyone else.
 _ALL_RE = re.compile(
-    r"\ball (?:(?:of )?the )?(?:(other|remaining) )?authors\b"
-    r"|(?:^|(?<=[,;:.])|(?<=[,;:.] ))((?:the )?remaining authors)\b"
-    r"|\b((?:the )?remaining authors)(?=\s*:)",
+    r"\ball (?:(?:of )?the )?(?:(other|remaining) )?(?:co(?: - | )?)?authors\b"
+    r"|(?:^|(?<=[,;:.])|(?<=[,;:.] ))((?:the )?remaining (?:co(?: - | )?)?authors)\b"
+    r"|\b((?:the )?remaining (?:co(?: - | )?)?authors)(?=\s*:)",
     re.IGNORECASE,
 )
 # The closing "All authors read and approved the manuscript." is not a role assignment, nor is "The remaining
 # authors read and approved it". "All authors contributed to the investigation" is, so only approval wording
 # is dropped.
 _APPROVAL_RE = re.compile(
-    r"\b(?:all (?:(?:of )?the )?(?:remaining )?|(?:the )?remaining )authors (?:have |has )?"
+    r"\b(?:all (?:(?:of )?the )?(?:remaining )?|(?:the )?remaining )(?:co(?: - | )?)?authors (?:have |has )?"
     r"(?:read|approved|agreed|critically reviewed|reviewed and approved|gave)"
     r"[^;]*?(?:\.(?=\s|$)|;|$)",
     re.IGNORECASE,

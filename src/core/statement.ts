@@ -206,9 +206,9 @@ function initialsRegex(maximum: number): { scan: RegExp; whole: RegExp } {
 // everyone else.
 const ALL_RE = new RegExp(
   dotlessI(
-    `(?<!${W})all (?:(?:of )?the )?(?:(other|remaining) )?authors(?!${W})` +
-      `|(?:^|(?<=[,;:.] ?))((?:the )?remaining authors)(?!${W})` +
-      String.raw`|(?<!${W})((?:the )?remaining authors)(?=\s*:)`,
+    `(?<!${W})all (?:(?:of )?the )?(?:(other|remaining) )?(?:co(?: - | )?)?authors(?!${W})` +
+      `|(?:^|(?<=[,;:.] ?))((?:the )?remaining (?:co(?: - | )?)?authors)(?!${W})` +
+      String.raw`|(?<!${W})((?:the )?remaining (?:co(?: - | )?)?authors)(?=\s*:)`,
   ),
   "giu",
 );
@@ -217,7 +217,7 @@ const ALL_RE = new RegExp(
 // is dropped.
 const APPROVAL_RE = new RegExp(
   dotlessI(
-    `(?<!${W})(?:all (?:(?:of )?the )?(?:remaining )?|(?:the )?remaining )authors (?:have |has )?` +
+    `(?<!${W})(?:all (?:(?:of )?the )?(?:remaining )?|(?:the )?remaining )(?:co(?: - | )?)?authors (?:have |has )?` +
       "(?:read|approved|agreed|critically reviewed|reviewed and approved|gave)" +
       String.raw`[^;]*?(?:\.(?=\s|$)|;|$)`,
   ),

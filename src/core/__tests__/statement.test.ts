@@ -1778,3 +1778,28 @@ it("preserves the compact bound for undotted hyphen tokens", () => {
   ];
   expect(run("EOA-SEL-GG: software.", authors)).toEqual({ pairs: [[3, "software"]], unresolved: ["EOA - SEL"] });
 });
+
+describe.each(["authors", "coauthors", "co-authors", "co authors", "co‑authors"])("collective wording: %s", (group) => {
+  it.each([
+    "All {group}: validation.",
+    "Writing - review and editing: all {group}.",
+    "A.B.: software. All other {group}: validation.",
+    "A.B.: software. All remaining {group}: validation.",
+    "A.B.: software. The remaining {group}: validation.",
+    "A.B.: software. All other {group} (C.D.): review and editing.",
+    "All other {group}, A.B. excepted, did validation.",
+    "Software: A.B.; validation: all other {group}, C.D. excluded.",
+    "All {group}: software. All other {group}: validation.",
+    "Formal analysis: A.B., with feedback from the other {group}.",
+    "Formal analysis: A.B., with feedback from the remaining {group}.",
+    "A.B.: software. All {group} have read and approved the final manuscript, including its original draft.",
+    "A.B.: software. The remaining {group} have read and approved the final manuscript, including its original draft.",
+    "A.B.: software. All {group} contributed to the investigation.",
+    "All {group}: software. They performed validation.",
+    "All {group} did not contribute to validation.",
+  ])("%s", (template) => {
+    expect(run(template.replaceAll("{group}", group), THREE)).toEqual(
+      run(template.replaceAll("{group}", "authors"), THREE),
+    );
+  });
+});

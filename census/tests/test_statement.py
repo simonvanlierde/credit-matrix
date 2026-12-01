@@ -865,3 +865,32 @@ def test_long_runs_of_dots_and_brackets_parse_quickly():
     start = time.perf_counter()
     parse_statement("A. " * 5000 + ". (" * 5000, authors)
     assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize("group", ["authors", "coauthors", "co-authors", "co authors", "co‑authors"])
+@pytest.mark.parametrize(
+    "template",
+    [
+        "All {group}: validation.",
+        "Writing - review and editing: all {group}.",
+        "A.B.: software. All other {group}: validation.",
+        "A.B.: software. All remaining {group}: validation.",
+        "A.B.: software. The remaining {group}: validation.",
+        "A.B.: software. All other {group} (C.D.): review and editing.",
+        "All other {group}, A.B. excepted, did validation.",
+        "Software: A.B.; validation: all other {group}, C.D. excluded.",
+        "All {group}: software. All other {group}: validation.",
+        "Formal analysis: A.B., with feedback from the other {group}.",
+        "Formal analysis: A.B., with feedback from the remaining {group}.",
+        "A.B.: software. All {group} have read and approved the final manuscript, including its original draft.",
+        "A.B.: software. The remaining {group} have read and approved the final manuscript, including its original draft.",
+        "A.B.: software. All {group} contributed to the investigation.",
+        "All {group}: software. They performed validation.",
+        "All {group} did not contribute to validation.",
+    ],
+)
+def test_coauthors_keep_the_collective_author_semantics(group, template):
+    baseline = parse_statement(template.format(group="authors"), THREE)
+    parsed = parse_statement(template.format(group=group), THREE)
+    assert parsed.assignments == baseline.assignments
+    assert parsed.unresolved == baseline.unresolved
