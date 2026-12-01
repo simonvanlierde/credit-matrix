@@ -478,6 +478,7 @@ describe("name parsing edge cases", () => {
 
   it("reads run-together initials after an inverted surname", () => {
     expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    expect(parseNameParts("Curie, M.S")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     expect(parseNameParts("Sartre, J.-P.")).toEqual({ firstName: "J-P", middleName: "", surname: "Sartre" });
     expect(splitNameList("Curie, M.S., Hopper, G.B.")).toEqual(["Curie, M.S.", "Hopper, G.B."]);
     const [curie] = normalizeRoster(parseAuthorText("Curie, M.S."));
