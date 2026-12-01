@@ -1895,3 +1895,15 @@ it.each(["all authors", "all other authors", "all remaining authors", "remaining
     ]);
   },
 );
+
+it.each(["(equal contribution)", "(deceased)", "[equal contribution]", "†", "(corresponding author)"])(
+  "does not treat author metadata %s as predicate prose",
+  (annotation) => {
+    expect(pairsOf(`A.B. ${annotation} and C.D.: software.`, [author("Anna", "Bell"), author("Carl", "Dunn")])).toEqual(
+      [
+        [0, "software"],
+        [1, "software"],
+      ],
+    );
+  },
+);

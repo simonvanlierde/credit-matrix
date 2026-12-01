@@ -362,6 +362,7 @@ def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]], ini
         if (
             next_kind == "A"
             and next_value not in (ALL_AUTHORS, OTHER_AUTHORS)
+            and _verb_follows(text, end)
             and re.search(r"\band\s*$", between)
             and not _AUTHOR_GAP_RE.fullmatch(between)
         ):

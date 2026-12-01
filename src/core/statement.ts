@@ -584,6 +584,7 @@ function clauseEnds(text: string, mentions: readonly Mention[], initialsOnly: Re
       nextKind === "A" &&
       nextValue !== ALL_AUTHORS &&
       nextValue !== OTHER_AUTHORS &&
+      VERB_NEXT_RE.test(between) &&
       /\band\s*$/u.test(between) &&
       !AUTHOR_GAP_RE.test(between)
     ) {

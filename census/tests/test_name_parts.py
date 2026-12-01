@@ -245,3 +245,14 @@ def test_inline_uncredited_collectives_keep_their_existing_scope(collective):
         (0, "validation"),
         (1, "validation"),
     }
+
+
+@pytest.mark.parametrize(
+    "annotation", ["(equal contribution)", "(deceased)", "[equal contribution]", "†", "(corresponding author)"]
+)
+def test_author_metadata_is_not_a_prose_clause(annotation):
+    authors = [Author("Anna", "Bell"), Author("Carl", "Dunn")]
+    assert parse_statement(f"A.B. {annotation} and C.D.: software.", authors).assignments == {
+        (0, "software"),
+        (1, "software"),
+    }
