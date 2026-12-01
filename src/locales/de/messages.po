@@ -1087,8 +1087,8 @@ msgstr "Ihr gespeichertes Fachgebiet, <name>{field}</name>, hat in diesem Datens
 msgid "normsCoverage"
 msgstr "{articles, number} frei zugängliche Forschungsartikel in <name>{field}</name> mit CRediT-Rollen, aus Europe-PMC-Dateien vom {date}. Gezählt werden Autorinnen und Autoren mit mindestens einer Rolle."
 
-msgid "normsUnvalidated"
-msgstr "Die Rollen wurden automatisch gelesen und nicht von Hand geprüft: In {tagged, number} Artikeln, deren Verlage die Rollen auch auszeichnen, stimmt der Parser mit einem F1-Wert von {f1} mit ihnen überein (1 ist perfekt)."
+msgid "normsChecked"
+msgstr "Die Rollen wurden automatisch gelesen. Eine Person hat {articles, number} zufällige Artikel mit ihren gedruckten Erklärungen verglichen: Bei {exact} davon stimmte jede Rolle, gewichtet danach, wie häufig jede Art von Erklärung ist."
 
 msgid "normsYourPosition"
 msgstr "Ihre Position in diesem Entwurf: {position, select, single {alleinige Autorschaft} first {Erstautorschaft} middle {mittlere Autorschaft} other {Letztautorschaft}}."
@@ -1427,7 +1427,7 @@ msgid "censusAccuracyTitle"
 msgstr "Wie genau diese Zahlen sind"
 
 msgid "censusAccuracy"
-msgstr "Ich habe das Modell, das Erklärungen im Freitext liest, an {articles} Artikeln geprüft, mit denen es nicht trainiert wurde. Gemessen an Referenzlabels liegt sein F1-Wert bei {worded} für Erklärungen mit CRediT-Rollennamen und bei {narrative} für Erklärungen in Prosa (1 bedeutet: jede Rolle gefunden und keine falsche). Die Referenzlabels stammen von Läufen eines Sprachmodells, nicht von einer Person. Rollen, die Verlage auszeichnen, werden so übernommen, wie sie ausgezeichnet sind, und niemand hat diese Auszeichnungen geprüft."
+msgstr "Ich habe das Modell, das Erklärungen im Freitext liest, an {articles} Artikeln geprüft, mit denen es nicht trainiert wurde. Gemessen an Referenzlabels liegt sein F1-Wert bei {worded} für Erklärungen mit CRediT-Rollennamen und bei {narrative} für Erklärungen in Prosa (1 bedeutet: jede Rolle gefunden und keine falsche). Die Referenzlabels stammen von Läufen eines Sprachmodells, nicht von einer Person. Bei Artikeln, deren Verlage die Rollen auszeichnen, liest der Zensus stattdessen die gedruckte Erklärung, weil die Auszeichnungen ihr oft widersprechen."
 
 msgid "censusIncomplete"
 msgstr "Dieser Stand ist unvollständig: Einige Quelldateien wurden nicht gelesen, oder Zeitschriften haben noch kein Fachgebiet."
@@ -1628,7 +1628,7 @@ msgid "censusHowTitle"
 msgstr "Wie der Zensus Erklärungen liest"
 
 msgid "censusHowRules"
-msgstr "Wo der Verlag die Rollen jeder Autorin und jedes Autors im JATS-XML auszeichnet, übernimmt der Zensus die Auszeichnungen. Stehen die Rollen als Freitext neben jeder Autorin und jedem Autor, liest sie ein regelbasierter Parser. Er zählt nur CRediT-Begriffe."
+msgstr "Wo der Verlag die Rollen jeder Autorin und jedes Autors im JATS-XML auszeichnet und zudem eine Beitragserklärung druckt, liest ein regelbasierter Parser die Erklärung; die Auszeichnungen behält der Zensus nur, wo der Parser weniger Autorinnen und Autoren findet, als sie nennen. Stehen die Rollen als Freitext neben jeder Autorin und jedem Autor, liest sie derselbe Parser. Er zählt nur CRediT-Begriffe."
 
 msgid "censusHowModel"
 msgstr "Jede andere Erklärung im Freitext liest ein feinabgestimmter Encoder, Ettin-68M, das Browsermodell des Zensus. Er liest Erklärungen mit CRediT-Rollennamen und auch Erklärungen in Prosa wie „designed the study“, aus denen der regelbasierte Parser keine Rollen liest. An 200 Artikeln, mit denen er nicht trainiert wurde, liegt sein F1-Wert bei 0,97 für CRediT-Begriffe und bei 0,96 für Prosa, gegenüber 0,86 und 0,00 beim regelbasierten Parser."

@@ -112,9 +112,9 @@ describe("NormsPanel", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(15);
     expect(within(table).getByRole("columnheader", { name: /Last\s*You/ })).toBeTruthy();
     expect(screen.getByText("Your position in this draft: last author.")).toBeTruthy();
-    // F1 from the file, to two decimals.
-    expect(screen.getByText(/not checked by hand/).textContent).toContain(
-      `F1 score of ${(NORMS.parser_f1 ?? 0).toFixed(2)} `,
+    // The hand check from the file, as a whole percent.
+    expect(screen.getByText(/A person checked/).textContent).toContain(
+      `right in ${Math.round((NORMS.checked_exact ?? 0) * 100)}% of them`,
     );
     const articles = (NORMS.fields[field]?.articles ?? 0).toLocaleString("en");
     const coverage = screen.getByText(new RegExp(`^${articles} open-access research articles`));

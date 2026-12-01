@@ -51,7 +51,21 @@ def test_norms_shares_per_field_and_position(db, monkeypatch):
     assert share["conceptualization"] == 0.5 and share["software"] == 0.5
     assert dict(zip(data["roles"], ecology["shares"]["single"], strict=True))["software"] == 1.0
     assert dict(zip(data["roles"], ecology["shares"]["last"], strict=True))["supervision"] == 0.5
-    assert data["parser_f1"] == 1.0 and data["parser_f1_articles"] == 1
+    assert data["checked_exact"] is None and data["checked_articles"] == 0
+
+
+def test_norms_hand_check_is_the_weighted_share_exactly_right(db, tmp_path):
+    _, con = db
+    labelled = tmp_path / "check.csv"
+    labelled.write_text(
+        "pmcid,authors,text,gold,notes\n"
+        'P1,,,"1: conceptualization, writing - original draft; 2: investigation; 3: supervision, conceptualization",\n'
+        "P2,,,1: software; 1: validation,\n"
+    )
+    (tmp_path / "check-key.csv").write_text("pmcid,publisher,weight\nP1,A,3\nP2,B,1\n")
+    data = norms.build(con, "snap", min_articles=1, labelled=labelled)
+    # P1 is right and weighs 3; P2 misses validation and weighs 1.
+    assert data["checked_exact"] == 0.75 and data["checked_articles"] == 2
 
 
 def test_norms_thresholds(db):
