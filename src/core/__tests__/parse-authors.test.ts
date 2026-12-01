@@ -7,6 +7,7 @@ import {
   createAuthor,
   deduplicateAuthorInitials,
   isSuffix,
+  NAME_GIVEN_ENDS,
   nameWords,
   normalizeRoster,
   parseAuthorText,
@@ -152,6 +153,23 @@ describe("parseNameParts", () => {
     expect(parseNameParts("Ana M. de Sousa Santos").surname).toBe("de Sousa Santos");
     // The first word never starts a surname.
     expect(parseNameParts("de Sousa Santos").surname).toBe("Santos");
+  });
+
+  it.each(NAME_GIVEN_ENDS)("keeps the devotional given name Maria de %s whole", (end) => {
+    const name = `Maria de ${end[0]?.toUpperCase()}${end.slice(1)} Silva`;
+    expect(parseNameParts(name).surname).toBe("Silva");
+  });
+
+  it("keeps devotional given names that start with a particle", () => {
+    expect(parseNameParts("Maria da Graça Lima").surname).toBe("Lima");
+    expect(parseNameParts("Juan de Dios Romero").surname).toBe("Romero");
+  });
+
+  it("pairs inverted names before reading Junior as a suffix", () => {
+    expect(splitNameList("Santos, Junior, Silva, Ana")).toEqual(["Santos, Junior", "Silva, Ana"]);
+    expect(parseAuthorText("Santos, Junior, Silva, Ana")).toHaveLength(2);
+    expect(splitNameList("King, Martin Luther, Jr.")).toEqual(["King, Martin Luther, Jr."]);
+    expect(splitNameList("Martin Luther King, Jr.")).toEqual(["Martin Luther King, Jr."]);
   });
 
   it("treats a single-token name as a first name with empty surname", () => {

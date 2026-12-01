@@ -47,7 +47,8 @@
 // Without accents and in lower case, as the core compares suffixes and given-name ends.
 #let _fold(word) = lower(word.normalize(form: "nfd").replace(regex("\p{M}"), ""))
 #let _is-suffix(word) = _fold(word).replace(regex("\.$"), "") in _data.suffixes
-#let _clean(text) = text.replace(regex("[^\p{L}\p{M}'’ʼ\-\s・·\x{200C}\x{200D}]"), "").trim()
+// Keeps core's set: the Unicode hyphens (U+2010, U+2011) in "Culshaw‐Maurer" too.
+#let _clean(text) = text.replace(regex("[^\p{L}\p{M}'’ʼ\-\x{2010}\x{2011}\s・·\x{200C}\x{200D}]"), "").trim()
 // core's nameWords: run-together initials apart ("F.R." is "F", "R").
 #let _name-words(text) = {
   let dotted-initials = regex("^(?:\p{L}\p{M}*\.-?)+\p{L}\p{M}*\.?,?$")
@@ -105,6 +106,8 @@
   if (
     lead >= 1
       and _is-particle(parts.at(lead))
+      // "Li Da Wei Zhang": a capitalised particle may be a given name, unless the whole name is in capitals.
+      and (lower(parts.at(lead)) == parts.at(lead) or upper(parts.join(" ")) == parts.join(" "))
       and _fold(parts.at(lead + 1)) not in _data.given_name_ends
       and parts.slice(lead + 1, end).all(p => p.match(regex("^\p{L}\p{M}*$")) == none)
   ) { start = lead }

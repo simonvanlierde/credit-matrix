@@ -29,6 +29,14 @@ import { CREDIT_ROLES } from "./credit-roles";
  *                   "Anne DE LA CRUZ" → "DE LA CRUZ"), as the
  *                   "van der Berg, Anne" form already reads it
  *  - Middle token → middleName (first of any tokens left between the two)
+ *  - A lower-case particle two words before the end starts a compound surname
+ *    ("Ana de Sousa Santos" → "de Sousa Santos"); a capitalised one only in an
+ *    all-capitals name ("Li Da Wei Zhang" → "Zhang"), and none before a
+ *    devotional given-name end (`NAME_GIVEN_ENDS`: "Maria de Fátima Silva")
+ *  - A trailing suffix (`NAME_SUFFIXES`, any accent: "Jr.", "Júnior") ends the
+ *    name, not the surname
+ *  - Run-together initials split ("J.R.R." → "J", "R", "R"), but the last word
+ *    keeps its dots, so a credential ("M.D.") stays one word
  *
  * A single-token name (e.g. "Madonna") yields a firstName with empty
  * middleName and surname. That is intentional, not an error.
@@ -68,6 +76,8 @@ export function parseNameParts(name: string): {
   if (
     lead >= 1 &&
     isParticle(parts[lead] ?? "") &&
+    // "Li Da Wei Zhang": a capitalised particle may be a given name, unless the whole name is in capitals.
+    (parts[lead] === parts[lead]?.toLowerCase() || parts.join(" ") === parts.join(" ").toUpperCase()) &&
     !isGivenNameEnd(parts[lead + 1] ?? "") &&
     !parts.slice(lead + 1, end).some((part) => /^\p{L}\p{M}*$/u.test(part))
   )
@@ -562,19 +572,31 @@ export function splitCommaSuffix(name: string): [string, string] {
  */
 export const NAME_GIVEN_ENDS: readonly string[] = [
   "angeles",
+  "belen",
   "carmen",
   "carmo",
   "cassia",
+  "concepcion",
   "conceicao",
+  "deus",
+  "dios",
   "dolores",
+  "dores",
   "fatima",
+  "graca",
   "gracas",
   "guadalupe",
   "lourdes",
+  "lurdes",
+  "luz",
+  "mar",
   "mercedes",
   "montserrat",
+  "nazare",
+  "penha",
   "pilar",
   "rocio",
+  "rosario",
   "socorro",
 ];
 const GIVEN_NAME_ENDS = new Set(NAME_GIVEN_ENDS);
@@ -648,17 +670,28 @@ function splitCommaLine(line: string): string[] {
   const chunks = line
     .split(",")
     .map((part) => part.trim())
-    .filter(Boolean)
-    // A suffix after a comma stays with the name before it ("Martin Luther King, Jr.").
-    .reduce<string[]>((kept, chunk) => {
-      if (kept.length > 0 && isSuffix(chunk)) kept.push(`${kept.pop()}, ${chunk}`);
-      else kept.push(chunk);
-      return kept;
-    }, []);
-  // A serial comma: "A, B, and Grace Hopper", or "Lovelace, Ada, and Hopper, Grace".
-  const parts = chunks.map((chunk, i) => (i > 0 ? chunk.replace(/^(?:and|&)\s+/i, "") : chunk));
-  if (parts.length < 2 || parts.length % 2 !== 0) return parts;
+    .filter(Boolean);
+  // "Santos, Junior, Silva, Ana": the chunks pair up as inverted names before "Junior" can be a suffix.
+  const pairs = invertedPairs(chunks);
+  if (pairs) return pairs;
+  // A suffix after a comma stays with the name before it ("Martin Luther King, Jr.").
+  const merged = chunks.reduce<string[]>((kept, chunk) => {
+    if (kept.length > 0 && isSuffix(chunk)) kept.push(`${kept.pop()}, ${chunk}`);
+    else kept.push(chunk);
+    return kept;
+  }, []);
+  return invertedPairs(merged) ?? withoutSerialAnd(merged);
+}
 
+/** A serial comma: "A, B, and Grace Hopper", or "Lovelace, Ada, and Hopper, Grace". */
+function withoutSerialAnd(chunks: string[]): string[] {
+  return chunks.map((chunk, i) => (i > 0 ? chunk.replace(/^(?:and|&)\s+/i, "") : chunk));
+}
+
+/** The chunks as "Surname, Given" names when every pair reads as one, else undefined. */
+function invertedPairs(chunks: string[]): string[] | undefined {
+  const parts = withoutSerialAnd(chunks);
+  if (parts.length < 2 || parts.length % 2 !== 0) return undefined;
   // NOTE: a comma-only list of mononyms ("Cher, Madonna") reads as one
   // inverted name. Genuinely undecidable without a name database, so use
   // semicolons or newlines to force separation.
@@ -666,7 +699,7 @@ function splitCommaLine(line: string): string[] {
   for (let i = 0; i < parts.length; i += 2) {
     const surname = parts[i] ?? "";
     const given = parts[i + 1] ?? "";
-    if (!isSurnamePart(surname) || !isGivenNamePart(given.split(",")[0] ?? "")) return parts;
+    if (!isSurnamePart(surname) || !isGivenNamePart(given.split(",")[0] ?? "")) return undefined;
     pairs.push(`${surname}, ${given}`);
   }
   return pairs;

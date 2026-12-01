@@ -1,7 +1,8 @@
 # Shared structured-name cases
 
 `people-v4.json` is the current shared name corpus. The published `people-v3.json` and
-`people-v3.schema.json` stay at their existing paths for consumers pinned to v3.
+`people-v3.schema.json` stay at their existing paths for consumers pinned to v3; they describe the parser
+before v4's compound-surname, Junior, devotional given-name and run-together-initials rules.
 The case expectations are hand-written. Consumers copy its exact bytes and record the source
 path, Git blob revision and SHA-256 beside the copy in `SOURCE.json`.
 A Git blob identifies content independently of a release or commit.

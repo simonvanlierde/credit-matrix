@@ -6,7 +6,8 @@
 
     uv run --script conformance/names/score.py [--splitter NAME|module:function] [--set shared|openalex]
 
-A `module:function` splitter is any Python callable from a display name to its family name.
+A `module:function` splitter is any Python callable that takes a display name and returns its family name as a
+string; add its package with `uv run --with <package> --script conformance/names/score.py --splitter pkg.mod:split`.
 
 `shared` reads the same rows as src/core/__tests__/shared-names.test.ts: the display splits not marked
 ambiguous, and the random draw of real names, which fetch_real_names.py puts in .cache/ first. A family
@@ -179,6 +180,8 @@ def score_openalex(split: Callable[[list[str]], list[str]], name: str) -> None:
     print(f"  not scored: {len(every) - len(rows):,} rows in another script")
     checked = json.loads((HERE / "openalex-gold-checked.json").read_text(encoding="utf-8"))
     verdicts = Counter(c["verdict"] for c in checked)
+    if unknown := set(verdicts) - {"gold right", "gold wrong", "ambiguous"}:
+        sys.exit(f"openalex-gold-checked.json has unknown verdicts: {sorted(unknown)}")
     print(
         f"  hand-checked misses: gold right {verdicts['gold right']}, wrong {verdicts['gold wrong']}, "
         f"ambiguous {verdicts['ambiguous']} of {len(checked)}"
@@ -203,7 +206,11 @@ def splitter(name: str) -> Callable[[list[str]], list[str]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--splitter", default="nameparser", help="nameparser, credit-matrix or module:function")
+    parser.add_argument(
+        "--splitter",
+        default="nameparser",
+        help="nameparser, credit-matrix, or module:function giving a family-name string",
+    )
     parser.add_argument("--set", choices=["shared", "openalex"], default="shared", dest="cases")
     args = parser.parse_args()
     {"shared": score_shared, "openalex": score_openalex}[args.cases](splitter(args.splitter), args.splitter)

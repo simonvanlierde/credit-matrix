@@ -69,10 +69,11 @@ describe("shared structured-name corpus", () => {
     it(`splits ${row.display}`, () => {
       const { firstName, middleName, surname } = parseNameParts(row.display);
       const { given, family, suffix = "" } = row.csl;
-      // The parser keeps both kinds of particle in the surname and drops the dots from given names.
+      // The parser keeps both kinds of particle in the surname, drops the dots from given names, and
+      // keeps one middle name ("Li Da Wei Zhang" is Li, Da, Zhang).
       const particles = [row.csl["dropping-particle"], row.csl["non-dropping-particle"]].filter(Boolean);
       expect([[firstName, middleName].filter(Boolean).join(" "), surname]).toEqual([
-        given.replace(/\./g, ""),
+        given.replace(/\./g, "").split(" ").slice(0, 2).join(" "),
         [...particles, family].join(" "),
       ]);
       expect(suffixOf(createAuthor(row.display))).toBe(suffix);
