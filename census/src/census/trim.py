@@ -1,8 +1,9 @@
 """Trimmed copies of the bulk files: what the parser reads, at about a sixth of the size.
 
 Each article keeps its front matter, its back matter without the reference list, and in the body only the
-elements the statement search can pick (jats._CANDIDATE_TAGS with a title that passes its word filter) and
-the sections around them. Sub-articles go. A copy is kept only when it parses to the same rows as its
+elements the parser reads (statement candidates: jats._CANDIDATE_TAGS with a title that passes its word
+filter; per-author footnotes) and the sections around them. Sub-articles go unless they hold such an
+element, and then are trimmed the same way. A copy is kept only when it parses to the same rows as its
 original. A later parser that reads elsewhere in the body needs the originals, and Europe PMC keeps no old
 files: delete originals only once a full rebuild matches on the trimmed copies.
 
@@ -17,7 +18,7 @@ from pathlib import Path
 
 from lxml import etree
 
-from census.jats import _CANDIDATE_TAGS, _TITLE_WORD_RE
+from census.jats import _CANDIDATE_TAGS, _CON_ID_RE, _TITLE_WORD_RE
 from census.rows import parse_file
 from census.store import PARSER_VERSION
 
@@ -37,9 +38,16 @@ def _candidate(el: etree._Element) -> bool:
     return not raw.isascii() or bool(_TITLE_WORD_RE.search(raw))
 
 
+def _read(el: etree._Element) -> bool:
+    """Does the parser read `el`: a statement candidate, or a per-author footnote (jats.parse_element's `fns`)?"""
+    if el.tag == "fn" and (el.get("fn-type") == "con" or _CON_ID_RE.fullmatch(el.get("id", ""))):
+        return True
+    return _candidate(el)
+
+
 def _prune(el: etree._Element) -> bool:
-    """Drop every child of `el` that neither is nor holds a candidate; True when `el` holds one."""
-    if _candidate(el):
+    """Drop every child of `el` that neither is nor holds an element the parser reads; True when `el` holds one."""
+    if _read(el):
         return True
     keep = False
     for child in list(el):
@@ -51,14 +59,16 @@ def _prune(el: etree._Element) -> bool:
 
 
 def trim_article(article: etree._Element) -> None:
-    if (body := article.find("body")) is not None:
+    # The parser walks sub-articles too: a translation can hold the only contributions statement.
+    for sub in article.findall("sub-article"):
+        if not any(map(_read, sub.iter())):
+            article.remove(sub)
+    for body in list(article.iter("body")):
         _prune(body)
     for refs in list(article.iter("ref-list")):
         # BJS puts the references inside the contributions <sec>: the parser reads them as statement text.
-        if not any(map(_candidate, refs.iterancestors())) and (parent := refs.getparent()) is not None:
+        if not any(map(_read, refs.iterancestors())) and (parent := refs.getparent()) is not None:
             parent.remove(refs)
-    for sub in article.findall("sub-article"):
-        article.remove(sub)
 
 
 def trim_file(src: Path, dest: Path) -> None:

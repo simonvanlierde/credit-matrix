@@ -26,12 +26,23 @@ XML = (
     )
 )
 
+# A translation in a sub-article holds the only statement, and its body has nothing the parser reads.
+TRANSLATED = (
+    article(contrib("Ann", "Smith") + contrib("Bo", "Jones"))
+    .replace(
+        b"</article>",
+        b"<sub-article><front><article-meta/></front><body><p>Translated methods</p></body><back><sec>"
+        b"<title>Author contributions</title><p>AS: software. BJ: validation.</p></sec></back></sub-article></article>",
+    )
+    .replace(b">PMC1<", b">PMC3<")
+)
+
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
     cache, snapshots = tmp_path / "bulk", tmp_path / "snapshots"
     cache.mkdir(), snapshots.mkdir()
-    body = gzip.compress(b"<articles>" + XML + XML.replace(b">PMC1<", b">PMC2<") + b"</articles>")
+    body = gzip.compress(b"<articles>" + XML + XML.replace(b">PMC1<", b">PMC2<") + TRANSLATED + b"</articles>")
     (cache / UNIT).write_bytes(body)
     digest = hashlib.sha256(body).hexdigest()
     (snapshots / "t.files.csv").write_text(f"unit,listed_date,sha256\n{UNIT},2026-10-03 04:02,{digest}\n")
@@ -45,7 +56,7 @@ def test_trim_keeps_what_the_parser_reads_and_answers_for_the_original(setup):
     assert cli.main(args) == 0
     assert (cache / UNIT).read_bytes() == body  # the originals are only read
     text = gzip.decompress((out / UNIT).read_bytes())
-    for gone in (b"We measured", b"A cited paper", b"A decision letter", b"Funding"):
+    for gone in (b"We measured", b"A cited paper", b"A decision letter", b"Funding", b"Translated methods"):
         assert gone not in text
     assert b"<title>Declarations</title>" in text and b"AS: software" in text and b"Kept" in text
     [row] = trim.manifest(out).values()
@@ -59,7 +70,7 @@ def test_trim_keeps_what_the_parser_reads_and_answers_for_the_original(setup):
     # A run on the trimmed cache records, and checks against the pin, the original's size and hash.
     source = bulk.BulkSource([{"unit": UNIT, "sha256": digest}], out)
     found, record = source.read(UNIT)
-    assert (len(found), record["finished"], record["sha256"], record["size"]) == (2, True, digest, len(body))
+    assert (len(found), record["finished"], record["sha256"], record["size"]) == (3, True, digest, len(body))
     assert cli.main(args) == 0 and len(trim.manifest(out)) == 1  # a rerun skips what is done
     (out / UNIT).write_bytes(gzip.compress(b"<articles/>"))  # a changed copy is refused, not read
     found, record = bulk.BulkSource([{"unit": UNIT, "sha256": digest}], out).read(UNIT)
