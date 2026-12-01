@@ -278,6 +278,55 @@ for OpenAlex, 0.943 for the rules and 0.991 for the census as published (+0.059,
 gold500b chose the census's encoder, so its rows flatter the census. OpenAlex has roles for 31% of
 the 700 gold500b and test200b articles and almost none of the narrative ones.
 
+### Human check
+
+`oa-2026-11-human` is 150 articles that a person labelled blind, by the definition-B rules, from
+the statement each article prints. An agent proposed each label and the person confirmed or
+corrected it, so the labels share the agent's reading where the person agreed. The draw and the
+steps are in `data/labels/oa-2026-11-human-README.md`.
+
+Part A is 20 articles per style from 2022 to 2026, none of them in a training or label set.
+Exact is the share of articles with every (author, role) pair right:
+
+| Style | Census exact | Census F1 | Rules exact | OpenAlex exact | OpenAlex F1 |
+| --- | --- | --- | --- | --- | --- |
+| `jats4r` | 0.60 | 0.922 | 1.00 | 0.60 | 0.922 |
+| `plos_uri` | 0.90 | 0.990 | 0.80 | 0.90 | 0.990 |
+| `contrib_text` | 0.85 | 0.994 | 0.85 | 0.20 | 0.517 |
+| `statement_text` | 0.85 | 0.989 | 0.45 | 0.45 | 0.673 |
+| `none` | 0.80 | 0.983 | 0.05 | 0.10 | 0.026 |
+| Weighted by pool | 0.79 | | 0.56 | 0.48 | |
+
+Each style has only 20 articles, so an exact of 0.80 has a 95% interval of about 0.58 to 0.92.
+
+The census reads the role tags for `jats4r` and `plos_uri`, and the rules read the printed text,
+which is what the labels follow. In 8 of the 20 `jats4r` articles the publisher's tags disagree
+with the printed statement, so the census misses there and the rules do not. OpenAlex reads the
+same tags and has the same misses. On the 20 MDPI disagreements under Validation, a language
+model judged the tags wrong in 18.
+
+OpenAlex never added a pair the labels lack on free text. It misses statements instead: it has no
+roles for 18 of the 20 `none` articles and 10 of the 20 `statement_text` ones, and 8 `contrib_text`
+articles are not in OpenAlex at all.
+
+Part B is 50 gold500b and test200b articles where OpenAlex and the census disagree, so it shows
+what goes wrong rather than how often. The census is exactly right on 33, the rules on 15 and
+OpenAlex on 1.
+
+The census missed 37 articles across both parts:
+
+| Cause | Articles |
+| --- | --- |
+| Writing wording the rules do not map, such as bare "writing", "writing review editing" without commas, or "interpretation of data" | 16 |
+| The publisher's tags disagree with the printed statement | 9 |
+| Initials that fit several authors, initials in the wrong order, or a blank byline | 5 |
+| Prose read another way, such as "implementation of the study protocol" as methodology | 5 |
+| One role missed in a long list | 2 |
+
+Most of the 16 wording misses come from rules the labeller set for this check. One example is the
+first author getting original draft when a statement names "Writing, Review, and Editing". A
+stricter reading would score the census higher.
+
 ## Validation
 
 The paired scores cover only publishers with 1,000 or more tagged articles that also print a
