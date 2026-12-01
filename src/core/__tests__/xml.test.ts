@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_AUTHORS, MAX_GROUP_MEMBERS, MAX_IMPORT_BYTES } from "../author";
+import { MAX_AUTHORS, MAX_GROUP_MEMBERS, MAX_IMPORT_BYTES, type Person } from "../author";
 import { fromCrossrefContributors, toCrossrefContributors } from "../export/crossref";
 import { escapeXml } from "../export/escape-xml";
 import { fromJson, toJson } from "../export/json";
@@ -11,6 +11,29 @@ import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors
 // linkedom's here (see setup.ts), so this exercises the same entry point the
 // web app calls.
 describe("fromJats4rXml (DOMParser entry point)", () => {
+  it.each(
+    [
+      { given: "Josiah, Quincy", middleName: "Quincy", surname: "" },
+      { given: "Josiah, Quincy", middleName: "Quincy", surname: "Carberry Lane" },
+      { given: "Josiah Jr., Quincy", middleName: "Jr Quincy", surname: "" },
+      { given: "Josiah Jr., Quincy", middleName: "Jr Quincy", surname: "Carberry Lane" },
+      { given: "Josiah Quincy", middleName: "Quincy", surname: "Carberry Jr., Lane" },
+    ].flatMap((parts) => ["", "Jr."].map((suffix) => ({ ...parts, suffix }))),
+  )(
+    "keeps commas inside publisher-supplied parts $given / $surname / $suffix",
+    ({ given, middleName, surname, suffix }) => {
+      const source = `<article><front><article-meta><contrib-group><contrib><name><given-names>${given}</given-names><surname>${surname}</surname><suffix>${suffix}</suffix></name></contrib></contrib-group></article-meta></front></article>`;
+      const roster = normalizeRoster(fromJats4rXml(source));
+      expect(roster[0]).toMatchObject({ firstName: "Josiah", middleName, surname });
+      expect(suffixOf(roster[0] as Person)).toBe(suffix);
+      expect(normalizeRoster(fromJats4rXml(toJats4rXml(roster)))[0]).toMatchObject({
+        firstName: "Josiah",
+        middleName,
+        surname,
+      });
+    },
+  );
+
   it.each([
     { name: "Carberry Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },
     { name: "CarberryJosiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },

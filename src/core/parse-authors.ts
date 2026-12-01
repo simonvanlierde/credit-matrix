@@ -442,19 +442,34 @@ function isSameAuthor(a: Contributor, b: Contributor): boolean {
  * surname the first and middle names must be the whole name. Explicit family-first
  * parts also fit when they spell the whole name, with or without spaces.
  * A family-only name fits when the surname spells the whole name.
- * A comma selects family-first order.
+ * A comma-form suffix follows the supplied family name.
  */
 function consistentNameParts(author: Person): Pick<Person, "firstName" | "middleName" | "surname"> | undefined {
   const { name, firstName, middleName, surname } = author;
   if (![firstName, middleName, surname].every((part) => typeof part === "string")) return undefined;
   const parts = { firstName, middleName, surname };
-  if (namePartsFit(name, parts)) return parts;
   const [unsuffixed, commaSuffix] = splitCommaSuffix(name);
-  if (commaSuffix) return namePartsFit(unsuffixed, parts) ? parts : undefined;
   const words = name.trim().split(/\s+/);
   const withoutSuffix =
     words.length > 1 && isSuffix(cleanNamePart(words.at(-1) ?? "")) ? words.slice(0, -1).join(" ") : name;
-  return namePartsFit(withoutSuffix, parts) ? parts : undefined;
+  if (commaSuffix && surname) {
+    const compact = (value: string) => cleanNamePart(value).replace(/\s/g, "");
+    const familyWords = cleanNamePart(surname).split(/\s+/).length;
+    // A comma inside a supplied field does not invert the name.
+    if (
+      [name, withoutSuffix].some((value) => {
+        const named = cleanNamePart(value).split(/\s+/);
+        const givenSpan = named.slice(0, named.length - familyWords).join("");
+        return compact(value.split(",")[0] ?? "") !== givenSpan && namePartsFit(value, parts);
+      })
+    )
+      return parts;
+    const familyFirst = compact([surname, firstName, middleName].join(" "));
+    return [name, unsuffixed].some((value) => compact(value) === familyFirst) ? parts : undefined;
+  }
+  if ([name, withoutSuffix].some((value) => namePartsFit(value, parts))) return parts;
+  if (commaSuffix) return namePartsFit(unsuffixed, parts) ? parts : undefined;
+  return undefined;
 }
 
 /** Whether the supplied parts fit this display name without treating a final word as a separate suffix. */
@@ -472,7 +487,6 @@ export function namePartsFit(
   ];
   const between = named.slice(first.length, named.length - last.length);
   const fits =
-    !name.includes(",") &&
     first.length > 0 &&
     first.length + last.length <= named.length &&
     opens(named, first) &&

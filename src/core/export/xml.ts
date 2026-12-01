@@ -74,8 +74,9 @@ export function givenNamesOf(author: Person): string {
   // The suffix goes in its own element, whichever order the name is in.
   const suffix = suffixOf(author);
   const [unsuffixed, commaSuffix] = splitCommaSuffix(author.name);
-  const words = (suffix === commaSuffix ? unsuffixed : author.name).trim().split(/\s+/);
-  if (suffix && suffix !== commaSuffix) words.pop();
+  let words = author.name.trim().split(/\s+/);
+  if (suffix && words.at(-1) === suffix && namePartsFit(words.slice(0, -1).join(" "), author)) words.pop();
+  else if (suffix && suffix === commaSuffix) words = unsuffixed.trim().split(/\s+/);
   const name = words.join(" ");
   const { surname } = author;
   // A mononym or an ORCID placeholder: the whole name, so it re-imports as is.
@@ -102,10 +103,8 @@ export function givenNamesOf(author: Person): string {
  */
 export function suffixOf(author: Person): string {
   const [unsuffixed, commaSuffix] = splitCommaSuffix(author.name);
-  if (commaSuffix) return wordsOf(unsuffixed.split(",")[0] ?? "") === wordsOf(author.surname) ? commaSuffix : "";
   const words = author.name.trim().split(/\s+/);
   const last = words.at(-1) ?? "";
-  if (words.length <= 1 || !isSuffix(last)) return "";
   const given = [author.firstName, author.middleName].map(wordsOf).filter(Boolean).join(" ");
   const family = wordsOf(author.surname);
   const named = wordsOf(author.name);
@@ -116,7 +115,8 @@ export function suffixOf(author: Person): string {
       named.replaceAll(" ", "") === [family, given].join("").replaceAll(" ", ""))
   )
     return "";
-  return namePartsFit(words.slice(0, -1).join(" "), author) ? last : "";
+  if (words.length > 1 && isSuffix(last) && namePartsFit(words.slice(0, -1).join(" "), author)) return last;
+  return commaSuffix && wordsOf(unsuffixed.split(",")[0] ?? "") === family ? commaSuffix : "";
 }
 
 function wordsOf(text: string): string {
