@@ -170,6 +170,8 @@ describe("parseNameParts", () => {
     expect(parseAuthorText("Santos, Junior, Silva, Ana")).toHaveLength(2);
     expect(splitNameList("King, Martin Luther, Jr.")).toEqual(["King, Martin Luther, Jr."]);
     expect(splitNameList("Martin Luther King, Jr.")).toEqual(["Martin Luther King, Jr."]);
+    // A suffix chunk with no name before it stays on its own.
+    expect(splitNameList("Jr., Ada Lovelace, Grace Hopper")).toEqual(["Jr.", "Ada Lovelace", "Grace Hopper"]);
   });
 
   it("treats a single-token name as a first name with empty surname", () => {
