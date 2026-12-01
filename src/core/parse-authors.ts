@@ -465,7 +465,7 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
     )
       return parts;
     const familyFirst = compact([surname, firstName, middleName].join(" "));
-    return [name, unsuffixed].some((value) => compact(value) === familyFirst) ? parts : undefined;
+    return [name, withoutSuffix, unsuffixed].some((value) => compact(value) === familyFirst) ? parts : undefined;
   }
   if ([name, withoutSuffix].some((value) => namePartsFit(value, parts))) return parts;
   if (commaSuffix) return namePartsFit(unsuffixed, parts) ? parts : undefined;

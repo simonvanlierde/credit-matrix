@@ -82,6 +82,21 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
     { name: "Carberry, Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },
     { name: "Carberry Jr. Jr., Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", suffix: "Jr." },
     {
+      name: "Carberry Jr., Josiah Quincy III",
+      firstName: "Josiah",
+      middleName: "Quincy",
+      surname: "Carberry Jr.",
+      suffix: "III",
+    },
+    { name: "Carberry Jr., Josiah III", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", suffix: "III" },
+    {
+      name: "Carberry Jr., Josiah Quincy Jr.",
+      firstName: "Josiah",
+      middleName: "Quincy",
+      surname: "Carberry Jr.",
+      suffix: "Jr.",
+    },
+    {
       name: "Carberry Lane Jr., Josiah Quincy Albert",
       firstName: "Josiah",
       middleName: "Quincy Albert",
