@@ -1644,6 +1644,127 @@ it("does not truncate the second of two adjacent dotted names", () => {
   });
 });
 
-it("does not match a truncated prefix of long dotted initials", () => {
-  expect(run(`${"A.".repeat(59_000)}: software.`, [author("Anna", "Bell")])).toEqual({ pairs: [], unresolved: [] });
-}, 2000);
+it.each(["Anna", "Anna Beth Claire Dana Eva Fran Gia"])(
+  "bounds dotted runs with %s in the roster",
+  (given) => {
+    for (const separator of ["", " "]) {
+      const count = separator ? 39_000 : 59_000;
+      const parsed = run(`${(`A.${separator}`).repeat(count)}: software.`, [author(given, "Bell")]);
+      expect(parsed.pairs).toEqual([]);
+      if (!separator) expect(parsed.unresolved).toEqual([]);
+    }
+  },
+  2000,
+);
+
+it.each([
+  [
+    "Writing - original draft: A.B.and C.D.",
+    [
+      [0, "writing-original-draft"],
+      [1, "writing-original-draft"],
+    ],
+  ],
+  ["A.B.contributed to writing - original draft.", [[0, "writing-original-draft"]]],
+  ["A.B.Provided software.", [[0, "software"]]],
+  ["A.B.PROVIDED software.", [[0, "software"]]],
+  [
+    "A.B.Software; C.D.Validation.",
+    [
+      [0, "software"],
+      [1, "validation"],
+    ],
+  ],
+])("keeps initials before prose in %s", (text, expected) => {
+  expect(pairsOf(text as string, [author("Anna", "Bell"), author("Carl", "Dunn")])).toEqual(expected);
+});
+
+it.each(["Anna Beth Claire Dana Eva Fran Gia", "Abcdefg"])("keeps long dotted initials for %s", (given) => {
+  const authors = [author(given, "Hall"), author("Quinn", "Reed")];
+  expect(pairsOf("Formal analysis, methodology. A.B.C.D.E.F.G.H.; Validation, Q.R.", authors)).toEqual([
+    [0, "formal-analysis"],
+    [0, "methodology"],
+    [1, "validation"],
+  ]);
+  expect(pairsOf("Software: Q.R. A.B.C.D.E.F.G.H.", authors)).toEqual([
+    [0, "software"],
+    [1, "software"],
+  ]);
+});
+
+it.each(["Provided", "PROVIDED", "PROViDED"])("keeps compressed %s with a long roster name", (verb) => {
+  expect(
+    pairsOf(`Q.R.${verb} software.`, [author("Anna Beth Claire Dana Eva Fran Gia", "Hall"), author("Quinn", "Reed")]),
+  ).toEqual([[1, "software"]]);
+});
+
+it.each(["Software: CADD - ATT.", "Software: A.T.T. X.X.X.X.X.X.X.", "Software: X.X.X.X.X.X.X. A.T.T."])(
+  "keeps complete known fragments in %s",
+  (text) => {
+    const parsed = run(text, [author("Anna Beth Claire Dana Eva Fran Gia", "Hall"), author("Anna Tess", "Trent")]);
+    expect(parsed.pairs).toEqual([[1, "software"]]);
+    expect(parsed.unresolved.length).toBeGreaterThan(0);
+  },
+);
+
+it("does not fall back from ambiguous wide initials to other authors", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Anne Bea Clara Dora Eve Fay Gwen", "Holt"),
+    author("Anna Beth Claire Dana Eva", "Fran"),
+    author("Gia", "Hall"),
+  ];
+  expect(pairsOf("Software: A. B. C. D. E. F. G. H.", authors)).toEqual([]);
+});
+
+it("keeps fallback bracket bindings at the original absolute offset", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Anna Tess", "Trent"),
+    author("Alice Tara", "Troup"),
+  ];
+  expect(run("Earlier work. Software: CADD - A.T.T. (Anna Tess Trent).", authors)).toEqual({
+    pairs: [[1, "software"]],
+    unresolved: ["CADD"],
+  });
+});
+
+it("keeps each ambiguous fallback fragment once with its candidates", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Anna Tess", "Trent"),
+    author("Alice Tara", "Troup"),
+  ];
+  const parsed = parseStatement("Software: CADD - A.T.T.", authors);
+  expect(parsed.assignments).toEqual([]);
+  expect(parsed.unresolved).toEqual(["CADD", "A.T.T."]);
+  expect(parsed.unmatched.map(({ token, candidates }) => ({ token, candidates }))).toEqual([
+    { token: "CADD", candidates: [] },
+    { token: "A.T.T.", candidates: [1, 2] },
+  ]);
+});
+
+it("retains astral uppercase initials when rescanning a fragment", () => {
+  expect(pairsOf("Software: CADD - 𐐀TT", [author("𐐀 Thomas", "Tate"), author("Tara", "Tate")])).toEqual([
+    [0, "software"],
+  ]);
+});
+
+it("does not cut hyphenated initials or break the following list during fallback", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Jamie J.", "Bernard"),
+    author("Victoria L.", "Bae-Jump"),
+    author("Jose M.", "Teixeira"),
+    author("Ronald L.", "Chandler"),
+  ];
+  expect(run("Writing - review and editing: J.J.B. V.L.B.-J., J.M.T. and R.L.C.", authors)).toEqual({
+    pairs: [
+      [1, "writing-review-editing"],
+      [2, "writing-review-editing"],
+      [3, "writing-review-editing"],
+      [4, "writing-review-editing"],
+    ],
+    unresolved: [],
+  });
+});

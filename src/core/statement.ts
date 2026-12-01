@@ -179,12 +179,27 @@ const UNRESOLVED = -3;
 // the token before another initial with a dot, so "EF. AB is the guarantor" stops at "EF.".
 // Lower-case particles between dots ("F.d.S.N." for Fernanda da Silva Nunes) belong to the token.
 const PARTICLES = String.raw`(?:\.[a-z](?=\.))*`;
-// Reject a truncated dotted token so the length cap falls back to the previous name boundary.
-const INITIALS_RE = new RegExp(
-  String.raw`(?<![\p{L}\p{N}_.])${U}[a-z]{0,2}${PARTICLES}` +
-    String.raw`(?:(?:\.(?! )|\. (?=${U}\.)|\.? - )?${U}[a-z]{0,2}${PARTICLES}){0,5}\.?(?!${W}|\.\p{L})`,
-  "gu",
-);
+// Reject a truncated initial token so the length cap falls back to the previous name boundary.
+const initialsPatterns = new Map<number, { scan: RegExp; whole: RegExp }>();
+function initialsRegex(maximum: number): { scan: RegExp; whole: RegExp } {
+  const cached = initialsPatterns.get(maximum);
+  if (cached) return cached;
+  // Compact runs keep their six-initial limit so uppercase prose stays outside a name token.
+  const initial = `(?!(?:${U}[a-z]{0,2}){7})${U}[a-z]{0,2}${PARTICLES}`;
+  const scan = new RegExp(
+    String.raw`(?<![\p{L}\p{N}_.])${initial}` +
+      String.raw`(?:(?:\.(?! )|\. (?=${U}\.)|\.? - )?${initial}){0,${maximum - 1}}\.?(?!${W}|(?:\.|\.? - )(?:${U}[a-z]{0,2}){1,6}(?!${W}))`,
+    "gu",
+  );
+  const patterns = { scan, whole: new RegExp(`^(?:${scan.source})$`, "u") };
+  if (initialsPatterns.size >= 32) {
+    const oldest = initialsPatterns.keys().next().value;
+    if (oldest !== undefined) initialsPatterns.delete(oldest);
+  }
+  initialsPatterns.set(maximum, patterns);
+  return patterns;
+}
+
 // "(The) remaining authors" reads as "all other authors" where it opens a clause or heads one ("Remaining
 // authors: validation"), and "all remaining authors" anywhere. Elsewhere it is prose ("with input from the
 // remaining authors"), and so is "the other authors": read as mentions, they would hand the roles nearby to
@@ -552,7 +567,7 @@ const compareMentions = (a: Mention, b: Mention) =>
  * "EF. AB is the guarantor"), but not "C.D.: writing", where the colon ties the author to the roles
  * after it. Ends that {@link joins} reads as inside a clause are left out.
  */
-function clauseEnds(text: string, mentions: readonly Mention[]): number[] {
+function clauseEnds(text: string, mentions: readonly Mention[], initialsOnly: RegExp): number[] {
   const semicolons = Array.from(text.matchAll(/;/g), (m) => m.index);
   const ends = [...semicolons];
   for (const m of text.matchAll(/\.(?=\s|$)/gu)) {
@@ -584,7 +599,7 @@ function clauseEnds(text: string, mentions: readonly Mention[]): number[] {
     ends.push(end);
   }
   // Mentions and semicolons are looked up by position, so a long statement stays linear.
-  const lookup: Lookup = { text, ordered, starts: ordered.map(([s]) => s), semicolons };
+  const lookup: Lookup = { text, ordered, starts: ordered.map(([s]) => s), semicolons, initialsOnly };
   const kept: number[] = [];
   for (const pos of ends.sort((a, b) => a - b)) {
     if (!joins(lookup, kept.at(-1) ?? 0, pos)) kept.push(pos);
@@ -598,11 +613,11 @@ interface Lookup {
   ordered: readonly Mention[];
   starts: number[];
   semicolons: number[];
+  initialsOnly: RegExp;
 }
 
 const VERB_NEXT_RE = new RegExp(String.raw`^\s*(?!and(?!${W}))\p{Lowercase}`, "u"); // "and" continues a list; a lower-case word is a verb
 const JOINED_RE = new RegExp(`[,;]|(?<!${W})and(?!${W})`, "u");
-const INITIALS_ONLY_RE = new RegExp(`^(?:${INITIALS_RE.source})$`, "u");
 const AUTHOR_GAP_RE = new RegExp(String.raw`^(?:[\s.,]|(?<!${W})and(?!${W}))*$`, "u");
 
 /**
@@ -627,7 +642,7 @@ function joins(lookup: Lookup, start: number, pos: number): boolean {
   // Only resolved initials close it: "editing. Sarah Macek;" or "MD;" opens the next clause.
   for (let k = bisectLeft(starts, pos + 1); k < ordered.length && (starts[k] as number) < stop; k += 1) {
     const [s, e, , value] = ordered[k] as Mention;
-    if ((value as number) < 0 || !INITIALS_ONLY_RE.test(text.slice(s, e))) return false;
+    if ((value as number) < 0 || !lookup.initialsOnly.test(text.slice(s, e))) return false;
   }
   return true;
 }
@@ -772,15 +787,40 @@ export function parseStatement(statement: string, authorList: readonly Statement
   }
   text = maskRanges(text, allRanges);
   // Role-first statements repeat each author's initials per role.
+  // One compact given name can supply several initials ("Qinming" -> "QM").
+  const maximum = authors.reduce(
+    (limit, a) => Math.max(limit, [...a.given, ...a.surname].filter((c) => /\p{L}/u.test(c)).length),
+    6,
+  );
+  const initials = initialsRegex(maximum);
   const resolved = new Map<string, number[]>();
-  for (const m of text.matchAll(INITIALS_RE)) {
-    const token = m[0].trim();
+  const pending: [number, number, boolean][] = Array.from(text.matchAll(initials.scan), (m) => [
+    m.index,
+    m.index + m[0].length,
+    false,
+  ]);
+  pending.reverse();
+  while (pending.length) {
+    const next = pending.pop();
+    if (!next) break;
+    let [tokenStart, tokenEnd] = next;
+    const fragment = next[2];
+    if (fragment) {
+      while (tokenStart < tokenEnd) {
+        const character = String.fromCodePoint(text.codePointAt(tokenStart) ?? 0);
+        if (isUpper(character)) break;
+        tokenStart += character.length;
+      }
+      while (tokenEnd > tokenStart && /[ -]/u.test(text[tokenEnd - 1] ?? "")) tokenEnd -= 1;
+    }
+    const token = text.slice(tokenStart, tokenEnd);
+    if (!token) continue;
     if (!isUpper(first(token))) continue;
     // "G.M. (Giovanni Messina)" names one person, even when the bare initials fit someone else.
-    const start = m.index + m[0].length + 2;
+    const start = tokenEnd + 2;
     const bracket = bracketNames.get(start);
     if (bracket && bracketNameOf(token, original.slice(start, bracket[1]))) {
-      bracket[0] = m.index;
+      bracket[0] = tokenStart;
       bracket[1] += 1;
       continue;
     }
@@ -794,7 +834,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
       const parts: [number, string][] = [];
       let from = 0;
       for (const cut of [...[...token.matchAll(/\. /g)].map((c) => c.index + 2), token.length]) {
-        parts.push([m.index + from, token.slice(from, cut).trimEnd()]);
+        parts.push([tokenStart + from, token.slice(from, cut).trimEnd()]);
         from = cut;
       }
       const ids = parts.map(([, part]) => initialsCandidates(part, authors));
@@ -804,10 +844,26 @@ export function parseStatement(statement: string, authorList: readonly Statement
         continue;
       }
     }
+    // Wide tokens can join a known author to unknown initials; retry complete smaller tokens.
+    if (hits.length === 0 && !fragment && chunksOf(token).length > 6) {
+      const fragments: [number, number, boolean][] = [];
+      let at = tokenStart;
+      for (const part of token.matchAll(initialsRegex(6).scan)) {
+        const begin = tokenStart + part.index;
+        if ([...text.slice(at, begin)].some(isUpper)) fragments.push([at, begin, true]);
+        fragments.push([begin, begin + part[0].length, true]);
+        at = begin + part[0].length;
+      }
+      if ([...text.slice(at, tokenEnd)].some(isUpper)) fragments.push([at, tokenEnd, true]);
+      if (fragments.some(([a, b]) => a !== tokenStart || b !== tokenEnd)) {
+        for (const part of fragments.reverse()) pending.push(part);
+        continue;
+      }
+    }
     if (hits.length === 1) {
-      mentions.push([m.index, m.index + m[0].length, "A", hits[0] as number]);
-    } else if ([...token].filter(isUpper).length >= 2) {
-      mentions.push([m.index, m.index + m[0].length, "A", placeholder(token, hits)]);
+      mentions.push([tokenStart, tokenEnd, "A", hits[0] as number]);
+    } else if (fragment || [...token].filter(isUpper).length >= 2) {
+      mentions.push([tokenStart, tokenEnd, "A", placeholder(token, hits)]);
     }
   }
 
@@ -846,7 +902,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
     if (value === OTHER_AUTHORS && COLON_RE.test(original)) listed.set(start, new Set(named));
     if (kind === "A" && ((value as number) >= 0 || value === ALL_AUTHORS)) named.add(value);
   }
-  const ends = clauseEnds(original, mentions);
+  const ends = clauseEnds(original, mentions, initials.whole);
   const assignments = new Set<string>();
   const supervisedBy = new Set<number>(); // where the names after "supervised by" start
   for (const m of original.matchAll(SUPERVISED_BY_RE)) supervisedBy.add(m.index + m[0].length);

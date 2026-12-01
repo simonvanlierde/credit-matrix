@@ -70,9 +70,101 @@ def test_adjacent_dotted_names_do_not_truncate_the_second_name():
     assert parsed.unresolved == []
 
 
-def test_long_dotted_initials_do_not_match_a_truncated_prefix():
+@pytest.mark.parametrize("given", ["Anna", "Anna Beth Claire Dana Eva Fran Gia"])
+@pytest.mark.parametrize("separator", ["", " "])
+def test_long_dotted_initials_do_not_match_a_truncated_prefix(given, separator):
     start = time.perf_counter()
-    parsed = parse_statement("A." * 59_000 + ": software.", [Author("Anna", "Bell")])
+    count = 59_000 if not separator else 39_000
+    parsed = parse_statement(("A." + separator) * count + ": software.", [Author(given, "Bell")])
     assert parsed.assignments == set()
-    assert parsed.unresolved == []
+    if not separator:
+        assert parsed.unresolved == []
     assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Writing - original draft: A.B.and C.D.", {(0, "writing-original-draft"), (1, "writing-original-draft")}),
+        ("A.B.contributed to writing - original draft.", {(0, "writing-original-draft")}),
+        ("A.B.Provided software.", {(0, "software")}),
+        ("A.B.PROVIDED software.", {(0, "software")}),
+        ("A.B.Software; C.D.Validation.", {(0, "software"), (1, "validation")}),
+    ],
+)
+def test_a_dot_before_prose_does_not_hide_the_preceding_initials(text, expected):
+    assert parse_statement(text, [Author("Anna", "Bell"), Author("Carl", "Dunn")]).assignments == expected
+
+
+@pytest.mark.parametrize("given", ["Anna Beth Claire Dana Eva Fran Gia", "Abcdefg"])
+def test_long_initials_use_the_roster_bound_in_scanning_and_clause_joins(given):
+    authors = [Author(given, "Hall"), Author("Quinn", "Reed")]
+    parsed = parse_statement("Formal analysis, methodology. A.B.C.D.E.F.G.H.; Validation, Q.R.", authors)
+    assert parsed.assignments == {(0, "formal-analysis"), (0, "methodology"), (1, "validation")}
+    assert parse_statement("Software: Q.R. A.B.C.D.E.F.G.H.", authors).assignments == {(0, "software"), (1, "software")}
+
+
+@pytest.mark.parametrize("verb", ["Provided", "PROVIDED", "PROViDED"])
+def test_long_roster_names_do_not_turn_compressed_prose_into_initials(verb):
+    authors = [Author("Anna Beth Claire Dana Eva Fran Gia", "Hall"), Author("Quinn", "Reed")]
+    assert parse_statement(f"Q.R.{verb} software.", authors).assignments == {(1, "software")}
+
+
+@pytest.mark.parametrize(
+    "text", ["Software: CADD - ATT.", "Software: A.T.T. X.X.X.X.X.X.X.", "Software: X.X.X.X.X.X.X. A.T.T."]
+)
+def test_unknown_wide_tokens_keep_complete_known_fragments(text):
+    authors = [Author("Anna Beth Claire Dana Eva Fran Gia", "Hall"), Author("Anna Tess", "Trent")]
+    parsed = parse_statement(text, authors)
+    assert parsed.assignments == {(1, "software")}
+    assert parsed.unresolved
+
+
+def test_ambiguous_wide_initials_do_not_fall_back_to_other_authors():
+    authors = [
+        Author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+        Author("Anne Bea Clara Dora Eve Fay Gwen", "Holt"),
+        Author("Anna Beth Claire Dana Eva", "Fran"),
+        Author("Gia", "Hall"),
+    ]
+    assert parse_statement("Software: A. B. C. D. E. F. G. H.", authors).assignments == set()
+
+
+def test_fallback_keeps_the_bracket_name_at_its_original_offset():
+    authors = [
+        Author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+        Author("Anna Tess", "Trent"),
+        Author("Alice Tara", "Troup"),
+    ]
+    parsed = parse_statement("Earlier work. Software: CADD - A.T.T. (Anna Tess Trent).", authors)
+    assert parsed.assignments == {(1, "software")}
+    assert parsed.unresolved == ["CADD"]
+
+
+def test_fallback_preserves_an_ambiguous_complete_fragment_once():
+    authors = [
+        Author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+        Author("Anna Tess", "Trent"),
+        Author("Alice Tara", "Troup"),
+    ]
+    parsed = parse_statement("Software: CADD - A.T.T.", authors)
+    assert parsed.assignments == set()
+    assert parsed.unresolved == ["CADD", "A.T.T."]
+
+
+def test_fallback_keeps_astral_uppercase_initials():
+    authors = [Author("𐐀 Thomas", "Tate"), Author("Tara", "Tate")]
+    assert parse_statement("Software: CADD - 𐐀TT", authors).assignments == {(0, "software")}
+
+
+def test_fallback_does_not_cut_a_hyphenated_initial_or_break_the_following_list():
+    authors = [
+        Author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+        Author("Jamie J.", "Bernard"),
+        Author("Victoria L.", "Bae-Jump"),
+        Author("Jose M.", "Teixeira"),
+        Author("Ronald L.", "Chandler"),
+    ]
+    parsed = parse_statement("Writing - review and editing: J.J.B. V.L.B.-J., J.M.T. and R.L.C.", authors)
+    assert parsed.assignments == {(i, "writing-review-editing") for i in range(1, 5)}
+    assert parsed.unresolved == []
