@@ -3,7 +3,7 @@ import hashlib
 import pytest
 from helpers import article, contrib
 
-from census import cli, release, store
+from census import cli, release, store, trim
 
 pytest.importorskip("sourceledger")
 
@@ -142,3 +142,29 @@ def test_statements_licence_names_every_version_the_rows_keep(setup):
     release.release(con, out, "t", cache, tmp / "ledger", partial=True)
     package = (out / "datapackage.json").read_text()
     assert "CC-BY-3.0" in package and "CC-BY-2.0" in package
+
+
+def test_verify_checks_a_trimmed_cache_against_the_originals(setup):
+    con, cache, tmp = setup
+    out = tmp / "release"
+    release.release(con, out, "t", cache, tmp / "ledger", partial=True)
+    original = (cache / "PMC1_PMC2.xml.gz").read_bytes()
+    trimmed, copy = tmp / "bulk-trim", b"<trimmed>"
+    trimmed.mkdir()
+    (trimmed / "PMC1_PMC2.xml.gz").write_bytes(copy)
+    trim.append(
+        trimmed,
+        {
+            "unit": "PMC1_PMC2.xml.gz",
+            "bytes": str(len(original)),
+            "sha256": hashlib.sha256(original).hexdigest(),
+            "trimmed_bytes": str(len(copy)),
+            "trimmed_sha256": hashlib.sha256(copy).hexdigest(),
+            "trim_code": "x",
+            "parser": "x",
+        },
+    )
+    assert release.verify(out, trimmed) == []
+    (trimmed / "PMC1_PMC2.xml.gz").write_bytes(b"<trimmed!>")
+    [problem] = release.verify(out, trimmed)
+    assert "PMC1_PMC2.xml.gz: trimmed copy hashes to" in problem
