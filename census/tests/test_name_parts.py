@@ -7,7 +7,7 @@ import pytest
 
 from census.statement import Author, parse_statement, resolve_initials
 
-CORPUS = json.loads((Path(__file__).parents[2] / "conformance/names/people-v4.json").read_text(encoding="utf-8"))
+CORPUS = json.loads((Path(__file__).parents[2] / "conformance/names/people.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("particle", CORPUS["name_parts"]["particles"])

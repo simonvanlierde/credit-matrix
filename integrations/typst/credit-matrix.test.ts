@@ -367,7 +367,7 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
 
   it("splits names into the parts the app gives them", () => {
     // Initials hide where a surname starts, so compare the parts themselves.
-    const corpus = JSON.parse(readFileSync(new URL("../../conformance/names/people-v4.json", import.meta.url), "utf8"));
+    const corpus = JSON.parse(readFileSync(new URL("../../conformance/names/people.json", import.meta.url), "utf8"));
     const names: string[] = [
       ...corpus.display_splits.map((row: { display: string }) => row.display),
       "Ana Paula de Sousa Santos",
