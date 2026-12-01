@@ -4,7 +4,9 @@
 # ///
 """Score a name splitter's family names on the shared cases or on OpenAlex's gold standard.
 
-    uv run --script conformance/names/score.py [nameparser|credit-matrix] [shared|openalex]
+    uv run --script conformance/names/score.py [--splitter NAME|module:function] [--set shared|openalex]
+
+A `module:function` splitter is any Python callable from a display name to its family name.
 
 `shared` reads the same rows as src/core/__tests__/shared-names.test.ts: the display splits not marked
 ambiguous, and the random draw of real names, which fetch_real_names.py puts in .cache/ first. A family
@@ -12,14 +14,18 @@ name includes its particles, as in that test.
 
 `openalex` reads OpenAlex's human name gold standard, fetched into .cache/ at a pinned commit (README.md,
 "OpenAlex gold standard"). Its labels are lowercase ASCII and keep a leading particle only sometimes, so
-both sides are folded and compared without leading particles or trailing suffixes. It prints the share
-right on all rows and on the names written given name first in Latin script, and writes the misses to
+both sides are folded and compared without trailing suffixes, and without leading particles for the headline
+(with them in brackets, so a particle bug still shows). Names in another script are not scored: the labels
+are romanized. It prints the share right on the names written given name first, on all Latin-script rows, and
+on the misses hand-checked in openalex-gold-checked.json, and writes the misses to
 .cache/openalex-<splitter>-misses.jsonl.
 
 `credit-matrix` runs src/core/parse-authors.ts through split.mjs, so it needs Node.
 """
 
+import argparse
 import hashlib
+import importlib
 import json
 import re
 import subprocess
@@ -110,14 +116,19 @@ def fold(s: str) -> str:
     return " ".join(re.sub(r"['’ʼ]", "", s).split())
 
 
-def core(family: str) -> str:
-    """A folded family name without the particles before it or a suffix after it."""
+def core(family: str, *, particles: bool = False) -> str:
+    """A folded family name without a suffix after it and, unless asked, the particles before it."""
     words = fold(family).split()
     while len(words) > 1 and words[-1].rstrip(".") in SUFFIXES:
         words.pop()
-    while len(words) > 1 and words[0] in PARTICLES:
+    while not particles and len(words) > 1 and words[0] in PARTICLES:
         words.pop(0)
     return " ".join(words)
+
+
+def latin(raw: str) -> bool:
+    """Whether a name is in Latin script, so its folded parts can match the gold's romanized labels."""
+    return all(c in " -.,'’" or unicodedata.name(c, "").startswith(("LATIN", "COMBINING", "HYPHEN")) for c in raw)
 
 
 def given_first_latin(row: dict) -> bool:
@@ -128,37 +139,72 @@ def given_first_latin(row: dict) -> bool:
         and not row["title"]
         and bool(row["first"])
         and "," not in raw
-        and all(c in " -.'’" or unicodedata.name(c, "").startswith(("LATIN", "COMBINING", "HYPHEN")) for c in raw)
+        and latin(raw)
     )
 
 
-def kind(display: str, want: str, got: str) -> str:
+def kind(row: dict, want: str, got: str) -> str:
+    if row["suffix"]:
+        return "suffix"
     if want.endswith(" " + got):
         return "compound family name"
-    return "family name first" if fold(display).split()[:1] == [want] else "other"
+    return "family name first" if fold(row["raw_author_name"]).split()[:1] == [want] else "other"
+
+
+def share(missed: list[dict], rows: list[dict]) -> str:
+    return f"{1 - len(missed) / len(rows):.1%} of {len(rows):,}"
 
 
 def score_openalex(split: Callable[[list[str]], list[str]], name: str) -> None:
-    rows = [r for r in gold_rows() if r["last"]]
+    every = [r for r in gold_rows() if r["last"] and not r["author_id"].startswith("cred-")]
+    # A name in another script comes back in that script, which the romanized labels cannot match.
+    rows = [r for r in every if latin(r["raw_author_name"])]
     got = split([r["raw_author_name"] for r in rows])
-    missed = []
+    missed, with_particles = [], 0
     for r, g in zip(rows, got, strict=True):
         want, have = core(r["last"]), core(g)
         if want != have:
-            missed.append({**r, "got": g, "kind": kind(r["raw_author_name"], want, have)})
-    latin = sum(given_first_latin(r) for r in rows)
-    latin_missed = [m for m in missed if given_first_latin(m)]
-    print(f"{name}: {1 - len(missed) / len(rows):.1%} of {len(rows):,} family names right")
-    print(f"  given name first in Latin script: {1 - len(latin_missed) / latin:.1%} of {latin:,}")
-    print(f"  missed there: {dict(Counter(m['kind'] for m in latin_missed).most_common())}")
-    out = HERE / f".cache/openalex-{name}-misses.jsonl"
+            missed.append({**r, "got": g, "kind": kind(r, want, have)})
+        with_particles += core(r["last"], particles=True) != core(g, particles=True)
+    first = [r for r in rows if given_first_latin(r)]
+    first_missed = [m for m in missed if given_first_latin(m)]
+    print(f"{name}: family names right, leading particles aside")
+    print(f"  given name first, no title or comma: {share(first_missed, first)}")
+    print(f"    missed: {dict(Counter(m['kind'] for m in first_missed).most_common())}")
+    print(f"  all Latin-script rows: {share(missed, rows)} ({1 - with_particles / len(rows):.1%} with particles)")
+    print(f"    missed: {dict(Counter(m['kind'] for m in missed).most_common())}")
+    print(f"  not scored: {len(every) - len(rows):,} rows in another script")
+    checked = json.loads((HERE / "openalex-gold-checked.json").read_text(encoding="utf-8"))
+    verdicts = Counter(c["verdict"] for c in checked)
+    print(
+        f"  hand-checked misses: gold right {verdicts['gold right']}, wrong {verdicts['gold wrong']}, "
+        f"ambiguous {verdicts['ambiguous']} of {len(checked)}"
+    )
+    right = {(c["author_id"], c["work_id"]) for c in checked if c["verdict"] == "gold right"}
+    scored = sum((r["author_id"], r["work_id"]) in right for r in rows)
+    still = sum((m["author_id"], m["work_id"]) in right for m in missed)
+    print(f"    right now where the gold is right, in Latin script: {scored - still} of {scored}")
+    out = HERE / f".cache/openalex-{name.replace(':', '-')}-misses.jsonl"
     out.write_text("".join(json.dumps(m, ensure_ascii=False) + "\n" for m in missed), encoding="utf-8")
     print(f"  misses: {out}")
 
 
-def main(name: str = "nameparser", cases: str = "shared") -> None:
-    {"shared": score_shared, "openalex": score_openalex}[cases](SPLITTERS[name], name)
+def splitter(name: str) -> Callable[[list[str]], list[str]]:
+    """A built-in splitter, or module:function taking a display name and giving its family name."""
+    if name in SPLITTERS:
+        return SPLITTERS[name]
+    module, _, function = name.partition(":")
+    one = getattr(importlib.import_module(module), function)
+    return lambda displays: [one(d) for d in displays]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--splitter", default="nameparser", help="nameparser, credit-matrix or module:function")
+    parser.add_argument("--set", choices=["shared", "openalex"], default="shared", dest="cases")
+    args = parser.parse_args()
+    {"shared": score_shared, "openalex": score_openalex}[args.cases](splitter(args.splitter), args.splitter)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    main()

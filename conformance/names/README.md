@@ -67,31 +67,42 @@ Most are compound family names not led by a particle, which no splitter can tell
 string. The others come from the markup: a middle initial or a suffix in the family name, or a particle
 in the given name.
 
-`score.py` scores a splitter on the same rows (`uv run --script conformance/names/score.py nameparser`, or
-`credit-matrix` for this parser, which needs Node). python-nameparser 3.2.0 gets 1,977 of the 2,008 rows
+`score.py` scores a splitter on the same rows (`uv run --script conformance/names/score.py`, or
+`--splitter credit-matrix` for this parser, which needs Node, or `--splitter module:function` for any Python
+callable from a display name to a family name). python-nameparser 3.2.0 gets 1,977 of the 2,008 rows
 right and this parser 1,978; 29 of nameparser's 31 misses are this parser's too.
 
 ## OpenAlex gold standard
 
 OpenAlex's [human name gold standard](https://github.com/ourresearch/human-name-parser-gold-standard)
 (MIT) is an outside check and a source of new cases. It holds 15,309 author names as OpenAlex has them,
-each split into first, middle, last and suffix by a language model (the set's README names it), so some labels are
-wrong. `score.py` fetches it into `.cache/` at a pinned commit and checks its SHA-256:
+each split into first, middle, last and suffix by a language model (the set's README names it), so some labels
+may be wrong. `score.py` fetches it into `.cache/` at a pinned commit and checks its SHA-256:
 
-    uv run --script conformance/names/score.py credit-matrix openalex
+    uv run --script conformance/names/score.py --splitter credit-matrix --set openalex
 
 The labels are lowercase ASCII without diacritics or apostrophes, so the script folds both sides
-before comparing. They keep a leading particle only sometimes (`da Silva` is `silva`, `Brito de Almeida`
-keeps it), so it compares without leading particles, and it drops a suffix from both sides. It writes the
-misses to `.cache/openalex-<splitter>-misses.jsonl`.
+before comparing, and it leaves out the 1,083 names in another script, which a splitter returns in that
+script. The labels keep a leading particle only sometimes (`da Silva` is `silva`, `Rocha de Lima`
+keeps it), so the headline compares without leading particles and a second figure with them. It drops a
+suffix from both sides and the made-up credential rows (`author_id` starting `cred-`). It writes the misses
+to `.cache/openalex-<splitter>-misses.jsonl`.
 
-On the 12,628 names written given name first in Latin script, with no title or credential (rows whose
-`author_id` starts with `cred-` are made-up credential cases), this parser gets 93.3% of family names
-right and nameparser 93.5%; on all 15,302 rows with a last name, 85.5% and 86.6%. Most misses there are
-compound family names without a particle (`Vargas Naranjo`) and names written family name first (`Sun
-Lin`). Most of the remaining gap to nameparser on all rows is inverted names with a two-word family name
-(`García López, Ana`), which this parser reads as two people unless the family name is one word,
-so that `Curie, Marie` and `Marie Curie, Grace Hopper` stay apart.
+On the 12,628 names written given name first in Latin script, with no title or comma, this parser gets 93.3%
+of family names right and nameparser 93.5%; on all 14,119 Latin-script rows, 92.2% and 92.8%. Most misses
+are compound family names without a particle (`Ortiz Bravo`) and names written family name first (`Qiu
+Lan`), which the string cannot decide. Most of the remaining gap to nameparser is inverted names with a
+two-word family name (`García López, Ana`), which this parser reads as two people unless the family name is
+one word, so that `Curie, Marie` and `Marie Curie, Grace Hopper` stay apart.
+
+`openalex-gold-checked.json` holds 50 misses drawn at random (seed 20261201) and checked by hand against
+the author's ORCID record and OpenAlex's other spellings of the name, by OpenAlex author and work id. The
+gold was right on 39 and wrong on none; the other 11 are one-word names, organisations, or an order the
+string and the records cannot settle. 17 of the 39 are names in another script, 8 of which this parser
+had right. The script reports the same counts, and how many of the gold-right rows the splitter now gets.
+
+Trailing initials (`Okafor JA`) are not read as family name first: on this set it would fix about 30
+names and break about 25, since `Wen LU` and South Indian names such as `Kavya R` look the same.
 
 Do not copy the file or its rows into this repository: its labels are noisy and lowercase, so they cannot
 test case or diacritics. Hand-check a miss against how the person writes their name before it becomes a
