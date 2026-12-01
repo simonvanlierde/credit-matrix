@@ -1,6 +1,8 @@
 # Shared structured-name cases
 
-`people-v3.json` is the canonical name corpus for CRediT Matrix, citesync and codemeta-drift.
+`people-v4.json` is the current shared name corpus. The published `people-v3.json` and
+`people-v3.schema.json` stay at their existing paths for consumers pinned to v3; they describe the parser
+before v4's compound-surname, Junior, devotional given-name and run-together-initials rules.
 The case expectations are hand-written. Consumers copy its exact bytes and record the source
 path, Git blob revision and SHA-256 beside the copy in `SOURCE.json`.
 A Git blob identifies content independently of a release or commit.
@@ -17,18 +19,22 @@ The fields have separate contracts:
 - `equivalent_names` are one-string aliases of that structured identity, used by citesync.
 - `orcid_cases` distinguish normalization from checksum validation. Every form here is one a person
   pastes: with or without the scheme, `www.` or a trailing slash, and a lower-case check character.
-- `name_parts` holds the particles and suffixes CRediT Matrix's parser uses (`NAME_PARTICLES`,
-  `NAME_SUFFIXES`); a test keeps it equal to the core. A display-name splitter in another language reads them here.
-- `display_splits` are display names a splitter must split, given first, with the expected `csl` name.
+- `name_parts` holds the particles, suffixes and given-name ends CRediT Matrix's parser uses (`NAME_PARTICLES`,
+  `NAME_SUFFIXES`, `NAME_GIVEN_ENDS`); a test keeps it equal to the core. A display-name splitter in another
+  language reads them here. They are lowercase ASCII: the parser matches a word to them ignoring case, a final
+  dot on a suffix, and accents on a suffix or given-name end (`Júnior` is `junior`). A particle two words
+  before the end starts a compound surname (`Ana de Sousa Santos`) unless the next word is a given-name end
+  (`Maria de Fátima Silva`) or either word is an initial.
+- `display_splits` are display names a splitter must split, given first or as "Family, Given" (with a
+  suffix after a second comma, "Carberry, Josiah, Jr."), with the expected `csl` name.
   A splitter that keeps particles in the family name joins `dropping-particle`, `non-dropping-particle`
   and `family`; each consumer folds `suffix` as its own contract says. Whether a particle drops is a
   fact about the person, not the string ("von Humboldt" drops, "van Leeuwenhoek" does not).
   A split marked `ambiguous` ("Ramón y Cajal") is not readable from the string, and the shared tests skip it.
 
-`people-v3.schema.json` and `real-names-v2.schema.json` are the JSON Schemas of the two files, and a test
-validates both.
+The tests validate each fixture against its versioned JSON Schema.
 
-In `people-v3.json`, names use deceased scientists and the fictional Josiah Carberry. The suffix case is a fictional
+In `people-v4.json`, names use deceased scientists and the fictional Josiah Carberry. The suffix case is a fictional
 name variant; its ORCID is the published Carberry test identifier, not a scientist's identifier.
 The invalid ORCID differs in its check digit and cannot identify a person.
 
@@ -59,19 +65,54 @@ the random draw rarely holds: up to 100 names each with an eastern `name_style`,
 or `alternatives`. Only the random rows measure a miss rate.
 
 The paste-only score joins the publisher's given and family fields, then splits that display string.
-CRediT Matrix's parser misses 33 of the 2,000 random family names (1.7%), and a test lists them by id.
-Most are compound family names not led by a particle, which no splitter can tell from the display
-string. The others come from the markup: a middle initial or a suffix in the family name, or a particle
-in the given name.
+The parser misses 30 of the 2,000 random family names (1.5%). A test lists the misses by id.
+Compound family names without a particle can be ambiguous in the display string. The markup also
+includes middle initials or suffixes in the family name, and particles in the given name.
 
 Structured imports keep the supplied name parts. A separate test checks that the JATS reader and
-a roster rebuild preserve all 2,376 family names. JATS, CFF/CodeMeta, ORCID and Crossref keep the
-source fields. CSV imports also read `First name` and `Surname` columns, plus an optional `Middle name`,
-beside the required `Name` column. A row with empty parts or incomplete headers uses the pasted-name splitter.
+a roster rebuild preserve every family name in the real-name corpus. JATS, CFF/CodeMeta, ORCID and
+Crossref keep the source fields. CSV imports also read `First name` and `Surname` columns, plus an
+optional `Middle name`, beside the required `Name` column. A row with empty parts or incomplete
+headers uses the pasted-name splitter.
 
-`score.py` scores an outside splitter on the same paste-only rows (`uv run --script conformance/names/score.py`).
-python-nameparser 3.2.0 gets 1,976 of the 2,007 rows right and this parser 1,974; 29 of nameparser's 31
-misses are this parser's too.
+`score.py` scores a splitter on the same paste-only rows (`uv run --script conformance/names/score.py`, or
+`--splitter credit-matrix` for this parser, which needs Node, or `--splitter module:function` for any Python
+callable from a display name to a family name). On the 2,017 rows, CRediT Matrix gets 1,987 family
+names right and python-nameparser 3.2.1 gets 1,984. The output labels these scores `paste-only`.
+
+## OpenAlex gold standard
+
+OpenAlex's [human name gold standard](https://github.com/ourresearch/human-name-parser-gold-standard)
+(MIT) is an outside check and a source of new cases. It holds 15,309 author names as OpenAlex has them,
+each split into first, middle, last and suffix by a language model (the set's README names it), so some labels
+may be wrong. `score.py` fetches it into `.cache/` at a pinned commit and checks its SHA-256:
+
+    uv run --script conformance/names/score.py --splitter credit-matrix --set openalex
+
+The labels are lowercase ASCII without diacritics or apostrophes, so the script folds both sides
+before comparing, and it leaves out the 995 names with letters from another script, which a splitter
+returns in that script. The labels keep a leading particle only sometimes (`da Silva` is `silva`, `Rocha de Lima`
+keeps it), so the headline compares without leading particles and a second figure with them. It drops a
+suffix from both sides and the made-up credential rows (`author_id` starting `cred-`). It writes the misses
+to `.cache/openalex-<splitter>-misses.jsonl`.
+
+On the 12,628 Latin-script names written given name first, with no title or comma, CRediT Matrix
+gets 93.2% of family names right and nameparser gets 93.5%. On all 14,207 Latin-script rows, the
+scores are 91.9% and 92.6%. Misses include compound family names without a particle and names
+whose order the string cannot decide.
+
+`openalex-gold-checked.json` holds 50 misses drawn at random (seed 20261201) and checked by hand against
+the author's ORCID record and OpenAlex's other spellings of the name, by OpenAlex author and work id. The
+gold was right on 39 and wrong on none; the other 11 are one-word names, organisations, or an order the
+string and the records cannot settle. 17 of the 39 are names in another script. The script reports
+the same counts, and how many of the gold-right rows the splitter now gets.
+
+Reading trailing initials (`Okafor JA`) as family name first fixed about 30 names and broke about
+25 in the initial check. `Wen LU` and South Indian names such as `Kavya R` can look the same.
+
+Do not copy the file or its rows into this repository: its labels are noisy and lowercase, so they cannot
+test case or diacritics. Hand-check a miss against how the person writes their name before it becomes a
+case in the shared fixture.
 
 To have a name left out, open an issue with its id; the next version of the file drops the row.
 

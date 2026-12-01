@@ -7,7 +7,7 @@ import pytest
 
 from census.statement import Author, parse_statement, resolve_initials
 
-CORPUS = json.loads((Path(__file__).parents[2] / "conformance/names/people-v3.json").read_text(encoding="utf-8"))
+CORPUS = json.loads((Path(__file__).parents[2] / "conformance/names/people-v4.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("particle", CORPUS["name_parts"]["particles"])
@@ -24,7 +24,8 @@ def test_shared_particle_apostrophes():
 
 
 def test_packaged_name_parts_match_the_shared_corpus():
-    assert json.loads(files("census").joinpath("name-parts.json").read_text(encoding="utf-8")) == CORPUS["name_parts"]
+    packaged = json.loads(files("census").joinpath("name-parts.json").read_text(encoding="utf-8"))
+    assert packaged == {key: CORPUS["name_parts"][key] for key in ("particles", "suffixes")}
 
 
 @pytest.mark.parametrize("particle", CORPUS["name_parts"]["particles"])

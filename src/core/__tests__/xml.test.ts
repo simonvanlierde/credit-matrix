@@ -314,6 +314,13 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
     expect(maria?.surname).toBe("Garcia Lopez");
   });
 
+  it("keeps all run-together JATS initials and the supplied compound surname", () => {
+    const [author] = normalizeRoster(
+      fromJats4rXml(jats("<given-names>J.R.R.</given-names><surname>Carberry Lane</surname><suffix>Júnior</suffix>")),
+    );
+    expect(author).toMatchObject({ firstName: "J", middleName: "R R", surname: "Carberry Lane" });
+  });
+
   it.each([
     "<given-names>Martin Luther</given-names><surname>King Jr.</surname>",
     "<given-names>Maria</given-names><surname>Garcia Lopez Jr.</surname>",

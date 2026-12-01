@@ -18,6 +18,7 @@ exports[`the built credit-matrix package > exports exactly the public names from
     "MAX_IMPORT_BYTES",
     "MAX_STATEMENT_LENGTH",
     "MemberSchema",
+    "NAME_GIVEN_ENDS",
     "NAME_PARTICLES",
     "NAME_SUFFIXES",
     "NewerVersionError",
