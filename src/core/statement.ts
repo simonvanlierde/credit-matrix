@@ -578,7 +578,18 @@ function clauseEnds(text: string, mentions: readonly Mention[], initialsOnly: Re
   for (let i = 1; i < ordered.length; i += 1) {
     const [, end, kind] = ordered[i - 1] as Mention;
     if (kind !== "A") continue;
-    const [start, nextEnd, nextKind] = ordered[i] as Mention;
+    const [start, nextEnd, nextKind, nextValue] = ordered[i] as Mention;
+    const between = text.slice(end, start);
+    if (
+      nextKind === "A" &&
+      nextValue !== ALL_AUTHORS &&
+      nextValue !== OTHER_AUTHORS &&
+      /\band\s*$/u.test(between) &&
+      !AUTHOR_GAP_RE.test(between)
+    ) {
+      ends.push(start - 1);
+      continue;
+    }
     const gap = text.slice(end - 1, start);
     if (!gap.includes(".") || gap.includes(":")) continue;
     if (nextKind === "R") {
@@ -631,6 +642,24 @@ function joins(lookup: Lookup, start: number, pos: number): boolean {
   if (text[pos] === ";") {
     const following = ordered[bisectLeft(starts, pos + 1)]?.[2];
     return following === "A" && onlyAuthors(lookup, start ? start + 1 : 0, pos);
+  }
+  // A dotted author can close a comma list before its shared verb.
+  const following = bisectLeft(starts, text[pos] === "." ? pos + 1 : pos);
+  if ((text[pos] === "." || text[pos - 1] === ".") && following < ordered.length) {
+    const [s, e, kind] = ordered[following] as Mention;
+    if (
+      kind === "A" &&
+      text.slice(s, e).includes(".") &&
+      lookup.initialsOnly.test(text.slice(s, e)) &&
+      VERB_NEXT_RE.test(text.slice(e)) &&
+      AUTHOR_GAP_RE.test(text.slice(text[pos] === "." ? pos + 1 : pos, s)) &&
+      onlyAuthors(lookup, start, pos)
+    ) {
+      const firstMention = bisectLeft(starts, start);
+      for (let i = firstMention + 1; i < following; i += 1) {
+        if (text.slice((ordered[i - 1] as Mention)[1], (ordered[i] as Mention)[0]).includes(",")) return true;
+      }
+    }
   }
   // Role-first statements only: in "DP; wrote the original draft. PP; conceived ..." the initials open a clause.
   if (text[pos] !== "." || ordered[0]?.[2] !== "R") return false;
@@ -829,7 +858,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
       hits = initialsCandidates(token, authors);
       resolved.set(token, hits);
     }
-    if (hits.length !== 1 && token.includes(". ")) {
+    if (hits.length === 0 && token.includes(". ")) {
       // "R.L. H.W." joins two people; "Q. M. L." is one. Split only when every part is a different author.
       const parts: [number, string][] = [];
       let from = 0;

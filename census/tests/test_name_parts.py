@@ -180,3 +180,68 @@ def test_undotted_hyphen_tokens_keep_their_existing_compact_bound():
     parsed = parse_statement("EOA-SEL-GG: software.", authors)
     assert parsed.assignments == {(3, "software")}
     assert parsed.unresolved == ["EOA - SEL"]
+
+
+def test_prose_and_separates_drafters_from_an_author_first_review_list():
+    authors = [
+        Author("Anna Tess", "Ellis"),
+        Author("Alice Mae", "Cole"),
+        Author("Sara Yara", "Lane"),
+        Author("Zoe", "Mae Stone"),
+        Author("Zara Anne", "May Dale"),
+        Author("Hana", "Anne Hall"),
+    ]
+    text = "A.T.E., A.M.C. and S.Y.L drafted the manuscript and Z.M.S., Z.A.M.D. H.A.H. contributed to reviewing and editing."
+    assert parse_statement(text, authors).assignments == {(i, "writing-review-editing") for i in (3, 4, 5)}
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        (
+            "Formal analysis, A.B., C.D. E.F. wrote software.",
+            {(0, "formal-analysis"), (1, "formal-analysis"), (2, "software")},
+        ),
+        ("Formal analysis, A.B. E.F. is the guarantor.", {(0, "formal-analysis")}),
+        ("A.B., C.D. and E.F. contributed to software.", {(i, "software") for i in range(3)}),
+        ("A.B. worked with C.D. and E.F. on conceptualization.", {(i, "conceptualization") for i in (1, 2)}),
+        ("Bell, Anna. C.D. wrote software.", {(1, "software")}),
+    ],
+)
+def test_author_list_boundaries_preserve_statement_layouts(text, expected):
+    assert (
+        parse_statement(text, [Author("Anna", "Bell"), Author("Carl", "Dunn"), Author("Eva", "Fox")]).assignments
+        == expected
+    )
+
+
+def test_ambiguous_whole_initials_are_not_guessed_as_a_dotted_list():
+    authors = [
+        Author("Anna Belle Clara Dora Emma Fiona Grace", "Hall"),
+        Author("Anna Belle Clara Dora Emma Fiona Grace", "Hope"),
+        Author("Anna Belle Clara", "Dora"),
+        Author("Emma Fiona Grace", "Hall"),
+    ]
+    parsed = parse_statement("Software: A.B.C.D. E.F.G.H.", authors)
+    assert parsed.assignments == set()
+    assert parsed.unresolved == ["A.B.C.D. E.F.G.H."]
+
+
+def test_a_long_comma_list_keeps_the_final_initials_with_its_shared_verb():
+    start = time.perf_counter()
+    authors = [Author("Anna", "Bell"), Author("Carl", "Dunn"), Author("Eva", "Fox")]
+    parsed = parse_statement("A.B., " * 15_000 + "C.D. E.F. contributed to software.", authors)
+    assert parsed.assignments == {(i, "software") for i in range(3)}
+    assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize(
+    "collective",
+    ["all authors", "all other authors", "all remaining authors", "remaining authors", "the remaining authors"],
+)
+def test_inline_uncredited_collectives_keep_their_existing_scope(collective):
+    authors = [Author("Anna", "Bell"), Author("Carl", "Dunn")]
+    assert parse_statement(f"A.B. worked on it and {collective}: validation.", authors).assignments == {
+        (0, "validation"),
+        (1, "validation"),
+    }

@@ -355,8 +355,17 @@ def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]], ini
         if before.islower() or before in ")]":
             ends.append(m.start())
     ordered = mentions
-    for (_, end, kind, _), (start, nend, next_kind, _) in pairwise(ordered):
+    for (_, end, kind, _), (start, nend, next_kind, next_value) in pairwise(ordered):
         if kind != "A":
+            continue
+        between = text[end:start]
+        if (
+            next_kind == "A"
+            and next_value not in (ALL_AUTHORS, OTHER_AUTHORS)
+            and re.search(r"\band\s*$", between)
+            and not _AUTHOR_GAP_RE.fullmatch(between)
+        ):
+            ends.append(start - 1)
             continue
         gap = text[end - 1 : start]
         if "." not in gap or ":" in gap:
@@ -410,6 +419,21 @@ def _joins(
             and ordered[following][2] == "A"
             and _only_authors(text, ordered, starts, start + 1 if start else 0, pos)
         )
+    # A dotted author can close a comma list before its shared verb.
+    following = bisect_left(starts, pos + 1 if text[pos] == "." else pos)
+    if (text[pos] == "." or (pos > 0 and text[pos - 1] == ".")) and following < len(ordered):
+        s, e, kind, _ = ordered[following]
+        if (
+            kind == "A"
+            and "." in text[s:e]
+            and initials.fullmatch(text[s:e])
+            and _verb_follows(text, e)
+            and _AUTHOR_GAP_RE.fullmatch(text[pos + 1 if text[pos] == "." else pos : s])
+            and _only_authors(text, ordered, starts, start, pos)
+        ):
+            first = bisect_left(starts, start)
+            if any("," in text[ordered[i - 1][1] : ordered[i][0]] for i in range(first + 1, following)):
+                return True
     # Role-first statements only: in "DP; wrote the original draft. PP; conceived ..." the initials open a clause.
     if text[pos] != "." or not ordered or ordered[0][2] != "R":
         return False
@@ -527,7 +551,7 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
             resolved[token] = _initials_candidates(token, authors)
         hits = resolved[token]
         i = hits[0] if len(hits) == 1 else None
-        if i is None and ". " in token:
+        if not hits and ". " in token:
             # "R.L. H.W." joins two people; "Q. M. L." is one. Split only when every part is a different author.
             cuts = [0, *(c.end() for c in re.finditer(r"\. ", token)), len(token)]
             parts = [(token_start + a, token[a:b].rstrip()) for a, b in pairwise(cuts)]
