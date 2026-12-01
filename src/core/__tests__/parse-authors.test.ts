@@ -476,6 +476,19 @@ describe("name parsing edge cases", () => {
     expect(parseNameParts("Grace  Ann Hopper")).toEqual({ firstName: "Grace", middleName: "Ann", surname: "Hopper" });
   });
 
+  it("reads run-together initials after an inverted surname", () => {
+    expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
+    expect(parseNameParts("Sartre, J.-P.")).toEqual({ firstName: "J-P", middleName: "", surname: "Sartre" });
+    expect(splitNameList("Curie, M.S., Hopper, G.B.")).toEqual(["Curie, M.S.", "Hopper, G.B."]);
+    const [curie] = normalizeRoster(parseAuthorText("Curie, M.S."));
+    expect(curie).toMatchObject({ firstName: "M", middleName: "S", surname: "Curie", initials: "MSC" });
+    // Parts saved before initials were split still fit the name, so a saved roster keeps its initials.
+    const [tolkien] = normalizeRoster([
+      createAuthor("J.R.R. Tolkien", { firstName: "JRR", middleName: "", surname: "Tolkien" }),
+    ]);
+    expect(tolkien).toMatchObject({ firstName: "JRR", initials: "JT" });
+  });
+
   it("gives no name parts for a name without letters", () => {
     expect(parseNameParts("1234")).toEqual({ firstName: "", middleName: "", surname: "" });
   });

@@ -322,6 +322,9 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "Ana de J. Silva",
       "José da Silva Júnior",
       "Silva Júnior, José",
+      "Curie, M.S.",
+      "Sartre, J.-P.",
+      "J.R.R. Tolkien",
       "Darwin, Charles, Jr.",
       "Hopper, Grace Brewster Murray",
       "Hopper, A B C D",
@@ -371,6 +374,8 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       ["Ada Berg", "Ada", "", ""],
       ["Grace Hopper", "Ada", "", "Berg"],
       ["王小明", "小明", "", "王"],
+      ["J.R.R. Tolkien", "JRR", "", "Tolkien"],
+      ["M.S. Curie", "M", "S", "Curie"],
     ];
     const exported = rows.map(([name, firstName, middleName, surname]) =>
       createAuthor(name, { firstName, middleName, surname }),
@@ -386,7 +391,7 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
     );
     expect(run.status, run.stderr).toBe(0);
     expect(JSON.parse(run.stdout)).toEqual([normalizeRoster(exported).map((a) => a.initials), ["AL", "ALo", "ALe"]]);
-    expect(normalizeRoster(exported).map((a) => a.initials)).toEqual(["AG", "AB", "GH", "小王"]);
+    expect(normalizeRoster(exported).map((a) => a.initials)).toEqual(["AG", "AB", "GH", "小王", "JT", "MSC"]);
   });
 
   it("refuses a contributor whose name has no letter, as the app does", () => {
