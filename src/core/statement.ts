@@ -188,7 +188,7 @@ function initialsRegex(maximum: number): { scan: RegExp; whole: RegExp } {
   const initial = `(?!(?:${U}[a-z]{0,2}){7})${U}[a-z]{0,2}${PARTICLES}`;
   const scan = new RegExp(
     String.raw`(?<![\p{L}\p{N}_.])${initial}` +
-      String.raw`(?:(?:\.(?! )|\. (?=${U}\.)|\.? - )?${initial}){0,${maximum - 1}}\.?(?!${W}|(?:\.|\.? - )(?:${U}[a-z]{0,2}){1,6}(?!${W}))`,
+      String.raw`(?:(?:\.(?! )|\. (?=${U}\.)|\.? - )?${initial}){0,${maximum - 1}}(?!\.(?: - )?(?:${U}[a-z]{0,2}){1,6}(?!${W}))\.?(?!${W})`,
     "gu",
   );
   const patterns = { scan, whole: new RegExp(`^(?:${scan.source})$`, "u") };

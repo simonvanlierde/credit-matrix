@@ -1768,3 +1768,13 @@ it("does not cut hyphenated initials or break the following list during fallback
     unresolved: [],
   });
 });
+
+it("preserves the compact bound for undotted hyphen tokens", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Ella Olive", "Arden"),
+    author("Sarah Elsa", "Lane"),
+    author("Grace", "Green"),
+  ];
+  expect(run("EOA-SEL-GG: software.", authors)).toEqual({ pairs: [[3, "software"]], unresolved: ["EOA - SEL"] });
+});

@@ -75,8 +75,8 @@ def _initials_re(maximum: int) -> re.Pattern[str]:
     initial = rf"(?!(?:{_U}[a-z]{{0,2}}){{7}}){_U}[a-z]{{0,2}}{_PARTICLES}"
     return re.compile(
         rf"(?<![\w.]){initial}"
-        rf"(?:(?:\.(?! )|\. (?={_U}\.)|\.? - )?{initial}){{0,{maximum - 1}}}\.?"
-        rf"(?!\w|(?:\.|\.? - )(?:{_U}[a-z]{{0,2}}){{1,6}}(?!\w))"
+        rf"(?:(?:\.(?! )|\. (?={_U}\.)|\.? - )?{initial}){{0,{maximum - 1}}}"
+        rf"(?!\.(?: - )?(?:{_U}[a-z]{{0,2}}){{1,6}}(?!\w))\.?(?!\w)"
     )
 
 

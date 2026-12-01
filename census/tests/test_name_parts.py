@@ -168,3 +168,15 @@ def test_fallback_does_not_cut_a_hyphenated_initial_or_break_the_following_list(
     parsed = parse_statement("Writing - review and editing: J.J.B. V.L.B.-J., J.M.T. and R.L.C.", authors)
     assert parsed.assignments == {(i, "writing-review-editing") for i in range(1, 5)}
     assert parsed.unresolved == []
+
+
+def test_undotted_hyphen_tokens_keep_their_existing_compact_bound():
+    authors = [
+        Author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+        Author("Ella Olive", "Arden"),
+        Author("Sarah Elsa", "Lane"),
+        Author("Grace", "Green"),
+    ]
+    parsed = parse_statement("EOA-SEL-GG: software.", authors)
+    assert parsed.assignments == {(3, "software")}
+    assert parsed.unresolved == ["EOA - SEL"]
