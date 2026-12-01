@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/simonvanlierde/credit-matrix/main/conformance/names/people-v3.schema.json",
+  "title": "Shared structured-name cases, version 3",
+  "description": "Hand-written name cases shared by CRediT Matrix, citesync and codemeta-drift. README.md holds each field's contract.",
+  "type": "object",
+  "required": ["version", "cases", "orcid_cases", "name_parts", "display_splits"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 3 },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "display", "matrix", "cff", "codemeta", "csl", "equivalent_names"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "display": { "type": "string", "minLength": 1 },
+          "matrix": {
+            "type": "object",
+            "required": ["firstName", "middleName", "surname", "initials"],
+            "additionalProperties": false,
+            "properties": {
+              "firstName": { "type": "string" },
+              "middleName": { "type": "string" },
+              "surname": { "type": "string" },
+              "initials": { "type": "string" }
+            }
+          },
+          "cff": {
+            "type": "object",
+            "required": ["given-names", "family-names"],
+            "additionalProperties": false,
+            "properties": {
+              "given-names": { "type": "string" },
+              "family-names": { "type": "string" },
+              "name-particle": { "type": "string" },
+              "name-suffix": { "type": "string" }
+            }
+          },
+          "codemeta": {
+            "type": "object",
+            "required": ["givenName", "familyName"],
+            "additionalProperties": false,
+            "properties": { "givenName": { "type": "string" }, "familyName": { "type": "string" } }
+          },
+          "csl": { "$ref": "#/$defs/csl" },
+          "zenodo_name": { "type": ["string", "null"] },
+          "equivalent_names": { "type": "array", "items": { "type": "string" } },
+          "orcid": { "type": "string" }
+        }
+      }
+    },
+    "orcid_cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["input", "normalized", "checksum_valid"],
+        "additionalProperties": false,
+        "properties": {
+          "input": { "type": "string" },
+          "normalized": { "type": "string" },
+          "checksum_valid": { "type": "boolean" }
+        }
+      }
+    },
+    "name_parts": {
+      "type": "object",
+      "required": ["particles", "suffixes"],
+      "additionalProperties": false,
+      "properties": {
+        "particles": { "type": "array", "items": { "type": "string", "pattern": "^[a-z']+$" }, "uniqueItems": true },
+        "suffixes": { "type": "array", "items": { "type": "string", "pattern": "^[a-z]+$" }, "uniqueItems": true }
+      }
+    },
+    "display_splits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["display", "csl"],
+        "additionalProperties": false,
+        "properties": {
+          "display": { "type": "string", "minLength": 1 },
+          "csl": { "$ref": "#/$defs/csl" },
+          "ambiguous": {
+            "const": true,
+            "description": "The split is a fact about the person that the display string does not show."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "csl": {
+      "description": "A CSL-JSON name object (https://docs.citationstyles.org/en/stable/specification.html#name-particles).",
+      "type": "object",
+      "required": ["given", "family"],
+      "additionalProperties": false,
+      "properties": {
+        "given": { "type": "string" },
+        "dropping-particle": { "type": "string", "minLength": 1 },
+        "non-dropping-particle": { "type": "string", "minLength": 1 },
+        "family": { "type": "string", "minLength": 1 },
+        "suffix": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

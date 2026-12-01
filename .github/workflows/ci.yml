@@ -142,10 +142,32 @@ jobs:
 
       - name: Install PDF inspection tools
         run: sudo apt-get update -q && sudo apt-get install -yq poppler-utils
+
+      # The repository holds where each real name is, not the name; the shared-names test needs the
+      # names, which the script fetches from PubMed Central and checks against their hashes.
+      - name: Cache the real names (restore only on a pull request)
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: conformance/names/.cache
+          key: ${{ runner.os }}-real-names-${{ hashFiles('conformance/names/real-names-v2.json', 'conformance/names/fetch_real_names.py') }}
+
+      - name: Cache the real names
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: conformance/names/.cache
+          key: ${{ runner.os }}-real-names-${{ hashFiles('conformance/names/real-names-v2.json', 'conformance/names/fetch_real_names.py') }}
+
+      - name: Fetch the real names
+        run: uv run --script conformance/names/fetch_real_names.py
+
       # `verify` is the pre-push gate: lint, types, unit tests and document builds.
       # The coverage output feeds Codecov below.
       - name: Lint, typecheck, test
         run: pnpm verify
+        env:
+          REQUIRE_REAL_NAMES: "1"
 
       # The JATS4R rules and SchXslt2 are pinned in the script, so its hash is the key.
       - name: Cache the JATS4R rules (restore only on a pull request)
