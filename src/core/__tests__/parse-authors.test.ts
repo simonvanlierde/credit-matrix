@@ -512,6 +512,14 @@ describe("normalizeRoster name parts", () => {
     return row && { firstName: row.firstName, middleName: row.middleName, surname: row.surname };
   };
 
+  it.each(["Josiah Jr. ", " Josiah Jr. ", "Josiah Jr.\t", "Josiah  Jr."])(
+    "retains given-only parts after a whitespace edit to %j",
+    (name) => {
+      const author = createAuthor("Josiah Jr.", { firstName: "Josiah", middleName: "", surname: "" });
+      expect(rebuilt({ ...author, name })).toEqual({ firstName: "Josiah", middleName: "", surname: "" });
+    },
+  );
+
   it.each([
     { surname: "Josiah  Quincy", expected: { firstName: "Josiah", middleName: "Quincy", surname: "Carberry" } },
     { surname: "Josiah . Quincy", expected: { firstName: "Carberry", middleName: "Jr", surname: "Quincy" } },

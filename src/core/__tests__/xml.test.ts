@@ -11,6 +11,17 @@ import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors
 // linkedom's here (see setup.ts), so this exercises the same entry point the
 // web app calls.
 describe("fromJats4rXml (DOMParser entry point)", () => {
+  it.each(["Josiah Jr. ", " Josiah Jr. ", "Josiah Jr.\t", "Josiah  Jr."])(
+    "exports a separate suffix after a whitespace edit to %j",
+    (name) => {
+      const author = { ...createAuthor("Josiah Jr.", { firstName: "Josiah", middleName: "", surname: "" }), name };
+      expect(givenNamesOf(author)).toBe("Josiah");
+      expect(suffixOf(author)).toBe("Jr.");
+      const xml = toJats4rXml([author]);
+      expect(xml).toContain("<given-names>Josiah</given-names>");
+      expect(xml).toContain("<suffix>Jr.</suffix>");
+    },
+  );
   it("removes a comma suffix without consuming a final word that also fits the stored surname", () => {
     const author = normalizeRoster([
       createAuthor("Carberry Jr., Carberry Carberry", {
