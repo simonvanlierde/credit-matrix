@@ -4,7 +4,7 @@ import hashlib
 import pytest
 from helpers import article, contrib
 
-from census import bulk, cli, rows, trim
+from census import bulk, cli, rows, store, trim
 
 UNIT = "PMC1_PMC9.xml.gz"
 BODY = (
@@ -104,3 +104,23 @@ def test_trim_refuses_a_file_that_is_not_the_pinned_one(setup, capsys):
 def test_trim_never_writes_into_its_cache(setup):
     cache, _, _, _, args = setup
     assert cli.main([*args, "--out", str(cache)]) == 1
+
+
+def test_a_new_parser_rechecks_the_copies_and_bulk_warns_about_unchecked_ones(setup, monkeypatch, capsys):
+    _, out, _, digest, args = setup
+    assert cli.main(args) == 0
+    first = trim.manifest(out)[UNIT]["parser"]
+    monkeypatch.setattr(store, "PARSER_VERSION", "next")
+    real = cli.parse_file
+    monkeypatch.setattr(cli, "parse_file", lambda path, unit: real(path, unit)[: 1 if path.parent == out else 3])
+    assert cli.main(args) == 2  # the copy no longer parses like its original: it stays unmarked
+    assert "parses differently" in capsys.readouterr().err and trim.manifest(out)[UNIT]["parser"] == first
+    pin = cli.SNAPSHOTS / "t.files.csv"
+    bulk_args = ["bulk", "--snapshot", "t", "--db", str(out.parent / "b.duckdb"), "--cache", str(out)]
+    assert cli.main([*bulk_args, "--processes", "0"]) == 0
+    assert "1 trimmed copies, e.g. PMC1_PMC9.xml.gz, were never checked against parser next" in capsys.readouterr().err
+    monkeypatch.setattr(cli, "parse_file", real)
+    assert cli.main(args) == 0
+    assert trim.manifest(out)[UNIT]["parser"] == f"{first} next"
+    assert cli.main([*bulk_args, "--processes", "0", "--fresh"]) == 0
+    assert "warning" not in capsys.readouterr().err and digest in pin.read_text()

@@ -42,6 +42,7 @@ from census import (
     trim,
 )
 from census.reports import REPORTS
+from census.rows import parse_file
 
 ROOT = Path(__file__).resolve().parents[2]  # census/, so commands work from any directory
 SNAPSHOTS = ROOT / "snapshots"
@@ -151,6 +152,12 @@ def cmd_bulk(args: argparse.Namespace) -> None:
     for tmp in args.cache.glob("*.tmp"):  # half downloads of a killed run
         tmp.unlink(missing_ok=True)
     source = bulk.BulkSource(files, args.cache)
+    if unchecked := [u for u, row in source.trimmed.items() if store.PARSER_VERSION not in row["parser"].split()]:
+        print(
+            f"warning: {len(unchecked)} trimmed copies, e.g. {unchecked[0]}, were never checked against parser"
+            f" {store.PARSER_VERSION}; while the originals exist, `census trim --out {args.cache}` checks them",
+            file=sys.stderr,
+        )
     counts = pipeline.run(source, db, args.processes, args.limit)
     with store.connect(db, read_only=True) as con:
         hashes = dict(con.execute("SELECT unit, sha256 FROM units WHERE finished").fetchall())
@@ -189,8 +196,20 @@ def cmd_trim(args: argparse.Namespace) -> None:
                 f"{n}/{len(todo)} {row['unit']}: {int(row['bytes']):,} -> {int(row['trimmed_bytes']):,} bytes",
                 flush=True,
             )
-    rows = trim.manifest(args.out).values()
-    full, small = sum(int(r["bytes"]) for r in rows), sum(int(r["trimmed_bytes"]) for r in rows)
+        # A copy made under an older parser is parsed again beside its original, and the manifest lists
+        # each parser it matched under; `census bulk` warns about a copy this parser never matched.
+        rows = trim.manifest(args.out)
+        stale = [r for r in rows.values() if store.PARSER_VERSION not in r["parser"].split()]
+        jobs = [(args.cache / r["unit"], args.out / r["unit"], r) for r in stale]
+        for n, row in enumerate(pool.map(_recheck_one, jobs), 1):
+            if isinstance(row, str):
+                failed += 1
+                print(row, file=sys.stderr, flush=True)
+                continue
+            rows[row["unit"]] = row
+            _write_trimmed(args.out, rows)
+            print(f"{n}/{len(jobs)} {row['unit']}: parses as its original under {store.PARSER_VERSION}", flush=True)
+    full, small = sum(int(r["bytes"]) for r in rows.values()), sum(int(r["trimmed_bytes"]) for r in rows.values())
     print(f"{len(rows)}/{len(pinned)} files trimmed in {args.out}: {full / 1e9:.1f} GB -> {small / 1e9:.1f} GB")
     if failed:
         raise Unfinished(f"{failed} files failed; see above. The originals stay the cache for those.")
@@ -203,6 +222,28 @@ def _trim_one(job: tuple[Path, Path, str]) -> dict[str, str] | str:
         return trim.trim_unit(*job)
     except Exception as error:
         return f"{job[0].name}: {type(error).__name__}: {error}"
+
+
+def _recheck_one(job: tuple[Path, Path, dict[str, str]]) -> dict[str, str] | str:
+    """The copy's manifest row with this parser added, once both files are the ones listed and parse to the
+    same rows; otherwise what went wrong."""
+    src, copy, row = job
+    try:
+        if (digest := trim.original(src, {})[1]) != row["sha256"]:
+            raise ValueError(f"the original hashes to {digest}, not the {row['sha256']} in {trim.MANIFEST}")
+        trim.original(copy, {copy.name: row})
+        if parse_file(src, src.name) != parse_file(copy, src.name):
+            raise ValueError(f"the copy parses differently from its original under parser {store.PARSER_VERSION}")
+    except Exception as error:
+        return f"{src.name}: {type(error).__name__}: {error}"
+    return {**row, "parser": f"{row['parser']} {store.PARSER_VERSION}"}
+
+
+def _write_trimmed(cache: Path, rows: dict[str, dict[str, str]]) -> None:
+    with net.replacing(cache / trim.MANIFEST) as tmp, tmp.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=trim.FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows.values())
 
 
 def _write_files(path: Path, files: list[dict[str, str]]) -> None:
@@ -746,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
         "trim",
         parents=[snap],
         help="copy the bulk files with only what the parser reads (about a sixth of the size), each checked"
-        " to parse the same",
+        " to parse the same; a rerun checks the copies again under a new parser",
     )
     cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="the original bulk files, only read")
     cmd.add_argument("--out", type=Path, default=DATA / "bulk-trim", help="where the trimmed copies go")
@@ -772,7 +813,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     cmd.add_argument("--partial", action="store_true", help="release even with unfinished units or no fields")
     cmd.add_argument("--out", type=Path, help="new directory (default: census/data/release/<snapshot>)")
-    cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="where the bulk files are kept")
+    cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="the bulk files, or their `census trim` copies")
     cmd.add_argument(
         "--work", type=Path, help="sourceledger's raw copies and log (default: census/data/ledger/<snapshot>)"
     )
