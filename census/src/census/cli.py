@@ -573,12 +573,15 @@ def _corpus_dir(args: argparse.Namespace) -> Path:
 
 
 def cmd_model_compare(args: argparse.Namespace) -> None:
+    from census import encoder
 
     parts = _corpus_dir(args)
     if not any(parts.glob("part-*.parquet")):
         raise Failure(f"no parts in {parts}; write them with `census model predict --corpus --name {args.name}`")
     with store.connect(_db(args), read_only=True) as con:
-        tables = modelset.compare(con, str(parts / "part-*.parquet"))
+        con.begin()
+        checked = encoder.checked_corpus_parts(con, parts, _run_dir(args), args.limit)
+        tables = modelset.compare(con, checked)
     (parts.parent / f"{parts.name}-comparison.json").write_text(json.dumps(tables, indent=1) + "\n", encoding="utf-8")
     lines = []
     for title, rows in tables.items():
@@ -594,7 +597,7 @@ def cmd_model_apply(args: argparse.Namespace) -> None:
     # Not store.connect: it refuses a database another parser version built, and apply touches only
     # encoder_assignments and one meta row, whatever read the articles.
     with duckdb.connect(str(_db(args))) as con:
-        articles, pairs = readers.apply_encoder(con, str(parts / "part-*.parquet"), args.name)
+        articles, pairs = readers.apply_encoder(con, parts, _run_dir(args), args.limit)
     print(f"{articles} statements, {pairs} pairs from {args.name} into {_db(args)}")
 
 

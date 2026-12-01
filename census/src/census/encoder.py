@@ -12,17 +12,23 @@ None of it needs torch; `onepass` imports torch and transformers from the option
 import hashlib
 import json
 import math
+import os
 import random
 import re
 import sys
+import tempfile
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 
-from census import labels
+import duckdb
+import pyarrow.parquet as pq
+
+from census import labels, modelset, runinfo
 from census.modelset import Pairs
 from census.roles import ROLE_PATTERNS
 
@@ -197,17 +203,65 @@ def pair_rows(pmcids: list[str], pairs: list[Pairs]) -> dict[str, list[Any]]:
     return columns
 
 
+# Bump this when model inputs or decoding change.
+CORPUS_VERSION = b"onepass-corpus-v1"
+
+
+def _model_fingerprint(run: Path) -> bytes:
+    checkpoint = run / "checkpoint"
+    if not checkpoint.is_dir():
+        raise ValueError(f"{run.name} has no checkpoint; supply the run that produced the predictions")
+    files = [run / "config.json", run / "best.json", *sorted(p for p in checkpoint.iterdir() if p.is_file())]
+    digest = hashlib.sha256(CORPUS_VERSION)
+    for path in files:
+        digest.update(str(path.relative_to(run)).encode() + b"\0" + runinfo.sha256(path).encode())
+    return digest.hexdigest().encode()
+
+
+def _part_fingerprints(rows: list[dict[str, Any]], model: bytes) -> dict[bytes, bytes]:
+    inputs = [(r["pmcid"], r["statement"], r["authors"]) for r in rows]
+    digest = hashlib.sha256(json.dumps(inputs, ensure_ascii=False, separators=(",", ":")).encode())
+    return {b"model_sha256": model, b"inputs_sha256": digest.hexdigest().encode(), b"articles": str(len(rows)).encode()}
+
+
+def _check_part(part: Path, expected: dict[bytes, bytes]) -> None:
+    metadata = pq.read_schema(part).metadata or {}
+    if any(metadata.get(key) != value for key, value in expected.items()):
+        raise ValueError(f"{part.name} has different prediction inputs; move the old parts aside and rerun prediction")
+
+
+def checked_corpus_parts(
+    con: duckdb.DuckDBPyConnection, directory: Path, run: Path, limit: int | None = None
+) -> list[str]:
+    """Return only the parts that cover this ordered corpus with predictions from this model."""
+    parts = sorted(directory.glob("part-*.parquet"))
+    if not parts:
+        raise ValueError(f"no parts in {directory}; run census model predict --corpus --name {run.name}")
+    metadata = pq.read_schema(parts[0]).metadata or {}
+    try:
+        size = int(metadata.get(b"articles", b"0"))
+    except ValueError:
+        size = 0
+    if size < 1:
+        raise ValueError(f"{parts[0].name} has no prediction provenance; move the old parts aside and rerun prediction")
+    model = _model_fingerprint(run)
+    for i, (part, rows) in enumerate(zip_longest(parts, modelset.free_text_chunks(con, size, limit))):
+        if part is None or rows is None or part.name != f"part-{i:05d}.parquet":
+            raise ValueError(f"parts in {directory} do not cover the current corpus; rerun prediction")
+        _check_part(part, _part_fingerprints(rows, model))
+    return [str(part) for part in parts]
+
+
 def predict_corpus(
     run: Path, chunks: Iterable[list[dict[str, Any]]], out: Path, device: str, total: int, batch_size: int = 32
 ) -> int:
     """Write `out/part-NNNNN.parquet` per chunk, with `pair_rows`' columns. A part already written is skipped,
-    so a stopped run resumes when given the same chunks in the same order; a ValueError if a written part holds
-    other articles than its chunk. Prints progress per part. Returns the number of articles read in this call."""
+    if its model and ordered inputs match. Prints progress per part and returns the number of articles read."""
     import pyarrow as pa
-    import pyarrow.parquet as pq
 
     from census import onepass
 
+    model = _model_fingerprint(run)
     read, threshold, max_length = onepass.reader(run, device, batch_size)
     out.mkdir(parents=True, exist_ok=True)
     schema = pa.schema([("pmcid", pa.string()), ("author_position", pa.int32()), ("role", pa.string())])
@@ -215,18 +269,21 @@ def predict_corpus(
     for n, rows in enumerate(chunks):
         seen += len(rows)
         part = out / f"part-{n:05d}.parquet"
+        fingerprints = _part_fingerprints(rows, model)
         if part.exists():
-            # Another --chunk, or a database that changed, puts other articles under the same part number.
-            if set(pq.read_table(part, columns=["pmcid"])["pmcid"].to_pylist()) != {r["pmcid"] for r in rows}:
-                raise ValueError(
-                    f"{part} holds other articles than chunk {n}; resume with the same --chunk and database"
-                )
+            _check_part(part, fingerprints)
             continue
         probs, cut = read(rows)
-        partial = part.with_suffix(".tmp")
-        table = pa.table(pair_rows([r["pmcid"] for r in rows], [decode(p, threshold) for p in probs]), schema=schema)
-        pq.write_table(table, partial)
-        partial.rename(part)
+        table = pa.table(
+            pair_rows([r["pmcid"] for r in rows], [decode(p, threshold) for p in probs]),
+            schema=schema.with_metadata(fingerprints),
+        )
+        with tempfile.NamedTemporaryFile(dir=out, suffix=".tmp") as pending:
+            pq.write_table(table, pending.name)
+            try:
+                os.link(pending.name, part)
+            except FileExistsError:
+                _check_part(part, fingerprints)
         done += len(rows)
         rate = done / (time.monotonic() - start)
         left = (total - seen) / rate / 60

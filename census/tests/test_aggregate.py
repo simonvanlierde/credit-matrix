@@ -1,9 +1,8 @@
 import json
 
-import pyarrow as pa
-import pyarrow.parquet as pq
 import pytest
 from helpers import article, contrib
+from test_readers import fake_run, write_parts
 
 from census import aggregate, cli, openalex, readers, store
 
@@ -166,17 +165,14 @@ def test_aggregate_command_refuses_incomplete(db, tmp_path, capsys):
 
 
 def test_aggregate_counts_the_encoder_roles_of_narrative_statements(db, tmp_path):
-    parts = tmp_path / "part-00000.parquet"
+    checkpoint = fake_run(tmp_path / "run-1")
     # PMC2 is a narrative statement: style none with text. The encoder gives its first two authors roles.
-    pq.write_table(
-        pa.table({"pmcid": ["PMC2", "PMC2"], "author_position": [1, 2], "role": ["software", "software"]}), parts
-    )
-    con = store.connect(db)
-    con.execute("UPDATE articles SET statement = 'Ann and Bo wrote the code.' WHERE pmcid = 'PMC2'")
-    con.close()
+    with store.connect(db) as con:
+        con.execute("UPDATE articles SET statement = 'Ann and Bo wrote the code.' WHERE pmcid = 'PMC2'")
     assert run(db, tmp_path / "before.json", min_articles=1)["years"][0]["with_roles"] == 1
     with store.connect(db) as con:
-        readers.apply_encoder(con, str(parts), "run-1")
+        write_parts(con, tmp_path / "part-00000.parquet", checkpoint, {"PMC2": [(1, "software"), (2, "software")]})
+        readers.apply_encoder(con, tmp_path, checkpoint)
     data = run(db, tmp_path / "after.json", min_articles=1)
     assert data["encoder"] == "run-1"
     assert data["years"][0] == {"year": 2023, "articles": 2, "with_roles": 2, "roles_per_author": 1.2}
@@ -184,12 +180,12 @@ def test_aggregate_counts_the_encoder_roles_of_narrative_statements(db, tmp_path
 
 
 def test_year_series_starts_with_credit_not_narrative_roles(db, tmp_path):
-    parts = tmp_path / "part-00000.parquet"
-    pq.write_table(pa.table({"pmcid": ["PMC2"], "author_position": [1], "role": ["software"]}), parts)
+    checkpoint = fake_run(tmp_path / "run-1")
     with store.connect(db) as con:
         # A narrative statement a year before any CRediT one: its encoder roles do not start the series.
         con.execute("UPDATE articles SET statement = 'Ann wrote the code.', year = 2022 WHERE pmcid = 'PMC2'")
-        readers.apply_encoder(con, str(parts), "run-1")
+        write_parts(con, tmp_path / "part-00000.parquet", checkpoint, {"PMC2": [(1, "software")]})
+        readers.apply_encoder(con, tmp_path, checkpoint)
     data = run(db, tmp_path / "out.json", min_articles=1)
     assert data["years"][0]["year"] == 2023
     assert "with_credit" not in data["years"][0]

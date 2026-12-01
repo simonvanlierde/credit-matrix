@@ -245,9 +245,9 @@ COMPARISON = {
 """`covered` holds (pmcid, n) for each article the model read, n its pairs; `model` its pairs."""
 
 
-def compare(con: duckdb.DuckDBPyConnection, parts: str) -> dict[str, list[dict[str, Any]]]:
+def compare(con: duckdb.DuckDBPyConnection, parts: str | list[str]) -> dict[str, list[dict[str, Any]]]:
     """COMPARISON's tables for the model's Parquet parts (a glob of `encoder.predict_corpus` output)."""
-    source = f"read_parquet('{parts}')"
+    source = f"({con.read_parquet(parts).sql_query()})"
     con.execute(f"CREATE OR REPLACE TEMP VIEW model AS SELECT * FROM {source} WHERE role IS NOT NULL")
     con.execute(f"CREATE OR REPLACE TEMP VIEW covered AS SELECT pmcid, count(role) AS n FROM {source} GROUP BY pmcid")
     tables = {}
