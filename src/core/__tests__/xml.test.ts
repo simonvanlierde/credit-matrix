@@ -160,6 +160,7 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
   });
 
   it.each([
+    { name: ", Josiah, Jr.", firstName: "Josiah Jr", middleName: "", surname: "", given: ", Josiah, Jr." },
     { name: "Josiah Jr", firstName: "Josiah Jr", middleName: "", surname: "", given: "Josiah Jr" },
     {
       name: "Josiah Quincy Jr.",
