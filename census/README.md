@@ -238,14 +238,19 @@ killed run leaves a `.<snapshot>.part` folder next to it, safe to delete. `--wor
 the bulk files, which are restricted: never upload it.
 
 `census aggregate` writes the counts the app's census page shows to `public/data/census.json` (about
-10 KB, committed): research articles and those with roles per year, roles per author, styles per
-year, fields and the 20 largest publishers in the last full year, and the share of authors with
-roles holding each role by byline place. The file compares sources only when the OpenAlex cache
+10 KB, committed). Each year has a research-article total, the number with any census roles
+(`with_roles`), and the number with tags or CRediT wording the rules link to an author (`explicit_credit`).
+When an encoder run was applied, `narrative_roles` counts articles where the encoder found roles in
+statements without distinctive CRediT terms. CRediT-worded statements with no rule match can still
+contribute to `with_roles` through the encoder. Older JSON contains the explicit style counts, so the
+dashboard can reconstruct explicit use. The narrative count requires the statements and encoder
+results. The file also has roles per author, styles per year, fields and the 20 largest publishers
+in the last full year, and the share of authors with roles holding each role by byline place. The file compares sources only when the OpenAlex cache
 holds a response for every research article in the displayed years that has census roles and a
 queryable DOI. Both lines use all research articles as the denominator. The second counts articles
 with roles in both sources and matching author counts. Use `--openalex-cache` to read a different
 local cache. Groups under 1,000 articles are left out, and the years start
-at the first with 1,000 articles with roles. The last full year is the one before the newest year
+at the first with 1,000 articles with explicit CRediT use. The last full year is the one before the newest year
 with 1,000 articles. It is CC0, holds no names and no article rows, and records the snapshot,
 dataset version, code commit, parser hash, encoder run and OpenAlex sources date. Like `export`,
 it refuses an incomplete database unless given `--partial`.
@@ -332,7 +337,9 @@ the statement each article prints. An agent proposed each label and the person c
 corrected it, so the labels share the agent's reading where the person agreed. The draw and the
 steps are in `data/labels/oa-2026-11-human-README.md`.
 
-Part A is 20 articles per style from 2022 to 2026, none of them in a training or label set.
+Part A is 20 articles per style from 2022 to 2026 with a DOI and captured contribution text.
+The draw excludes articles already in label sets and excludes encoder training articles from the
+`statement_text` and `none` styles.
 Exact is the share of articles with every (author, role) pair right. The census columns are the
 census as it reads now (tagged articles from their printed text, see Who reads the roles), with the
 encoder the check was drawn with (`ettin-68m-both-s1`):

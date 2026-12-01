@@ -1088,7 +1088,10 @@ msgid "normsCoverage"
 msgstr "{articles, number} frei zugängliche Forschungsartikel in <name>{field}</name> mit CRediT-Rollen, aus Europe-PMC-Dateien vom {date}. Gezählt werden Autorinnen und Autoren mit mindestens einer Rolle."
 
 msgid "normsChecked"
-msgstr "Die Rollen wurden automatisch gelesen. Eine Person hat {articles, number} zufällige Artikel mit ihren gedruckten Erklärungen verglichen: Bei {exact} davon stimmte jede Rolle, gewichtet danach, wie häufig jede Art von Erklärung ist."
+msgstr "Eine Person prüfte {articles, number} Artikel. In {exact} stimmten alle Autor-Rollen-Paare überein, gewichtet nach Erklärungsformat."
+
+msgid "normsCheckedScope"
+msgstr "Die Stichprobe umfasst Artikel von 2022 bis 2026 mit DOI und erfasstem Beitragstext, je 20 pro Format. Eine Person prüfte die vorgeschlagenen Labels. Der Encoder war {reader}."
 
 msgid "normsYourPosition"
 msgstr "Ihre Position in diesem Entwurf: {position, select, single {alleinige Autorschaft} first {Erstautorschaft} middle {mittlere Autorschaft} other {Letztautorschaft}}."
@@ -1418,25 +1421,34 @@ msgid "censusTitle"
 msgstr "CRediT-Zensus"
 
 msgid "censusHeadline"
-msgstr "{year} nannten {share} der Open-Access-Forschungsartikel in Europe PMC CRediT-Rollen für mindestens eine Autorin oder einen Autor."
+msgstr "Für {year} fand die Erhebung in {share} der frei zugänglichen Forschungsartikel in Europe PMC eine ausdrückliche Verwendung von CRediT."
 
 msgid "censusLead"
-msgstr "Wie veröffentlichte Artikel CRediT, die Contributor Roles Taxonomy, nutzen – gelesen aus dem Markup und den Beitragserklärungen von {articles} Open-Access-Artikeln in Europe PMC."
+msgstr "Die Erhebung liest Rollen aus den Tags und Beitragserklärungen von {articles} frei zugänglichen Artikeln in Europe PMC."
 
 msgid "censusAccuracyTitle"
-msgstr "Wie genau diese Zahlen sind"
+msgstr "Übereinstimmung des Encoders auf zurückgehaltenen Erklärungen"
 
 msgid "censusAccuracy"
-msgstr "Ich habe das Modell, das Erklärungen im Freitext liest, an {articles} Artikeln geprüft, mit denen es nicht trainiert wurde. Gemessen an Referenzlabels liegt sein F1-Wert bei {worded} für Erklärungen mit CRediT-Rollennamen und bei {narrative} für Erklärungen in Prosa (1 bedeutet: jede Rolle gefunden und keine falsche). Die Referenzlabels stammen von Läufen eines Sprachmodells, nicht von einer Person. Bei Artikeln, deren Verlage die Rollen auszeichnen, liest der Zensus stattdessen die gedruckte Erklärung, weil die Auszeichnungen ihr oft widersprechen."
+msgstr "Für {articles} zurückgehaltene Erklärungen wurden die Autor-Rollen-Paare des Encoders mit Sprachmodell-Referenzlabels verglichen. Der F1-Wert beträgt {worded} für CRediT-Begriffe und {narrative} für Fließtext."
 
 msgid "censusIncomplete"
 msgstr "Dieser Stand ist unvollständig: Einige Quelldateien wurden nicht gelesen, oder Zeitschriften haben noch kein Fachgebiet."
 
 msgid "censusAdoptionTitle"
-msgstr "Verbreitung im Zeitverlauf"
+msgstr "CRediT-Nutzung und Rollen aus Text im Zeitverlauf"
 
 msgid "censusAdoptionCaption"
-msgstr "Anteil der Forschungsartikel mit CRediT-Rollen für mindestens eine Autorin oder einen Autor, nach Erscheinungsjahr. {year} erscheint noch, daher ist dieses Stück der Linie gestrichelt."
+msgstr "Anteil der Forschungsartikel je Jahr. Als ausdrückliche Nutzung zählen Rollen-Tags und CRediT-Begriffe, die die Regeln einer Person zuordnen. Als Rollen aus Fließtext zählen Artikel, in denen der Encoder Rollen ohne charakteristische CRediT-Begriffe findet. Die gestrichelte Strecke zeigt das noch unvollständige Jahr {year}."
+
+msgid "censusExplicit"
+msgstr "Ausdrückliche CRediT-Nutzung"
+
+msgid "censusNarrative"
+msgstr "Rollen aus Fließtext"
+
+msgid "censusNarrativeUnavailable"
+msgstr "Dieser Stand weist Rollen aus Fließtext nicht gesondert aus."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex neben dem Zensus"
@@ -1604,7 +1616,7 @@ msgid "censusAboutTitle"
 msgstr "Über diese Daten"
 
 msgid "censusMethod"
-msgstr "Gezählt werden nur Forschungsartikel, Preprint-Server eingeschlossen (Cold Spring Harbor Laboratory Preprints, arXiv). Gruppen mit weniger als 1.000 Artikeln fehlen, und die Jahre beginnen mit dem ersten mit 1.000 Artikeln mit Rollen."
+msgstr "Die Zahlen umfassen Forschungsartikel einschließlich Preprints. Gruppen mit weniger als 1.000 Artikeln bleiben außen vor. Die Reihe beginnt im ersten Jahr mit 1.000 Artikeln, die CRediT ausdrücklich verwenden."
 
 msgid "censusSnapshot"
 msgstr "Stand"
@@ -1618,6 +1630,9 @@ msgstr "Code-Commit"
 msgid "censusParser"
 msgstr "Parser-Version"
 
+msgid "censusEncoder"
+msgstr "Encoder"
+
 msgid "censusOpenAlex"
 msgstr "OpenAlex-Quellen"
 
@@ -1628,13 +1643,10 @@ msgid "censusHowTitle"
 msgstr "Wie der Zensus Erklärungen liest"
 
 msgid "censusHowRules"
-msgstr "Wo der Verlag die Rollen jeder Autorin und jedes Autors im JATS-XML auszeichnet und zudem eine Beitragserklärung druckt, liest ein regelbasierter Parser die Erklärung; die Auszeichnungen behält der Zensus nur, wo der Parser weniger Autorinnen und Autoren findet, als sie nennen. Stehen die Rollen als Freitext neben jeder Autorin und jedem Autor, liest sie derselbe Parser. Er zählt nur CRediT-Begriffe."
+msgstr "Bei Artikeln mit Rollen-Tags bevorzugt der aktuelle Leser die veröffentlichte Erklärung, wenn die Regeln dort mindestens ebenso viele Personen mit Rollen finden wie in den Tags. Er liest auch Rollenlisten im Freitext neben den Namen."
 
 msgid "censusHowModel"
-msgstr "Jede andere Erklärung im Freitext liest ein feinabgestimmter Encoder, Ettin-68M, das Browsermodell des Zensus. Er liest Erklärungen mit CRediT-Rollennamen und auch Erklärungen in Prosa wie „designed the study“, aus denen der regelbasierte Parser keine Rollen liest. An 200 Artikeln, mit denen er nicht trainiert wurde, liegt sein F1-Wert bei 0,97 für CRediT-Begriffe und bei 0,96 für Prosa, gegenüber 0,86 und 0,00 beim regelbasierten Parser."
-
-msgid "censusHowCaveat"
-msgstr "Diese Werte beziehen sich auf Referenzlabels, die Läufe eines Sprachmodells blind für jede Erklärung vergeben haben, wobei ein weiterer Lauf Meinungsverschiedenheiten entschied. Keine Person hat jede Erklärung gelesen, ein Wert misst also die Übereinstimmung mit diesen Labels. Auszeichnungen der Verlage werden unverändert übernommen, und niemand hat sie geprüft."
+msgstr "Der angepasste Encoder Ettin-68M liest andere Freitexterklärungen, etwa „entwarf die Studie“. Unten stehen die für diese Zahlen verwendeten Versionen des Parsers und Encoders."
 
 msgid "censusHowCode"
 msgstr "Der Code des Zensus"

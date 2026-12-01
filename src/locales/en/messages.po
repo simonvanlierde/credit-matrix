@@ -1088,7 +1088,10 @@ msgid "normsCoverage"
 msgstr "{articles, number} open-access research articles in <name>{field}</name> with CRediT roles, from Europe PMC files of {date}. Shares count authors with at least one role."
 
 msgid "normsChecked"
-msgstr "Roles were read automatically. A person checked {articles, number} random articles against the statements they print: every role was right in {exact} of them, weighted by how common each kind of statement is."
+msgstr "A person checked {articles, number} articles. The complete set of author–role pairs matched in {exact}, weighted by statement format."
+
+msgid "normsCheckedScope"
+msgstr "The sample covers 2022–2026 articles with a DOI and captured contribution text, with 20 per format. A person reviewed proposed labels. The encoder was {reader}."
 
 msgid "normsYourPosition"
 msgstr "Your position in this draft: {position, select, single {sole} first {first} middle {middle} other {last}} author."
@@ -1418,25 +1421,34 @@ msgid "censusTitle"
 msgstr "CRediT census"
 
 msgid "censusHeadline"
-msgstr "In {year}, {share} of open-access research articles in Europe PMC gave CRediT roles for at least one author."
+msgstr "In {year}, the census found explicit CRediT use in {share} of open-access research articles in Europe PMC."
 
 msgid "censusLead"
-msgstr "How published papers use CRediT, the Contributor Roles Taxonomy. The roles are read from the markup and contribution statements of {articles} open-access articles in Europe PMC."
+msgstr "The census reads author roles from the markup and contribution statements of {articles} open-access articles in Europe PMC."
 
 msgid "censusAccuracyTitle"
-msgstr "How accurate these figures are"
+msgstr "Encoder agreement on held-out statements"
 
 msgid "censusAccuracy"
-msgstr "I checked the model that reads free-text statements on {articles} articles it was not trained on. Against reference labels, its F1 score is {worded} for statements that use CRediT role names and {narrative} for statements in prose (1 means every role found and none wrong). The reference labels come from language-model runs, not from a person. For articles whose publishers tag the roles, the census reads the statement they print instead, because the tags often disagree with it."
+msgstr "On {articles} held-out statements, the encoder’s author–role pairs agreed with language-model reference labels at F1 {worded} for CRediT wording and {narrative} for prose."
 
 msgid "censusIncomplete"
 msgstr "This snapshot is incomplete: some source files were not read, or some journals have no field yet."
 
 msgid "censusAdoptionTitle"
-msgstr "Adoption over time"
+msgstr "CRediT use and role recovery over time"
 
 msgid "censusAdoptionCaption"
-msgstr "Share of research articles with CRediT roles for at least one author, by publication year. {year} is still being published, so its stretch of the line is dashed."
+msgstr "Share of research articles in each year. Explicit use counts role tags and CRediT wording the rules link to an author. Recovery from prose counts articles where the encoder found roles in statements without distinctive CRediT terms. The dashed segment marks the partial year {year}."
+
+msgid "censusExplicit"
+msgstr "Explicit CRediT use"
+
+msgid "censusNarrative"
+msgstr "Roles recovered from prose"
+
+msgid "censusNarrativeUnavailable"
+msgstr "This snapshot has no separate count for roles recovered from prose."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex beside the census"
@@ -1604,7 +1616,7 @@ msgid "censusAboutTitle"
 msgstr "About these data"
 
 msgid "censusMethod"
-msgstr "Counts cover research articles only, preprint servers included (Cold Spring Harbor Laboratory Preprints, arXiv). Groups with fewer than 1,000 articles are left out, and the years start at the first year with 1,000 articles with roles."
+msgstr "Counts cover research articles, including preprints. Groups with fewer than 1,000 articles are left out. The series starts at the first year with 1,000 articles with explicit CRediT use."
 
 msgid "censusSnapshot"
 msgstr "Snapshot"
@@ -1618,6 +1630,9 @@ msgstr "Code commit"
 msgid "censusParser"
 msgstr "Parser version"
 
+msgid "censusEncoder"
+msgstr "Encoder"
+
 msgid "censusOpenAlex"
 msgstr "OpenAlex sources"
 
@@ -1628,13 +1643,10 @@ msgid "censusHowTitle"
 msgstr "How the census reads statements"
 
 msgid "censusHowRules"
-msgstr "Where the publisher tags each author's roles in the JATS XML and also prints a contributions statement, a rule parser reads the statement; the census keeps the tags only where the parser finds fewer authors than the tags name. Where roles are free text beside each author, the rule parser reads them. It counts only CRediT wording."
+msgstr "The current reader prefers a tagged article’s printed statement when the rules find at least as many authors with roles as the tags. It also reads free-text role lists beside each author."
 
 msgid "censusHowModel"
-msgstr "Every other free-text statement is read by a fine-tuned encoder, Ettin-68M, the census's browser model. It reads statements with CRediT role names and also statements in prose, such as \"designed the study\", which the rule parser reads as giving no roles. On 200 articles it was not trained on, its F1 score is 0.97 for CRediT wording and 0.96 for prose, against 0.86 and 0.00 for the rule parser."
-
-msgid "censusHowCaveat"
-msgstr "These scores are against reference labels made by language-model runs that labelled each statement blind, with a further run settling disagreements. A person did not read every statement, so a score measures agreement with those labels. Tags from publishers are taken as given, and nobody has checked them."
+msgstr "The fine-tuned Ettin-68M encoder reads other free-text statements, including prose such as “designed the study”. The parser and encoder versions below identify the readers used for these counts."
 
 msgid "censusHowCode"
 msgstr "The census code"

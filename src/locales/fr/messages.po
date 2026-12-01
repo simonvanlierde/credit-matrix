@@ -1088,7 +1088,10 @@ msgid "normsCoverage"
 msgstr "{articles, number} articles de recherche en libre accès en <name>{field}</name> avec des rôles CRediT, d’après les fichiers Europe PMC du {date}. Seuls les auteurs ayant au moins un rôle sont comptés."
 
 msgid "normsChecked"
-msgstr "Les rôles ont été lus automatiquement. Une personne a vérifié {articles, number} articles tirés au hasard par rapport à la déclaration qu’ils publient : tous les rôles étaient justes dans {exact} d’entre eux, pondéré selon la fréquence de chaque type de déclaration."
+msgstr "Une personne a vérifié {articles, number} articles. Tous les couples auteur–rôle concordent dans {exact} des cas, après pondération par format de déclaration."
+
+msgid "normsCheckedScope"
+msgstr "L’échantillon couvre les articles de 2022 à 2026 ayant un DOI et un texte de contribution extrait, à raison de 20 par format. Une personne a vérifié les annotations proposées. L’encodeur était {reader}."
 
 msgid "normsYourPosition"
 msgstr "Votre position dans ce brouillon : {position, select, single {auteur unique} first {premier auteur} middle {auteur intermédiaire} other {dernier auteur}}."
@@ -1418,25 +1421,34 @@ msgid "censusTitle"
 msgstr "Recensement CRediT"
 
 msgid "censusHeadline"
-msgstr "En {year}, {share} des articles de recherche en libre accès dans Europe PMC indiquaient des rôles CRediT pour au moins un auteur."
+msgstr "En {year}, le recensement a repéré un usage explicite de CRediT dans {share} des articles de recherche en libre accès d’Europe PMC."
 
 msgid "censusLead"
-msgstr "Comment les articles publiés utilisent CRediT, la Contributor Roles Taxonomy, d’après le balisage et les déclarations de contribution de {articles} articles en libre accès dans Europe PMC."
+msgstr "Le recensement lit les rôles dans les balises et les déclarations de contribution de {articles} articles en libre accès d’Europe PMC."
 
 msgid "censusAccuracyTitle"
-msgstr "Quelle est la précision de ces chiffres"
+msgstr "Accord de l’encodeur sur des déclarations réservées au test"
 
 msgid "censusAccuracy"
-msgstr "J’ai vérifié le modèle qui lit les déclarations en texte libre sur {articles} articles qu’il n’a pas vus à l’entraînement. Par rapport à des étiquettes de référence, son score F1 est de {worded} pour les déclarations qui emploient les noms de rôles CRediT et de {narrative} pour les déclarations rédigées en prose (1 signifie que chaque rôle est trouvé et qu’aucun n’est faux). Les étiquettes de référence viennent d’exécutions de modèles de langage, pas d’une personne. Pour les articles dont l’éditeur balise les rôles, le recensement lit plutôt la déclaration publiée, car les balises la contredisent souvent."
+msgstr "Sur {articles} déclarations réservées au test, le score F1 de l’encodeur face aux annotations d’un modèle de langue est de {worded} pour les termes CRediT et de {narrative} pour les textes en prose."
 
 msgid "censusIncomplete"
 msgstr "Cet instantané est incomplet : certains fichiers sources n’ont pas été lus, ou des revues n’ont pas encore de domaine."
 
 msgid "censusAdoptionTitle"
-msgstr "Adoption au fil du temps"
+msgstr "Usage de CRediT et rôles extraits au fil des ans"
 
 msgid "censusAdoptionCaption"
-msgstr "Part des articles de recherche avec des rôles CRediT pour au moins un auteur, par année de publication. {year} est encore en cours de publication, d’où son tronçon en pointillés."
+msgstr "Part des articles de recherche par année. L’usage explicite comprend les balises et les termes CRediT que les règles relient à un auteur. L’extraction en prose compte les articles dont l’encodeur lit des rôles dans un texte sans termes distinctifs de CRediT. Les pointillés indiquent l’année partielle {year}."
+
+msgid "censusExplicit"
+msgstr "Usage explicite de CRediT"
+
+msgid "censusNarrative"
+msgstr "Rôles extraits de la prose"
+
+msgid "censusNarrativeUnavailable"
+msgstr "Cet instantané ne distingue pas les rôles extraits de la prose."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex à côté du recensement"
@@ -1604,7 +1616,7 @@ msgid "censusAboutTitle"
 msgstr "À propos de ces données"
 
 msgid "censusMethod"
-msgstr "Les comptages ne portent que sur les articles de recherche, serveurs de prépublications compris (Cold Spring Harbor Laboratory Preprints, arXiv). Les groupes de moins de 1 000 articles sont omis, et les années commencent à la première comptant 1 000 articles avec rôles."
+msgstr "Les comptes portent sur les articles de recherche, prépublications comprises. Les groupes de moins de 1 000 articles sont écartés. La série commence la première année comptant 1 000 articles qui emploient explicitement CRediT."
 
 msgid "censusSnapshot"
 msgstr "Instantané"
@@ -1618,6 +1630,9 @@ msgstr "Commit du code"
 msgid "censusParser"
 msgstr "Version de l’analyseur"
 
+msgid "censusEncoder"
+msgstr "Encodeur"
+
 msgid "censusOpenAlex"
 msgstr "Sources OpenAlex"
 
@@ -1628,13 +1643,10 @@ msgid "censusHowTitle"
 msgstr "Comment le recensement lit les déclarations"
 
 msgid "censusHowRules"
-msgstr "Quand l’éditeur balise les rôles de chaque auteur dans le XML JATS et publie aussi une déclaration de contributions, un analyseur à base de règles lit la déclaration ; le recensement ne garde les balises que si l’analyseur trouve moins d’auteurs qu’elles n’en nomment. Quand les rôles sont du texte libre à côté de chaque auteur, le même analyseur les lit. Il ne compte que les termes CRediT."
+msgstr "Le lecteur actuel privilégie la déclaration publiée d’un article balisé si les règles y trouvent au moins autant d’auteurs avec un rôle que dans les balises. Il lit aussi les rôles en texte libre à côté de chaque auteur."
 
 msgid "censusHowModel"
-msgstr "Toute autre déclaration en texte libre est lue par un encodeur affiné, Ettin-68M, le modèle navigateur du recensement. Il lit les déclarations qui emploient les noms de rôles CRediT, ainsi que celles en prose, comme « designed the study », dont l’analyseur à base de règles ne tire aucun rôle. Sur 200 articles qu’il n’a pas vus à l’entraînement, son score F1 est de 0,97 pour les termes CRediT et de 0,96 pour la prose, contre 0,86 et 0,00 pour l’analyseur à base de règles."
-
-msgid "censusHowCaveat"
-msgstr "Ces scores sont mesurés par rapport à des étiquettes de référence produites par des modèles de langage qui ont étiqueté chaque déclaration à l’aveugle, une exécution supplémentaire tranchant les désaccords. Une personne n’a pas lu chaque déclaration : un score mesure donc l’accord avec ces étiquettes. Les balises des éditeurs sont prises telles quelles, et personne ne les a vérifiées."
+msgstr "L’encodeur Ettin-68M adapté lit les autres déclarations en texte libre, y compris des formulations comme « a conçu l’étude ». Les versions ci-dessous identifient le parseur et l’encodeur utilisés pour ces chiffres."
 
 msgid "censusHowCode"
 msgstr "Le code du recensement"

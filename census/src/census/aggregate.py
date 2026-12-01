@@ -12,7 +12,7 @@ import duckdb
 from census import openalex, readers, store
 from census.export import DATASET_VERSION, commit
 from census.fields import has_fields
-from census.roles import ROLE_PATTERNS
+from census.roles import ROLE_PATTERNS, clean, names_credit
 
 # The counts are facts derived from the CC0 role-fact files, so the same dedication applies to them.
 LICENSE = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -27,7 +27,7 @@ _RESEARCH = "a.article_type = 'research-article' AND a.style NOT IN ('error', 'm
 QUERIES = {
     "years": f"""
         SELECT a.year, count(*) AS articles, count(*) FILTER (a.n_authors_with_roles > 0) AS with_roles,
-               count(*) FILTER (a.n_authors_with_roles > 0 AND a.style <> 'none') AS with_credit,
+               count(*) FILTER (a.style <> 'none') AS explicit_credit,
                round(sum(r.n) / nullif(sum(a.n_authors_with_roles), 0), 2) AS roles_per_author
         FROM census_articles a LEFT JOIN (SELECT pmcid, count(*) AS n FROM census_roles GROUP BY pmcid) r USING (pmcid)
         WHERE {_RESEARCH} AND a.year IS NOT NULL GROUP BY a.year HAVING count(*) >= $min ORDER BY a.year""",
@@ -68,6 +68,21 @@ QUERIES = {
         SELECT c.role, c.place, round(c.n / t.n, 4) AS share FROM counts c JOIN totals t USING (place)
         ORDER BY c.role, c.place""",
 }
+
+
+def _count_narrative(con: duckdb.DuckDBPyConnection, years: list[dict]) -> None:
+    readings = con.execute(
+        f"SELECT a.year, a.statement FROM census_articles a WHERE {_RESEARCH}"
+        " AND a.style = 'none' AND a.reader = 'encoder' AND a.n_authors_with_roles > 0"
+        " AND a.year IN (SELECT unnest(?))",
+        [[row["year"] for row in years]],
+    )
+    counts: Counter[int] = Counter()
+    while batch := readings.fetchmany(20_000):
+        # Style 'none' also includes CRediT-worded statements whose authors the rules could not match.
+        counts.update(year for year, statement in batch if not names_credit(clean(statement)))
+    for row in years:
+        row["narrative_roles"] = counts[row["year"]]
 
 
 def _compare_openalex(
@@ -150,8 +165,10 @@ def aggregate(
     parsed = "SELECT count(*) FROM articles WHERE style NOT IN ('error', 'missing', 'retry')"
     (articles,) = store.one(con, parsed) or (0,)
     year_rows = rows("years")
-    first = min((row["year"] for row in year_rows if row.pop("with_credit") >= min_articles), default=None)
+    first = min((row["year"] for row in year_rows if row["explicit_credit"] >= min_articles), default=None)
     year_rows = [row for row in year_rows if first is not None and row["year"] >= first]
+    if year_rows and meta.get("encoder"):
+        _count_narrative(con, year_rows)
     openalex_fetched, lookups = None, None
     if complete and year_rows and openalex_cache is not None and openalex_cache.is_file():
         openalex_fetched, lookups = _compare_openalex(con, year_rows, openalex_cache)

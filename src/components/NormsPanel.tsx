@@ -81,8 +81,11 @@ export function NormsPanel() {
                 <p>
                   {t("normsChecked", {
                     articles: NORMS.checked_articles,
-                    exact: format.number(NORMS.checked_exact, { style: "percent" }),
+                    exact: format.number(NORMS.checked_exact, { style: "percent", maximumFractionDigits: 1 }),
                   })}
+                  {NORMS.code_commit === "2cc11ccbb7305691734151500dfb6a29d965f8dd" && (
+                    <> {t("normsCheckedScope", { reader: "ettin-68m-onepass-b8-s2" })}</>
+                  )}
                 </p>
               )}
             </div>

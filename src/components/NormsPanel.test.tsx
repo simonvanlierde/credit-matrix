@@ -112,10 +112,13 @@ describe("NormsPanel", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(15);
     expect(within(table).getByRole("columnheader", { name: /Last\s*You/ })).toBeTruthy();
     expect(screen.getByText("Your position in this draft: last author.")).toBeTruthy();
-    // The hand check from the file, as a whole percent.
-    expect(screen.getByText(/A person checked/).textContent).toContain(
-      `right in ${new Intl.NumberFormat("en", { style: "percent" }).format(NORMS.checked_exact ?? 0)} of them`,
+    const checked = screen.getByText(/A person checked/).textContent;
+    const exact = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 }).format(
+      NORMS.checked_exact ?? 0,
     );
+    expect(checked).toContain(`matched in ${exact}`);
+    expect(checked).toContain("2022–2026 articles with a DOI");
+    expect(checked).toContain("ettin-68m-onepass-b8-s2");
     const articles = (NORMS.fields[field]?.articles ?? 0).toLocaleString("en");
     const coverage = screen.getByText(new RegExp(`^${articles} open-access research articles`));
     // A translated field name needs no lang of its own.
