@@ -85,7 +85,7 @@ export function parseNameParts(name: string): {
 function lastWordWhole(name: string): string[] {
   const words = name.trim().split(/\s+/);
   const last = words.pop() ?? "";
-  return [...nameWords(words.join(" ")), ...cleanNamePart(last).split(/\s+/).filter(Boolean)];
+  return [...nameWords(words.join(" ")), cleanNamePart(last)].filter(Boolean);
 }
 
 /** A name part with the punctuation and digits `parseNameParts` drops removed. */
@@ -619,14 +619,14 @@ function isGivenNamePart(text: string): boolean {
 
 /** The words of a name part, cleaned, with run-together initials apart ("F.R." is "F", "R"). */
 export function nameWords(text: string): string[] {
-  // Most names have no dot; skip the per-word test for them (the share-link bench parses 420 long names).
-  const dotted = text.includes(".")
-    ? text.replace(/\S+/gu, (word) => (DOTTED_INITIALS.test(word) ? word.replace(/\.(\p{L})/gu, ". $1") : word))
-    : text;
-  return cleanNamePart(dotted).split(/\s+/).filter(Boolean);
+  // Most names have no dot; skip the per-word test for them.
+  let dotted = text;
+  if (text.includes(".")) {
+    const dottedInitials = /^(?:\p{L}\p{M}*\.-?)+\p{L}\p{M}*\.?,?$/u;
+    dotted = text.replace(/\S+/gu, (word) => (dottedInitials.test(word) ? word.replace(/\.(\p{L})/gu, ". $1") : word));
+  }
+  return cleanNamePart(dotted).match(/\S+/gu) ?? [];
 }
-
-const DOTTED_INITIALS = /^(?:\p{L}\p{M}*\.-?)+\p{L}\p{M}*\.?,?$/u;
 
 /**
  * Split typed or pasted text into contributor name tokens. Line breaks of any

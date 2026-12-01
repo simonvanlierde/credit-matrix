@@ -7,6 +7,7 @@ import {
   createAuthor,
   deduplicateAuthorInitials,
   isSuffix,
+  nameWords,
   normalizeRoster,
   parseAuthorText,
   parseNameParts,
@@ -476,6 +477,10 @@ describe("name parsing edge cases", () => {
     expect(parseNameParts("Grace  Ann Hopper")).toEqual({ firstName: "Grace", middleName: "Ann", surname: "Hopper" });
   });
 
+  it("checks the whole dotted word and keeps combining marks on initials", () => {
+    expect(nameWords("St.M.D. M.Smith A\u0332.B\u0332.")).toEqual(["StMD", "MSmith", "A\u0332", "B\u0332"]);
+  });
+
   it("splits dotted initials and keeps other dotted words whole", () => {
     expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     expect(parseNameParts("Curie, M.S")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
@@ -483,6 +488,8 @@ describe("name parsing edge cases", () => {
     expect(parseNameParts("Ada Lovelace M.D.").surname).toBe("MD");
     expect(parseNameParts("Ada Lovelace Ph.D.").surname).toBe("PhD");
     expect(parseNameParts("Ada Lovelace, M.D.").surname).toBe("MD");
+    expect(parseNameParts("Ada Lovelace M.D.   ").surname).toBe("MD");
+    expect(parseNameParts("J.R.R. 123")).toEqual({ firstName: "J", middleName: "R", surname: "R" });
     // A trailing hyphen is no initial.
     expect(parseNameParts("Smith, J.-")).toEqual({ firstName: "Smith", middleName: "", surname: "J-" });
     expect(parseNameParts("St.Clair Patterson")).toEqual({
