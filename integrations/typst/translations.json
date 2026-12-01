@@ -98,6 +98,23 @@
     "iii",
     "junior"
   ],
+  "given_name_ends": [
+    "angeles",
+    "carmen",
+    "carmo",
+    "cassia",
+    "conceicao",
+    "dolores",
+    "fatima",
+    "gracas",
+    "guadalupe",
+    "lourdes",
+    "mercedes",
+    "montserrat",
+    "pilar",
+    "rocio",
+    "socorro"
+  ],
   "locales": {
     "en": {
       "roles": {

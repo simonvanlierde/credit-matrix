@@ -247,7 +247,24 @@
       "al",
       "van't"
     ],
-    "suffixes": ["jr", "sr", "ii", "iii", "junior"]
+    "suffixes": ["jr", "sr", "ii", "iii", "junior"],
+    "given_name_ends": [
+      "angeles",
+      "carmen",
+      "carmo",
+      "cassia",
+      "conceicao",
+      "dolores",
+      "fatima",
+      "gracas",
+      "guadalupe",
+      "lourdes",
+      "mercedes",
+      "montserrat",
+      "pilar",
+      "rocio",
+      "socorro"
+    ]
   },
   "display_splits": [
     {

@@ -17,10 +17,12 @@ The fields have separate contracts:
 - `equivalent_names` are one-string aliases of that structured identity, used by citesync.
 - `orcid_cases` distinguish normalization from checksum validation. Every form here is one a person
   pastes: with or without the scheme, `www.` or a trailing slash, and a lower-case check character.
-- `name_parts` holds the particles and suffixes CRediT Matrix's parser uses (`NAME_PARTICLES`,
-  `NAME_SUFFIXES`); a test keeps it equal to the core. A display-name splitter in another language reads them here.
-  They are lowercase ASCII: the parser matches a word to them ignoring case, a final dot on a suffix, and
-  accents on a suffix (`Júnior` is `junior`).
+- `name_parts` holds the particles, suffixes and given-name ends CRediT Matrix's parser uses (`NAME_PARTICLES`,
+  `NAME_SUFFIXES`, `NAME_GIVEN_ENDS`); a test keeps it equal to the core. A display-name splitter in another
+  language reads them here. They are lowercase ASCII: the parser matches a word to them ignoring case, a final
+  dot on a suffix, and accents on a suffix or given-name end (`Júnior` is `junior`). A particle two words
+  before the end starts a compound surname (`Ana de Sousa Santos`) unless the next word is a given-name end
+  (`Maria de Fátima Silva`) or either word is an initial.
 - `display_splits` are display names a splitter must split, given first, with the expected `csl` name.
   A splitter that keeps particles in the family name joins `dropping-particle`, `non-dropping-particle`
   and `family`; each consumer folds `suffix` as its own contract says. Whether a particle drops is a
@@ -85,7 +87,7 @@ misses to `.cache/openalex-<splitter>-misses.jsonl`.
 
 On the 12,628 names written given name first in Latin script, with no title or credential (rows whose
 `author_id` starts with `cred-` are made-up credential cases), this parser gets 93.3% of family names
-right and nameparser 93.5%; on all 15,302 rows with a last name, 85.4% and 86.6%. Most misses there are
+right and nameparser 93.5%; on all 15,302 rows with a last name, 85.5% and 86.6%. Most misses there are
 compound family names without a particle (`Vargas Naranjo`) and names written family name first (`Sun
 Lin`). Most of the remaining gap to nameparser on all rows is inverted names with a two-word family name
 (`García López, Ana`), which this parser reads as two people unless the family name is one word,

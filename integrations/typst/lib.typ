@@ -44,7 +44,9 @@
 #let _words(text) = text.split(_ws).filter(w => w != "")
 #let _has-letter(text) = text.match(regex("\p{L}")) != none
 #let _is-particle(word) = lower(word).replace(regex("[’ʼ]"), "'") in _data.particles
-#let _is-suffix(word) = lower(word).replace(regex("\.$"), "") in _data.suffixes
+// Without accents and in lower case, as the core compares suffixes and given-name ends.
+#let _fold(word) = lower(word.normalize(form: "nfd").replace(regex("\p{M}"), ""))
+#let _is-suffix(word) = _fold(word).replace(regex("\.$"), "") in _data.suffixes
 #let _clean(text) = text.replace(regex("[^\p{L}\p{M}'’ʼ\-\s・·\x{200C}\x{200D}]"), "").trim()
 #let _surname-core(surname) = {
   let words = _words(surname)
@@ -85,6 +87,15 @@
   if parts.len() < 2 { return (first: parts.at(0, default: ""), middle: "", surname: "") }
   let end = if parts.len() > 2 and _is-suffix(parts.last()) { parts.len() - 1 } else { parts.len() }
   let start = end - 1
+  // "Ana de Sousa Santos": a particle two words before the end starts a compound surname.
+  let lead = end - 3
+  if (
+    lead >= 1
+      and _is-particle(parts.at(lead))
+      and not _is-particle(parts.at(lead + 1))
+      and _fold(parts.at(lead + 1)) not in _data.given_name_ends
+      and parts.slice(lead + 1, end).all(p => p.match(regex("^\p{L}\p{M}*$")) == none)
+  ) { start = lead }
   while start > 1 and _is-particle(parts.at(start - 1)) { start -= 1 }
   (first: parts.at(0), middle: if start > 1 { parts.at(1) } else { "" }, surname: parts.slice(start, end).join(" "))
 }

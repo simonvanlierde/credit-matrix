@@ -72,7 +72,7 @@ export function parseNameParts(name: string): {
     isParticle(parts[lead] ?? "") &&
     !isParticle(parts[lead + 1] ?? "") &&
     !isGivenNameEnd(parts[lead + 1] ?? "") &&
-    !parts.slice(lead + 1, end).some((part) => [...part].length === 1)
+    !parts.slice(lead + 1, end).some((part) => /^\p{L}\p{M}*$/u.test(part))
   )
     surnameStart = lead;
   while (surnameStart > 1 && isParticle(parts[surnameStart - 1] ?? "")) surnameStart -= 1;
@@ -547,9 +547,11 @@ export function splitCommaSuffix(name: string): [string, string] {
   return words.length > 0 && isSuffix(suffix) ? [`${words.join(" ")}, ${given}`, suffix] : [name, ""];
 }
 
-// The words that end a devotional given name after a particle ("Maria de Fátima", "María del
-// Pilar", "Maria das Graças"), without accents.
-const GIVEN_NAME_ENDS = new Set([
+/**
+ * The words that end a devotional given name after a particle ("Maria de Fátima", "María del
+ * Pilar", "Maria das Graças"), without accents: such a particle starts no compound surname.
+ */
+export const NAME_GIVEN_ENDS: readonly string[] = [
   "angeles",
   "carmen",
   "carmo",
@@ -565,7 +567,8 @@ const GIVEN_NAME_ENDS = new Set([
   "pilar",
   "rocio",
   "socorro",
-]);
+];
+const GIVEN_NAME_ENDS = new Set(NAME_GIVEN_ENDS);
 
 function isGivenNameEnd(word: string): boolean {
   return GIVEN_NAME_ENDS.has(withoutAccents(word).toLowerCase());

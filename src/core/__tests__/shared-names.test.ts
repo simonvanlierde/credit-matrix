@@ -4,7 +4,15 @@ import process from "node:process";
 import Ajv from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { suffixOf } from "../export/xml";
-import { createAuthor, fromJson, NAME_PARTICLES, NAME_SUFFIXES, normalizeRoster, toJson } from "../index";
+import {
+  createAuthor,
+  fromJson,
+  NAME_GIVEN_ENDS,
+  NAME_PARTICLES,
+  NAME_SUFFIXES,
+  normalizeRoster,
+  toJson,
+} from "../index";
 import { parseNameParts } from "../parse-authors";
 
 const corpus = JSON.parse(
@@ -18,7 +26,7 @@ const corpus = JSON.parse(
     matrix: { firstName: string; middleName: string; surname: string; initials: string };
     orcid?: string;
   }[];
-  name_parts: { particles: string[]; suffixes: string[] };
+  name_parts: { particles: string[]; suffixes: string[]; given_name_ends: string[] };
   display_splits: { display: string; csl: CslName; ambiguous?: true }[];
 };
 
@@ -51,7 +59,11 @@ describe("shared structured-name corpus", () => {
     });
   }
   it("publishes the particles and suffixes the parser uses", () => {
-    expect(corpus.name_parts).toEqual({ particles: [...NAME_PARTICLES], suffixes: [...NAME_SUFFIXES] });
+    expect(corpus.name_parts).toEqual({
+      particles: [...NAME_PARTICLES],
+      suffixes: [...NAME_SUFFIXES],
+      given_name_ends: [...NAME_GIVEN_ENDS],
+    });
   });
   for (const row of corpus.display_splits.filter((split) => !split.ambiguous)) {
     it(`splits ${row.display}`, () => {

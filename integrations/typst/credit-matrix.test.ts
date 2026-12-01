@@ -9,6 +9,7 @@ import {
   createAuthor,
   fromJson,
   generateStatement,
+  NAME_GIVEN_ENDS,
   NAME_PARTICLES,
   NAME_SUFFIXES,
   normalizeRoster,
@@ -26,7 +27,9 @@ const dir = fileURLToPath(new URL(".", import.meta.url));
 it("keeps translations.json in step with the core catalogs", async () => {
   const committed = readFileSync(new URL("translations.json", import.meta.url), "utf8");
   // Regenerate with: pnpm --filter credit-matrix build && node scripts/build-typst-translations.mjs
-  expect(committed).toBe(await renderTypstTranslations(i18n, CREDIT_ROLES, { NAME_PARTICLES, NAME_SUFFIXES }));
+  expect(committed).toBe(
+    await renderTypstTranslations(i18n, CREDIT_ROLES, { NAME_PARTICLES, NAME_SUFFIXES, NAME_GIVEN_ENDS }),
+  );
 });
 
 it("names the same version in typst.toml and the README's import line", () => {
@@ -313,6 +316,12 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "Hasan Ibn al-Haytham",
       ...NAME_SUFFIXES.flatMap((suffix) => [`Charles Darwin ${suffix}`, `Charles Darwin ${suffix.toUpperCase()}.`]),
       "Darwin Jr., Charles",
+      "Ana de Sousa Santos",
+      "Lucía de la Cruz Pérez",
+      "Maria de Fátima Silva",
+      "Ana de J. Silva",
+      "José da Silva Júnior",
+      "Silva Júnior, José",
       "Darwin, Charles, Jr.",
       "Hopper, Grace Brewster Murray",
       "Hopper, A B C D",
