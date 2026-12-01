@@ -1941,12 +1941,12 @@ it.each([
   { text: "A.B. C.Yi. D.E. contributed to software.", expected: [5] },
   { text: "Anna Bell C.Yi. , D.E. contributed to software.", expected: [5] },
   { text: "A.B., C.D. Anna Bell contributed to software.", expected: [0] },
-  { text: "Anna Bell Carl Dunn, E.F. G.H. contributed to software.", expected: [0, 1, 2, 3] },
+  { text: "Anna Bell Charles Darwin, E.F. G.H. contributed to software.", expected: [0, 1, 2, 3] },
   { text: "Software: A.B., C.D.: validation.", expected: [0, 1] },
 ])("keeps author-list boundaries in $text", ({ text, expected }) => {
   const authors = [
     author("Anna", "Bell"),
-    author("Carl", "Dunn"),
+    author("Charles", "Darwin"),
     author("Eva", "Fox"),
     author("Grace", "Hall"),
     author("Carl", "Yi"),
