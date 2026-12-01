@@ -1,0 +1,35 @@
+{
+  "authors": [["Ada", "Baker"], ["Zelda", "Zane"], ["Zoe", "Zimmer"]],
+  "cases": [
+    {
+      "statement": "Writing review and editing: AB. Original draft: YY.",
+      "expected": [[0, "writing-review-editing"]],
+      "expected_unresolved": ["YY."]
+    },
+    {
+      "statement": "Writing, review, and editing: AB. Original draft: ZZ.",
+      "expected": [[0, "writing-review-editing"]],
+      "expected_unresolved": ["ZZ."]
+    },
+    {
+      "statement": "Writing:review and editing: AB.",
+      "expected": [[0, "writing-review-editing"]],
+      "expected_unresolved": []
+    },
+    {
+      "statement": "Writing : review and editing: AB.",
+      "expected": [[0, "writing-review-editing"]],
+      "expected_unresolved": []
+    },
+    {
+      "statement": "Writing\u0085review editing: AB.",
+      "expected": [[0, "writing-original-draft"], [0, "writing-review-editing"]],
+      "expected_unresolved": []
+    },
+    {
+      "statement": "Writing\ufeffreview editing: AB.",
+      "expected": [[0, "writing-original-draft"], [0, "writing-review-editing"]],
+      "expected_unresolved": []
+    }
+  ]
+}

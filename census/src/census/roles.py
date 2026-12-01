@@ -20,12 +20,12 @@ ROLE_PATTERNS: dict[str, str] = {
     "visualization": r"visuali[sz]ation",
     # Bare "writing" only as a label, never "writing of the manuscript"; `find_roles` keeps it only beside
     # other CRediT wording.
-    "writing-original-draft": r"(?:writing(?: ?- ?|[,:]? ))?original draft(?: preparation)?"
+    "writing-original-draft": r"(?:writing(?: ?- ?| ?: ?|,? ))?original draft(?: preparation)?"
     r"|writing(?:(?<=^writing)|(?<=[;:.,(]writing)|(?<=[;:.,(] writing))"
-    r"(?![,:]? (?:and )?(?:review|revision|edit|original))(?= ?(?:[,;:.)]|$))",
+    r"(?! ?[,:]? ?(?:and )?(?:review|revision|edit|original))(?= ?(?:[,;:.)]|$))",
     # "Writing, review, and editing" and "writing review editing" also match; the statement parser decides
     # whether they include the original draft (`statement._EITHER`).
-    "writing-review-editing": r"(?:writing(?: ?- ?|[,:]? ))?(?:review(?:ing|ed)?|revision),? and edit(?:ing|ed)?"
+    "writing-review-editing": r"(?:writing(?: ?- ?| ?: ?|,? ))?(?:review(?:ing|ed)?|revision),? and edit(?:ing|ed)?"
     r"|writing,? review,? editing",
 }
 _BARE_WRITING = len("writing")
@@ -54,7 +54,7 @@ _DISTINCT = {
 
 _URL_RE = re.compile(r"credit\.niso\.org/contributor-roles/([a-z-]+)")
 _DASHES = re.compile("\\s*[\\u2010-\\u2015\\u2212-]+\\s*")  # hyphen to horizontal bar, minus, ASCII hyphen
-SPACES = re.compile(r"\s+")
+SPACES = re.compile(r"[\s\ufeff]+")
 
 
 def clean(text: str) -> str:

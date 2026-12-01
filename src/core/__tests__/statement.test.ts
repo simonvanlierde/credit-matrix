@@ -59,6 +59,25 @@ describe("parity with the census parser", () => {
   });
 });
 
+describe("writing rule parity", () => {
+  const { authors, cases } = JSON.parse(readFileSync("census/tests/writing-cases.json", "utf8")) as {
+    authors: [string, string][];
+    cases: Omit<CorpusCase, "pmcid" | "authors">[];
+  };
+
+  it.each(cases)("$statement", ({ statement, expected, expected_unresolved }) => {
+    expect(
+      run(
+        statement,
+        authors.map(([given, surname]) => author(given, surname)),
+      ),
+    ).toEqual({
+      pairs: expected,
+      unresolved: expected_unresolved,
+    });
+  });
+});
+
 const AUTHORS = [
   author("Anna", "Peters"),
   author("Nils", "Zandvoort"),

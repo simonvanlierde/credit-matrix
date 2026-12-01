@@ -99,13 +99,13 @@ const ROLE_PATTERNS: Record<string, string> = {
   // Bare "writing" only as a label, never "writing of the manuscript"; `findRoles` keeps it only beside
   // other CRediT wording.
   "writing-original-draft":
-    "(?:writing(?: ?- ?|[,:]? ))?original draft(?: preparation)?" +
+    "(?:writing(?: ?- ?| ?: ?|,? ))?original draft(?: preparation)?" +
     // biome-ignore lint/security/noSecrets: a regex, not a credential.
-    "|writing(?<=(?:^|[;:.,(] ?)writing)(?![,:]? (?:and )?(?:review|revision|edit|original))(?= ?(?:[,;:.)]|$))",
+    "|writing(?<=(?:^|[;:.,(] ?)writing)(?! ?[,:]? ?(?:and )?(?:review|revision|edit|original))(?= ?(?:[,;:.)]|$))",
   // "Writing, review, and editing" and "writing review editing" also match; parseStatement decides
   // whether they include the original draft (EITHER).
   "writing-review-editing":
-    "(?:writing(?: ?- ?|[,:]? ))?(?:review(?:ing|ed)?|revision),? and edit(?:ing|ed)?|writing,? review,? editing",
+    "(?:writing(?: ?- ?| ?: ?|,? ))?(?:review(?:ing|ed)?|revision),? and edit(?:ing|ed)?|writing,? review,? editing",
 };
 const BARE_WRITING = "writing".length;
 const SLUGS = Object.keys(ROLE_PATTERNS);
@@ -131,7 +131,8 @@ const DISTINCT = new Set([
 ]);
 
 const DASHES = / ?[‐-―−-]+ ?/gu;
-const SPACES = /\s+/gu;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: Python also treats these separators as whitespace.
+const SPACES = /[\s\u0085\u001c-\u001f]+/gu;
 
 /**
  * One kind of dash, single spaces, "&" as "and". Keeps case, which initials need.
@@ -615,7 +616,7 @@ const LIST_END_RE = /\s*(?:[;.]|$)/y;
 // "Writing, review, and editing" or "writing review editing" without a dash: review and editing, plus the
 // original draft unless the statement names someone for it. Stands in for the slug until the end of a parse.
 const EITHER = "writing";
-const EITHER_RE = new RegExp(dotlessI("writing(?! - |: )"), "iuy");
+const EITHER_RE = new RegExp(dotlessI("writing(?! - | ?:)"), "iuy");
 const VERB_NEXT_RE = new RegExp(String.raw`^\s*(?!and(?!${W}))\p{Lowercase}`, "u"); // "and" continues a list; a lower-case word is a verb
 const JOINED_RE = new RegExp(`[,;]|(?<!${W})and(?!${W})`, "u");
 const INITIALS_ONLY_RE = new RegExp(`^(?:${INITIALS_RE.source})$`, "u");
@@ -924,6 +925,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
     else clauses.set(k, [[start, kind, value]]);
   }
 
+  let drafted = false;
   let previousPeople: (number | string)[] = [];
   let previousPaired: (number | string)[] = []; // previousPeople, if their clause gave them roles
   // Whom previousPeople's "all other authors" left out, so the clause after it can leave out the same.
@@ -965,6 +967,12 @@ export function parseStatement(statement: string, authorList: readonly Statement
         // After "all authors", everyone is named already.
         indices = before.has(ALL_AUTHORS) ? [] : authors.map((_, i) => i).filter((i) => !before.has(i));
       }
+      if (
+        slugs.includes("writing-original-draft") &&
+        (indices.length > 0 || people.some((i) => (i as number) <= UNRESOLVED))
+      ) {
+        drafted = true;
+      }
       for (const i of indices) for (const slug of slugs) assignments.add(`${i} ${slug}`);
       for (const i of people) {
         if ((i as number) <= UNRESOLVED)
@@ -982,8 +990,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
   let writing = ["writing-review-editing"];
   if (hasEither) {
     const pairs = [...assignments];
-    if (!pairs.some((pair) => pair.endsWith(" writing-original-draft")))
-      writing = [...writing, "writing-original-draft"];
+    if (!drafted) writing = [...writing, "writing-original-draft"];
     for (const pair of pairs) {
       if (!pair.endsWith(` ${EITHER}`)) continue;
       assignments.delete(pair);
