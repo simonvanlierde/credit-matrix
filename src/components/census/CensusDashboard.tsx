@@ -10,15 +10,20 @@ import { useCreditTranslators } from "@/lib/use-credit-translators";
 import type censusJson from "../../../public/data/census.json";
 
 type CensusJson = typeof censusJson;
-type CensusYear = Omit<CensusJson["years"][number], "with_openalex"> & { with_openalex?: number };
-type CensusData = Omit<CensusJson, "years" | "openalex_roles_fetched" | "openalex_lookups"> & {
+type CensusYear = Omit<CensusJson["years"][number], "explicit_credit" | "narrative_roles" | "with_openalex"> & {
+  explicit_credit?: number;
+  narrative_roles?: number;
+  with_openalex?: number;
+};
+type CensusData = Omit<CensusJson, "years" | "encoder" | "openalex_roles_fetched" | "openalex_lookups"> & {
   years: CensusYear[];
+  encoder?: string | null;
   openalex_roles_fetched?: string | null;
   openalex_lookups?: { eligible: number; queried: number } | null;
 };
 
 // The shipped encoder's (census/model.json) pair F1 on the untouched test200b set; see census/MODEL_CARD.md.
-const CHECKED = { articles: 200, worded: 0.971, narrative: 0.964 };
+const CHECKED = { run: "ettin-68m-onepass-b8-s2", articles: 200, worded: 0.971, narrative: 0.964 };
 const PLACES = ["all", "first", "middle", "last"] as const;
 const SOURCE = "https://github.com/simonvanlierde/credit-matrix/tree/main/census";
 const MODEL_CARD = "https://github.com/simonvanlierde/credit-matrix/blob/main/census/MODEL_CARD.md";
@@ -83,7 +88,19 @@ export function CensusDashboard({ data }: { data: CensusData }) {
   const partialYear = years.at(-1)?.year;
   const yearLabel = (year: number) => (year > partialAfter ? `${year} ${t("censusPartial")}` : year);
   const focus = years.find((y) => y.year === focusYear);
-  const adoption = years.map((y) => ({ x: y.year, y: y.with_roles / y.articles }));
+  const explicitByYear = new Map<number, number>();
+  for (const row of data.styles) {
+    if (STYLES.some((style) => style === row.style)) {
+      explicitByYear.set(row.year, (explicitByYear.get(row.year) ?? 0) + row.articles);
+    }
+  }
+  // Older exports have the four disjoint source counts but omit the yearly split.
+  const explicit = (row: CensusYear) => row.explicit_credit ?? explicitByYear.get(row.year) ?? 0;
+  const explicitSeries = years.map((row) => ({ x: row.year, y: explicit(row) / row.articles }));
+  const hasNarrative = years.length > 0 && years.every((row) => row.narrative_roles !== undefined);
+  const narrativeSeries = years.map((row) => ({ x: row.year, y: (row.narrative_roles ?? 0) / row.articles }));
+  const useMax = Math.max(0.05, ...explicitSeries.map((p) => p.y), ...narrativeSeries.map((p) => p.y));
+  const coverage = years.map((row) => ({ x: row.year, y: row.with_roles / row.articles }));
   const openalexYears = years.filter(
     (year): year is CensusYear & { with_openalex: number } => year.with_openalex !== undefined,
   );
@@ -167,7 +184,7 @@ export function CensusDashboard({ data }: { data: CensusData }) {
           </h2>
           {focus && (
             <p className="max-w-[34ch] font-headline text-2xl leading-snug text-balance text-on-surface sm:text-3xl">
-              {t("censusHeadline", { year: focus.year, share: pct(focus.with_roles / focus.articles) })}
+              {t("censusHeadline", { year: focus.year, share: pct(explicit(focus) / focus.articles) })}
             </p>
           )}
           <p className="max-w-[80ch] text-on-surface-variant">{t("censusLead", { articles: count(data.articles) })}</p>
@@ -182,6 +199,7 @@ export function CensusDashboard({ data }: { data: CensusData }) {
               </p>
               <p className="text-pretty text-on-surface-variant">
                 {t("censusAccuracy", {
+                  reader: CHECKED.run,
                   articles: count(CHECKED.articles),
                   worded: score(CHECKED.worded),
                   narrative: score(CHECKED.narrative),
@@ -193,13 +211,25 @@ export function CensusDashboard({ data }: { data: CensusData }) {
         </header>
 
         <Section title={t("censusAdoptionTitle")} caption={t("censusAdoptionCaption", { year: partialYear ?? "" })}>
-          <LineChart
-            points={adoption}
-            formatY={pct}
-            label={t("censusAdoptionTitle")}
-            description={trend(adoption, pct)}
-            partialAfter={partialAfter}
-          />
+          <div className={hasNarrative ? "grid gap-x-8 gap-y-6 sm:grid-cols-2" : undefined}>
+            {[
+              { label: t("censusExplicit"), points: explicitSeries },
+              ...(hasNarrative ? [{ label: t("censusNarrative"), points: narrativeSeries }] : []),
+            ].map(({ label, points }) => (
+              <figure key={label}>
+                <figcaption className="mb-1 text-sm font-semibold text-on-surface">{label}</figcaption>
+                <LineChart
+                  points={points}
+                  yMax={useMax}
+                  formatY={pct}
+                  label={label}
+                  description={trend(points, pct)}
+                  partialAfter={partialAfter}
+                />
+              </figure>
+            ))}
+          </div>
+          {!hasNarrative && <p className="mt-3 text-sm text-on-surface-variant">{t("censusNarrativeUnavailable")}</p>}
           <h4 className="mt-8 text-sm font-semibold text-on-surface">{t("censusRolesPerAuthorTitle")}</h4>
           <p className="mt-1 max-w-[80ch] text-sm text-on-surface-variant">{t("censusRolesPerAuthorCaption")}</p>
           <LineChart
@@ -217,14 +247,16 @@ export function CensusDashboard({ data }: { data: CensusData }) {
               t("censusYear"),
               t("censusResearchArticles"),
               t("censusWithRoles"),
-              t("censusShare"),
+              t("censusExplicit"),
+              ...(hasNarrative ? [t("censusNarrative")] : []),
               t("censusRolesPerAuthorTitle"),
             ]}
             rows={years.map((y) => [
               yearLabel(y.year),
               count(y.articles),
               count(y.with_roles),
-              pct(y.with_roles / y.articles, 1),
+              pct(explicit(y) / y.articles, 1),
+              ...(hasNarrative && y.narrative_roles !== undefined ? [pct(y.narrative_roles / y.articles, 1)] : []),
               y.roles_per_author === null ? "–" : format.number(y.roles_per_author),
             ])}
           />
@@ -262,12 +294,12 @@ export function CensusDashboard({ data }: { data: CensusData }) {
               </span>
             </p>
             <LineChart
-              points={adoption}
+              points={coverage}
               compare={openalex}
-              yMax={Math.max(...adoption.map((p) => p.y), ...openalex.map((p) => p.y))}
+              yMax={Math.max(...coverage.map((p) => p.y), ...openalex.map((p) => p.y))}
               formatY={pct}
               label={t("censusCompareTitle")}
-              description={`${t("censusSeriesCensus")}: ${trend(adoption, pct)} ${t("censusSeriesOpenAlex")}: ${trend(openalex, pct)}`}
+              description={`${t("censusSeriesCensus")}: ${trend(coverage, pct)} ${t("censusSeriesOpenAlex")}: ${trend(openalex, pct)}`}
               partialAfter={partialAfter}
             />
             <TableToggle
@@ -388,7 +420,6 @@ export function CensusDashboard({ data }: { data: CensusData }) {
           </h3>
           <p className="max-w-[80ch] text-pretty">{t("censusHowRules")}</p>
           <p className="max-w-[80ch] text-pretty">{t("censusHowModel")}</p>
-          <p className="max-w-[80ch] text-pretty">{t("censusHowCaveat")}</p>
           <p className="flex flex-wrap gap-x-5 gap-y-1">
             <ExternalLink href={SOURCE} className="gap-1 text-primary hover:underline">
               {t("censusHowCode")}
@@ -422,6 +453,8 @@ export function CensusDashboard({ data }: { data: CensusData }) {
             </dd>
             <dt>{t("censusParser")}</dt>
             <dd className="font-mono text-xs leading-5 text-on-surface">{data.parser ?? "–"}</dd>
+            <dt>{t("censusEncoder")}</dt>
+            <dd className="break-all font-mono text-xs leading-5 text-on-surface">{data.encoder ?? "–"}</dd>
             <dt>{t("censusOpenAlex")}</dt>
             <dd className="font-mono text-xs leading-5 text-on-surface">{data.openalex_sources ?? "–"}</dd>
           </dl>

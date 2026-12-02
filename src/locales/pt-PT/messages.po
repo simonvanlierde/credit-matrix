@@ -1088,7 +1088,13 @@ msgid "normsCoverage"
 msgstr "{articles, number} artigos de investigação em acesso aberto em <name>{field}</name> com funções CRediT, dos ficheiros da Europe PMC de {date}. Contam-se os autores com pelo menos uma função."
 
 msgid "normsChecked"
-msgstr "As funções foram lidas automaticamente. Uma pessoa verificou {articles, number} artigos ao acaso face às declarações que publicam: todas as funções estavam certas em {exact} deles, ponderado pela frequência de cada tipo de declaração."
+msgstr "Uma pessoa verificou {articles, number} artigos. O conjunto completo de pares autor–papel coincidiu em {exact}, após ponderação."
+
+msgid "normsCheckedScope"
+msgstr "A amostra abrange artigos de 2022 a 2026 com DOI e texto de contribuição recolhido, 20 por formato. Uma pessoa reviu as anotações propostas."
+
+msgid "normsCheckedEncoder"
+msgstr "O codificador foi {reader}."
 
 msgid "normsYourPosition"
 msgstr "A sua posição neste rascunho: {position, select, single {autor único} first {primeiro autor} middle {autor intermédio} other {último autor}}."
@@ -1430,25 +1436,34 @@ msgid "censusTitle"
 msgstr "Censo CRediT"
 
 msgid "censusHeadline"
-msgstr "Em {year}, {share} dos artigos de investigação em acesso aberto na Europe PMC indicavam funções CRediT para pelo menos um autor."
+msgstr "Em {year}, o censo encontrou uso explícito de CRediT em {share} dos artigos de investigação de acesso aberto na Europe PMC."
 
 msgid "censusLead"
-msgstr "Como os artigos publicados usam o CRediT, a Contributor Roles Taxonomy, lido a partir da marcação e das declarações de contribuição de {articles} artigos de acesso aberto na Europe PMC."
+msgstr "O censo lê os papéis nas etiquetas e nas declarações de contribuição de {articles} artigos de acesso aberto na Europe PMC."
 
 msgid "censusAccuracyTitle"
-msgstr "Qual é a exatidão destes números"
+msgstr "Concordância do codificador em declarações reservadas para teste"
 
 msgid "censusAccuracy"
-msgstr "Verifiquei o modelo que lê as declarações em texto livre em {articles} artigos com que não foi treinado. Face a etiquetas de referência, a sua pontuação F1 é {worded} nas declarações que usam nomes de funções CRediT e {narrative} nas declarações em prosa (1 significa que cada função é encontrada e nenhuma está errada). As etiquetas de referência vêm de execuções de modelos de linguagem, não de uma pessoa. Nos artigos cujas editoras etiquetam as funções, o censo lê antes a declaração publicada, porque as etiquetas muitas vezes a contradizem."
+msgstr "Em {articles} declarações reservadas para teste, a concordância dos pares autor–papel de {reader} com as anotações de referência de modelos de linguagem atingiu F1 de {worded} para termos CRediT e de {narrative} para prosa."
 
 msgid "censusIncomplete"
 msgstr "Este instantâneo está incompleto: alguns ficheiros de origem não foram lidos, ou há revistas ainda sem área."
 
 msgid "censusAdoptionTitle"
-msgstr "Adoção ao longo do tempo"
+msgstr "Uso de CRediT e papéis extraídos ao longo do tempo"
 
 msgid "censusAdoptionCaption"
-msgstr "Proporção de artigos de investigação com funções CRediT para pelo menos um autor, por ano de publicação. {year} ainda está a ser publicado, por isso o seu troço da linha é tracejado."
+msgstr "Proporção anual de artigos de investigação. O uso explícito inclui etiquetas de papéis e termos CRediT que as regras ligam a um autor. A extração de prosa conta os artigos em que o codificador encontra papéis sem termos distintivos de CRediT. A linha tracejada assinala o ano parcial {year}."
+
+msgid "censusExplicit"
+msgstr "Uso explícito de CRediT"
+
+msgid "censusNarrative"
+msgstr "Papéis extraídos da prosa"
+
+msgid "censusNarrativeUnavailable"
+msgstr "Esta versão dos dados não apresenta uma contagem completa para papéis extraídos da prosa."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex ao lado do censo"
@@ -1616,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "Sobre estes dados"
 
 msgid "censusMethod"
-msgstr "As contagens abrangem apenas artigos de investigação, servidores de preprints incluídos (Cold Spring Harbor Laboratory Preprints, arXiv). Grupos com menos de 1000 artigos são omitidos, e os anos começam no primeiro com 1000 artigos com funções."
+msgstr "Os números incluem artigos de investigação e preprints. Ficam de fora grupos com menos de 1 000 artigos. A série começa no primeiro ano com 1 000 artigos que usam explicitamente CRediT."
 
 msgid "censusSnapshot"
 msgstr "Instantâneo"
@@ -1630,6 +1645,9 @@ msgstr "Commit do código"
 msgid "censusParser"
 msgstr "Versão do analisador"
 
+msgid "censusEncoder"
+msgstr "Codificador"
+
 msgid "censusOpenAlex"
 msgstr "Fontes do OpenAlex"
 
@@ -1640,13 +1658,10 @@ msgid "censusHowTitle"
 msgstr "Como o censo lê as declarações"
 
 msgid "censusHowRules"
-msgstr "Quando a editora etiqueta as funções de cada autor no XML JATS e também publica uma declaração de contribuições, um analisador baseado em regras lê a declaração; o censo só mantém as etiquetas quando o analisador encontra menos autores do que elas nomeiam. Quando as funções são texto livre junto a cada autor, lê-as o mesmo analisador, que só conta os termos CRediT."
+msgstr "O leitor atual prefere a declaração publicada de um artigo etiquetado se as regras encontrarem pelo menos tantos autores com papéis como as etiquetas. Também lê listas de papéis em texto livre junto a cada autor."
 
 msgid "censusHowModel"
-msgstr "Qualquer outra declaração em texto livre é lida por um codificador afinado, Ettin-68M, o modelo de navegador do censo. Lê as declarações com nomes de funções CRediT e também as declarações em prosa, como «designed the study», de que o analisador de regras não tira nenhuma função. Em 200 artigos com que não foi treinado, a sua pontuação F1 é 0,97 com termos CRediT e 0,96 com prosa, contra 0,86 e 0,00 do analisador de regras."
-
-msgid "censusHowCaveat"
-msgstr "Estas pontuações medem-se face a etiquetas de referência feitas por execuções de modelos de linguagem que etiquetaram cada declaração às cegas, com outra execução a decidir os desacordos. Uma pessoa não leu cada declaração, pelo que uma pontuação mede a concordância com essas etiquetas. As etiquetas das editoras são tomadas como estão, e ninguém as verificou."
+msgstr "O codificador ajustado Ettin-68M lê as outras declarações em texto livre, incluindo expressões como «concebeu o estudo». As versões abaixo identificam o analisador e o codificador usados nestes números."
 
 msgid "censusHowCode"
 msgstr "O código do censo"

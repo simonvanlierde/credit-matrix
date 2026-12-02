@@ -34,12 +34,12 @@ test.describe("CRediT census page", () => {
     await expect(page).toHaveURL(/\/census\/?$/);
 
     await expect(page.getByRole("heading", { name: "CRediT census", exact: true })).toBeVisible();
-    await expect(page.getByText("How accurate these figures are")).toBeVisible();
-    await expect(page.getByText("F1 score is 0.97 for statements that use CRediT role names")).toBeVisible();
+    await expect(page.getByText("Encoder agreement on held-out statements")).toBeVisible();
+    await expect(page.getByText("F1 0.97 for CRediT wording")).toBeVisible();
     await expect(page.getByText(data.snapshot, { exact: true })).toBeVisible();
     await expect(page.getByText(data.dataset_version, { exact: true })).toBeVisible();
     await expect(page.getByText(data.openalex_sources ?? "", { exact: true })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Adoption over time" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Explicit CRediT use" })).toBeVisible();
     // Role names come from the CRediT catalog, not the census slugs.
     await expect(page.getByRole("rowheader", { name: "Writing – review & editing" })).toBeVisible();
     await expect(page.getByText(data.publishers[0]?.publisher ?? "")).toBeVisible();
@@ -47,7 +47,9 @@ test.describe("CRediT census page", () => {
     await expect(page.getByRole("button", { name: "Import" })).toBeHidden();
 
     await page.getByText("Show as a table").first().click();
-    await expect(page.getByRole("region", { name: "Adoption over time, as a table" })).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "CRediT use and role recovery over time, as a table" }),
+    ).toBeVisible();
   });
 
   test("shows the overlap and the lookup denominator", async ({ page }) => {
@@ -80,7 +82,7 @@ test.describe("CRediT census page", () => {
   test("scrolls inside its pane on a desktop, not as a page", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/census");
-    await expect(page.getByRole("img", { name: "Adoption over time" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Explicit CRediT use" })).toBeVisible();
     const extra = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(extra).toBeLessThanOrEqual(2);
   });
@@ -89,7 +91,7 @@ test.describe("CRediT census page", () => {
     test(`has no detectable violations (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto("/census");
-      await expect(page.getByRole("img", { name: "Adoption over time" })).toBeVisible();
+      await expect(page.getByRole("img", { name: "Explicit CRediT use" })).toBeVisible();
       // Open the tables, so their contents are scanned too.
       for (const summary of await page.getByText("Show as a table").all()) await summary.click();
       expect((await scan(page)).violations).toEqual([]);
@@ -99,7 +101,7 @@ test.describe("CRediT census page", () => {
   test("has no detectable violations on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/census");
-    await expect(page.getByRole("img", { name: "Adoption over time" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Explicit CRediT use" })).toBeVisible();
     // Below sm the byline table gives way to one block per role, each place labelled.
     await expect(page.getByRole("region", { name: "Roles by place in the byline" })).toBeHidden();
     await expect(page.getByText("Middle authors").first()).toBeVisible();

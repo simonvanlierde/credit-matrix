@@ -1088,7 +1088,13 @@ msgid "normsCoverage"
 msgstr "{articles, number} open-access onderzoeksartikelen in <name>{field}</name> met CRediT-rollen, uit Europe PMC-bestanden van {date}. Alleen auteurs met minstens één rol tellen mee."
 
 msgid "normsChecked"
-msgstr "De rollen zijn automatisch gelezen. Iemand heeft {articles, number} willekeurige artikelen naast hun gedrukte verklaring gelegd: in {exact} daarvan klopte elke rol, gewogen naar hoe vaak elk soort verklaring voorkomt."
+msgstr "Een persoon controleerde {articles, number} artikelen. Alle auteur–rolparen kwamen overeen bij {exact}, na weging."
+
+msgid "normsCheckedScope"
+msgstr "De steekproef omvat artikelen uit 2022–2026 met een DOI en gevonden bijdragetekst, 20 per verklaringsvorm. Een persoon beoordeelde voorgestelde labels."
+
+msgid "normsCheckedEncoder"
+msgstr "De encoder was {reader}."
 
 msgid "normsYourPosition"
 msgstr "Uw positie in dit concept: {position, select, single {enige auteur} first {eerste auteur} middle {middelste auteur} other {laatste auteur}}."
@@ -1430,25 +1436,34 @@ msgid "censusTitle"
 msgstr "CRediT-census"
 
 msgid "censusHeadline"
-msgstr "In {year} gaf {share} van de open-access-onderzoeksartikelen in Europe PMC CRediT-rollen voor ten minste één auteur."
+msgstr "In {year} vond de telling expliciet CRediT-gebruik in {share} van de open-accessonderzoeksartikelen in Europe PMC."
 
 msgid "censusLead"
-msgstr "Hoe gepubliceerde artikelen CRediT gebruiken, de Contributor Roles Taxonomy, gelezen uit de opmaak en bijdrageverklaringen van {articles} open-access-artikelen in Europe PMC."
+msgstr "De telling leest auteursrollen uit de tags en bijdrageverklaringen van {articles} open-accessartikelen in Europe PMC."
 
 msgid "censusAccuracyTitle"
-msgstr "Hoe nauwkeurig deze cijfers zijn"
+msgstr "Overeenkomst van de encoder op apart gehouden verklaringen"
 
 msgid "censusAccuracy"
-msgstr "Ik heb het model dat verklaringen in vrije tekst leest gecontroleerd op {articles} artikelen waarmee het niet is getraind. Tegen referentielabels is de F1-score {worded} voor verklaringen met CRediT-rolnamen en {narrative} voor verklaringen in lopende tekst (1 betekent: elke rol gevonden en geen enkele fout). De referentielabels komen van runs van taalmodellen, niet van een persoon. Bij artikelen waarvan de uitgever de rollen tagt, leest de census in plaats daarvan de gedrukte verklaring, omdat de tags daar vaak van afwijken."
+msgstr "Bij {articles} apart gehouden verklaringen haalde {reader} tegenover referentielabels van taalmodellen een F1 van {worded} voor CRediT-termen en {narrative} voor proza."
 
 msgid "censusIncomplete"
 msgstr "Deze momentopname is onvolledig: sommige bronbestanden zijn niet gelezen, of tijdschriften hebben nog geen vakgebied."
 
 msgid "censusAdoptionTitle"
-msgstr "Gebruik door de tijd"
+msgstr "CRediT-gebruik en rollen uit tekst door de jaren heen"
 
 msgid "censusAdoptionCaption"
-msgstr "Aandeel onderzoeksartikelen met CRediT-rollen voor ten minste één auteur, per publicatiejaar. {year} wordt nog gepubliceerd, dus dat stuk van de lijn is gestippeld."
+msgstr "Aandeel onderzoeksartikelen per jaar. Expliciet gebruik omvat roltags en CRediT-termen die de regels aan een auteur koppelen. Rollen uit proza telt artikelen waar de encoder rollen vindt in tekst zonder kenmerkende CRediT-termen. Het stippelstuk geeft het onvolledige jaar {year} aan."
+
+msgid "censusExplicit"
+msgstr "Expliciet CRediT-gebruik"
+
+msgid "censusNarrative"
+msgstr "Rollen uit proza"
+
+msgid "censusNarrativeUnavailable"
+msgstr "Deze momentopname bevat geen volledige telling van rollen uit proza."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex naast de census"
@@ -1616,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "Over deze gegevens"
 
 msgid "censusMethod"
-msgstr "De tellingen gaan alleen over onderzoeksartikelen, preprintservers inbegrepen (Cold Spring Harbor Laboratory Preprints, arXiv). Groepen met minder dan 1.000 artikelen zijn weggelaten, en de jaren beginnen bij het eerste met 1.000 artikelen met rollen."
+msgstr "De cijfers tellen onderzoeksartikelen, inclusief preprints. Groepen met minder dan 1.000 artikelen blijven buiten beschouwing. De reeks begint in het eerste jaar met 1.000 artikelen met expliciet CRediT-gebruik."
 
 msgid "censusSnapshot"
 msgstr "Momentopname"
@@ -1630,6 +1645,9 @@ msgstr "Code-commit"
 msgid "censusParser"
 msgstr "Parserversie"
 
+msgid "censusEncoder"
+msgstr "Tekstmodel"
+
 msgid "censusOpenAlex"
 msgstr "OpenAlex-bronnen"
 
@@ -1640,13 +1658,10 @@ msgid "censusHowTitle"
 msgstr "Hoe de census verklaringen leest"
 
 msgid "censusHowRules"
-msgstr "Waar de uitgever de rollen van elke auteur in de JATS-XML tagt en ook een verklaring over de bijdragen drukt, leest een regelparser die verklaring; de census houdt de tags alleen aan waar de parser minder auteurs vindt dan de tags noemen. Staan de rollen als vrije tekst naast elke auteur, dan leest dezelfde parser ze. Die telt alleen CRediT-termen."
+msgstr "Bij een artikel met roltags geeft de huidige lezer voorrang aan de gepubliceerde verklaring als de regels daarin minstens evenveel auteurs met rollen vinden als in de tags. Ook leest hij rollenlijsten in vrije tekst naast auteursnamen."
 
 msgid "censusHowModel"
-msgstr "Elke andere verklaring in vrije tekst wordt gelezen door een fijn afgestemde encoder, Ettin-68M, het browsermodel van de census. Hij leest verklaringen met CRediT-rolnamen en ook verklaringen in lopende tekst, zoals ‘designed the study’, waaruit de regelparser geen rollen haalt. Op 200 artikelen waarmee hij niet is getraind, is zijn F1-score 0,97 voor CRediT-termen en 0,96 voor lopende tekst, tegen 0,86 en 0,00 voor de regelparser."
-
-msgid "censusHowCaveat"
-msgstr "Deze scores zijn gemeten tegen referentielabels van runs van taalmodellen die elke verklaring blind labelden, waarbij een extra run meningsverschillen besliste. Een persoon heeft niet elke verklaring gelezen, dus een score meet de overeenstemming met die labels. Tags van uitgevers worden overgenomen zoals ze zijn, en niemand heeft ze gecontroleerd."
+msgstr "De aangepaste Ettin-68M-encoder leest de overige verklaringen in vrije tekst, zoals ‘ontwierp het onderzoek’. De versies hieronder geven aan welke parser en encoder voor deze aantallen zijn gebruikt."
 
 msgid "censusHowCode"
 msgstr "De code van de census"

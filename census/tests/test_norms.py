@@ -79,17 +79,21 @@ def test_norms_thresholds(db):
     assert ecology["authors"]["first"] == 2 and ecology["shares"]["first"] is None
 
 
-def test_norms_cli(db, tmp_path, capsys):
+def test_norms_cli(db, tmp_path, capsys, monkeypatch):
     path, con = db
+    con.execute("INSERT INTO meta VALUES ('encoder', 'scoring-run')")
     con.close()
     out, labelled = tmp_path / "norms.json", tmp_path / "check.csv"
     labelled.write_text("pmcid,authors,text,gold,notes\nP2,,,1: software,\n")
     (tmp_path / "check-key.csv").write_text("pmcid,publisher,weight\nP2,A,1\n")
+    monkeypatch.setattr(norms, "HUMAN_A_DIGESTS", (norms.sha256(labelled), norms.sha256(tmp_path / "check-key.csv")))
     argv = ["norms", "--db", str(path), "--min-articles", "1", "--out", str(out), "--labelled", str(labelled)]
     assert cli.main(argv) == 0
     data = json.loads(out.read_text())
     assert data["snapshot"] == "oa-2026-10" and "Ecology" in data["fields"]
     assert data["checked_exact"] == 1.0 and data["checked_articles"] == 1
+    assert data["checked_sample"] == "oa-2026-11-human-a"
+    assert data["checked_encoder"] == "scoring-run"
     assert "1 fields" in capsys.readouterr().out
     # No names or per-article ids reach the file.
     assert "P1" not in out.read_text()

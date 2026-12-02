@@ -158,7 +158,7 @@ test.describe("behaviours that must not trap or hide", () => {
 
   test("Escape dismisses the census chart readout while the pointer rests on it (1.4.13)", async ({ page }) => {
     await page.goto("/census");
-    const chart = page.getByRole("img", { name: "Adoption over time" });
+    const chart = page.getByRole("img", { name: "Explicit CRediT use" });
     await chart.scrollIntoViewIfNeeded();
     const rect = await box(chart);
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
