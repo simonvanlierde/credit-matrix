@@ -1,3 +1,5 @@
+// biome-ignore lint/style/noRestrictedImports: the shared name data ships in the census wheel and bundles into this package.
+import NAME_PARTS from "../../census/src/census/name-parts.json" with { type: "json" };
 import type { Contribution, Contributor, ContributorType, Group, Member, Person } from "./author";
 import {
   isGroup,
@@ -123,10 +125,10 @@ export function buildInitials(name: string, firstName: string, middleName: strin
   if (parts.length === 0) return name.trim();
   return (
     parts
-      // Iterate by code point so an astral first letter isn't split into a
-      // lone surrogate half, and keep a letter whose upper case is two ("ß" → "SS").
+      // Keep an astral letter whole, skip punctuation, and retain a letter
+      // whose upper case is two characters ("ß" → "SS").
       .map((p) => {
-        const letter = [...p][0] ?? "";
+        const letter = p.match(/\p{L}/u)?.[0] ?? "";
         const upper = letter.toUpperCase();
         return [...upper].length === 1 ? upper : letter;
       })
@@ -464,39 +466,66 @@ function isSameAuthor(a: Contributor, b: Contributor): boolean {
  * with the surname, and the middle name opens what lies between. Without a
  * surname the first and middle names must be the whole name. Explicit family-first
  * parts also fit when they spell the whole name, with or without spaces.
+ * A family-only name fits when the surname spells the whole name.
+ * A comma-form suffix follows the supplied family name.
  */
 function consistentNameParts(author: Person): Pick<Person, "firstName" | "middleName" | "surname"> | undefined {
   const { name, firstName, middleName, surname } = author;
   if (![firstName, middleName, surname].every((part) => typeof part === "string")) return undefined;
-  // The word order below reads an inverted name with a suffix front to back, so it re-parses.
-  if (splitCommaSuffix(name)[1]) return undefined;
+  const parts = { firstName, middleName, surname };
+  const [unsuffixed, commaSuffix] = splitCommaSuffix(name);
+  const words = name.trim().split(/\s+/);
+  const withoutSuffix =
+    words.length > 1 && isSuffix(cleanNamePart(words.at(-1) ?? "")) ? words.slice(0, -1).join(" ") : name;
+  if (commaSuffix && surname) {
+    const compact = (value: string) => cleanNamePart(value).replace(/\s/g, "");
+    const familyWords = cleanNamePart(surname).split(/\s+/).length;
+    // A comma inside a supplied field does not invert the name.
+    if (
+      [name, withoutSuffix].some((value) => {
+        const named = cleanNamePart(value).split(/\s+/);
+        const givenSpan = named.slice(0, named.length - familyWords).join("");
+        return compact(value.split(",")[0] ?? "") !== givenSpan && namePartsFit(value, parts);
+      })
+    )
+      return parts;
+    const familyFirst = compact([surname, firstName, middleName].join(" "));
+    return [name, withoutSuffix, unsuffixed].some((value) => compact(value) === familyFirst) ? parts : undefined;
+  }
+  if ([name, withoutSuffix].some((value) => namePartsFit(value, parts))) return parts;
+  if (commaSuffix) return namePartsFit(unsuffixed, parts) ? parts : undefined;
+  return undefined;
+}
+
+/** Whether the supplied parts fit this display name without treating a final word as a separate suffix. */
+export function namePartsFit(
+  name: string,
+  { firstName, middleName, surname }: Pick<Person, "firstName" | "middleName" | "surname">,
+): boolean {
+  const cleanWords = (text: string) => cleanNamePart(text).split(/\s+/).filter(Boolean);
   const opens = (whole: string[], part: string[]) => part.every((word, i) => whole[i] === word);
-  // Parts stored before run-together initials were split ("JRR" for "J.R.R. Tolkien") still fit.
-  const partsFit = (words: (text: string) => string[]) => {
+  // Stored joined initials and newly split initials must both fit a saved display.
+  const fitsWords = (words: (text: string) => string[]): boolean => {
     const [named, first, middle, last] = [name, firstName, middleName, surname].map(words) as [
       string[],
       string[],
       string[],
       string[],
     ];
-    // A generational suffix ends the name, not the surname, as in `parseNameParts`,
-    // unless the stored surname has it ("King Jr.").
-    const suffixed = named.length > 2 && isSuffix(named.at(-1) ?? "") && last.at(-1) !== named.at(-1);
-    const all = suffixed ? named.slice(0, -1) : named;
-    const between = all.slice(first.length, all.length - last.length);
+    const between = named.slice(first.length, named.length - last.length);
     const fits =
       first.length > 0 &&
-      first.length + last.length <= all.length &&
-      opens(all, first) &&
-      opens([...all].reverse(), [...last].reverse()) &&
+      first.length + last.length <= named.length &&
+      opens(named, first) &&
+      opens([...named].reverse(), [...last].reverse()) &&
       opens(between, middle) &&
       (last.length > 0 || between.length === middle.length);
+    const familyOnly = first.length === 0 && middle.length === 0 && named.join(" ") === last.join(" ");
     const familyFirst =
       first.length > 0 && last.length > 0 && named.join("") === [...last, ...first, ...middle].join("");
-    return fits || familyFirst;
+    return fits || familyFirst || familyOnly;
   };
-  const cleanWords = (text: string) => cleanNamePart(text).split(/\s+/).filter(Boolean);
-  return partsFit(cleanWords) || partsFit(nameWords) ? { firstName, middleName, surname } : undefined;
+  return fitsWords(cleanWords) || fitsWords(nameWords);
 }
 
 /**
@@ -505,43 +534,11 @@ function consistentNameParts(author: Person): Pick<Person, "firstName" | "middle
  * ("Ortega y Gasset") rather than leading one. Exported so integrations that cannot run this
  * code (the Typst package) read the same list.
  */
-export const NAME_PARTICLES: readonly string[] = [
-  "van",
-  "von",
-  "de",
-  "del",
-  "della",
-  "di",
-  "da",
-  "du",
-  "le",
-  "la",
-  "den",
-  "der",
-  "ten",
-  "ter",
-  "dos",
-  "das",
-  "do",
-  "los",
-  "las",
-  "degli",
-  "dei",
-  "dalla",
-  "dal",
-  "zu",
-  "zur",
-  "af",
-  "bin",
-  "ibn",
-  "el",
-  "al",
-  "van't",
-];
+export const NAME_PARTICLES: readonly string[] = NAME_PARTS.particles;
 const PARTICLES = new Set(NAME_PARTICLES);
 
 /** Generational suffixes that end a name rather than the surname ("Martin Luther King Jr."). */
-export const NAME_SUFFIXES: readonly string[] = ["jr", "sr", "ii", "iii", "junior"];
+export const NAME_SUFFIXES: readonly string[] = NAME_PARTS.suffixes;
 
 /** A generational suffix, with or without its dot, in any case and with any accent ("Júnior"). */
 export function isSuffix(word: string): boolean {

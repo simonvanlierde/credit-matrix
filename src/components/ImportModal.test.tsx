@@ -802,6 +802,19 @@ describe("a pasted CRediT statement", () => {
 });
 
 describe("deposited DOI roles", () => {
+  it("keeps publisher name parts when confirming a DOI import", async () => {
+    const parts = { firstName: "Josiah", middleName: "Quincy Albert", surname: "Carberry Lane" };
+    vi.mocked(lookupDoiWork).mockResolvedValue({
+      ok: true,
+      title: "A paper",
+      authors: [{ name: "Josiah Quincy Albert Carberry Lane", ...parts }],
+    });
+    const { onImport } = renderModal();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: english.doiLookUp })));
+    fireEvent.click(screen.getByRole("button", { name: english.doiConfirm }));
+    expect(onImport.mock.calls[0]?.[0].authors[0]).toMatchObject(parts);
+  });
+
   it("marks and previews imported roles, and waits for confirmation", async () => {
     vi.mocked(lookupDoiWork).mockResolvedValue({
       ok: true,

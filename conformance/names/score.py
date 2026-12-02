@@ -2,9 +2,13 @@
 # requires-python = ">=3.12"
 # dependencies = ["nameparser==3.2.1"]
 # ///
-"""Score a name splitter's family names on the shared cases or on OpenAlex's gold standard.
+"""Score pasted-name splits on the shared cases or on OpenAlex's gold standard.
 
     uv run --script conformance/names/score.py [--splitter NAME|module:function] [--set shared|openalex]
+
+These paste-only scores measure splitting a display string. For the shared real-name rows, that
+string joins publisher-supplied given and family fields. Structured imports keep those parts and
+are checked separately in src/core/__tests__/shared-names.test.ts.
 
 A `module:function` splitter is any Python callable that takes a display name and returns its family name as a
 string; add its package with `uv run --with <package> --script conformance/names/score.py --splitter pkg.mod:split`.
@@ -94,7 +98,7 @@ def score_shared(split: Callable[[list[str]], list[str]], name: str) -> None:
     rows = shared_cases()
     got = split([d for _, d, _ in rows])
     missed = [(i, d, want, g) for (i, d, want), g in zip(rows, got, strict=True) if g != want]
-    print(f"{name}: {len(rows) - len(missed)} of {len(rows)} family names right")
+    print(f"{name} (paste-only): {len(rows) - len(missed)} of {len(rows)} family names right")
     for i, display, want, g in missed:
         print(f"  {i}: {display!r} gives {g!r}, not {want!r}")
 
@@ -172,7 +176,7 @@ def score_openalex(split: Callable[[list[str]], list[str]], name: str) -> None:
         with_particles += core(r["last"], particles=True) != core(g, particles=True)
     first = [r for r in rows if given_first_latin(r)]
     first_missed = [m for m in missed if given_first_latin(m)]
-    print(f"{name}: family names right, leading particles aside")
+    print(f"{name} (paste-only): family names right, leading particles aside")
     print(f"  given name first, no title or comma: {share(first_missed, first)}")
     print(f"    missed: {dict(Counter(m['kind'] for m in first_missed).most_common())}")
     print(f"  all Latin-script rows: {share(missed, rows)} ({1 - with_particles / len(rows):.1%} with particles)")

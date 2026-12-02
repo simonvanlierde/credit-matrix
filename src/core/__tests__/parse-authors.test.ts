@@ -364,10 +364,8 @@ describe("deduplicateAuthorInitials", () => {
   });
 
   it("terminates when the counter suffix collides with an existing label", () => {
-    // Raw name-part overrides (as XML import passes) can yield a digit initial
-    // ("J" + "2nd" → "J2"), which the counter fallback then has to step past.
-    const authors = [createAuthor("J 2nd", { firstName: "J", surname: "2nd" }), createAuthor("J"), createAuthor("J")];
-    expect(authors[0]?.initials).toBe("J2");
+    // An imported label can already occupy the counter fallback's next value.
+    const authors = [{ ...createAuthor("Josiah Carberry"), initials: "J2" }, createAuthor("J"), createAuthor("J")];
 
     const initials = deduplicateAuthorInitials(authors).map((a) => a.initials);
     expect(new Set(initials).size).toBe(3);
@@ -590,6 +588,49 @@ describe("normalizeRoster name parts", () => {
     return row && { firstName: row.firstName, middleName: row.middleName, surname: row.surname };
   };
 
+  it.each(["Josiah Jr. ", " Josiah Jr. ", "Josiah Jr.\t", "Josiah  Jr."])(
+    "retains given-only parts after a whitespace edit to %j",
+    (name) => {
+      const author = createAuthor("Josiah Jr.", { firstName: "Josiah", middleName: "", surname: "" });
+      expect(rebuilt({ ...author, name })).toEqual({ firstName: "Josiah", middleName: "", surname: "" });
+    },
+  );
+
+  it.each([
+    { surname: "Josiah  Quincy", expected: { firstName: "Josiah", middleName: "Quincy", surname: "Carberry" } },
+    { surname: "Josiah . Quincy", expected: { firstName: "Carberry", middleName: "Jr", surname: "Quincy" } },
+  ])("re-parses inverted stale parts when punctuation or spacing separates %s", ({ surname, expected }) => {
+    expect(
+      rebuilt(
+        createAuthor(`Carberry Jr., ${surname}`, {
+          firstName: "Carberry",
+          middleName: "Jr",
+          surname,
+        }),
+      ),
+    ).toEqual(expected);
+  });
+
+  it("keeps given-only parts around a comma-form suffix", () => {
+    expect(
+      rebuilt(
+        createAuthor("Josiah Jr., Quincy", {
+          firstName: "Josiah",
+          middleName: "Quincy",
+          surname: "",
+        }),
+      ),
+    ).toEqual({ firstName: "Josiah", middleName: "Quincy", surname: "" });
+  });
+
+  it("re-parses empty stored parts for a one-word suffix name", () => {
+    expect(rebuilt(createAuthor("Jr", { firstName: "", middleName: "", surname: "" }))).toEqual({
+      firstName: "Jr",
+      middleName: "",
+      surname: "",
+    });
+  });
+
   it("keeps a structured multi-word surname with more given names than the middle name holds", () => {
     const ana = createAuthor("Ana María José García López", {
       firstName: "Ana",
@@ -609,7 +650,8 @@ describe("normalizeRoster name parts", () => {
     });
     expect(parts("Martin Luther King Jr.", "Martin", "Luther", "King Jr.")).toMatchObject({ surname: "King Jr." });
     expect(parts("Ann B Jr", "Ann", "B", "Jr")).toMatchObject({ surname: "Jr" });
-    expect(parts("Ann Jr", "Ann", "", "")).toMatchObject({ surname: "Jr" });
+    expect(parts("Ann Jr", "Ann", "", "")).toMatchObject({ surname: "" });
+    expect(parseNameParts("Ann Jr")).toMatchObject({ surname: "Jr" });
   });
 
   it("re-parses a renamed row whose surname no longer ends the name", () => {
@@ -644,6 +686,14 @@ describe("normalizeRoster name parts", () => {
       middleName: "Ann",
       surname: "Hopper",
     });
+  });
+
+  it.each([
+    { name: "Carberry Lane", expected: { firstName: "Carberry", middleName: "", surname: "Lane" } },
+    { name: "Carberry Lane Quincy", expected: { firstName: "Carberry", middleName: "Lane", surname: "Quincy" } },
+  ])("re-parses a stale middle name without a first name in $name", ({ name, expected }) => {
+    const stored = { ...createAuthor(name), firstName: "", middleName: "Quincy", surname: "Carberry Lane" };
+    expect(rebuilt(stored)).toEqual(expected);
   });
 
   it("fills in the roles a stored row is missing", () => {

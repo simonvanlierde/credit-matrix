@@ -63,15 +63,21 @@ random articles per OpenAlex domain, so one team's names don't repeat. The other
 the random draw rarely holds: up to 100 names each with an eastern `name_style`, a `prefix`, a `suffix`
 or `alternatives`. Only the random rows measure a miss rate.
 
-CRediT Matrix's parser misses 30 of the 2,000 random family names (1.5%), and a test lists them by id.
-Most are compound family names not led by a particle, which no splitter can tell from the display
-string. The others come from the markup: a middle initial or a suffix in the family name, or a particle
-in the given name.
+The paste-only score joins the publisher's given and family fields, then splits that display string.
+The parser misses 30 of the 2,000 random family names (1.5%). A test lists the misses by id.
+Compound family names without a particle can be ambiguous in the display string. The markup also
+includes middle initials or suffixes in the family name, and particles in the given name.
 
-`score.py` scores a splitter on the same rows (`uv run --script conformance/names/score.py`, or
+Structured imports keep the supplied name parts. A separate test checks that the JATS reader and
+a roster rebuild preserve every family name in the real-name corpus. JATS, CFF/CodeMeta, ORCID and
+Crossref keep the source fields. CSV imports also read `First name` and `Surname` columns, plus an
+optional `Middle name`, beside the required `Name` column. A row with empty parts or incomplete
+headers uses the pasted-name splitter.
+
+`score.py` scores a splitter on the same paste-only rows (`uv run --script conformance/names/score.py`, or
 `--splitter credit-matrix` for this parser, which needs Node, or `--splitter module:function` for any Python
-callable from a display name to a family name). python-nameparser 3.2.1 gets 1,980 of the 2,011 rows
-right and this parser 1,981; 29 of nameparser's 31 misses are this parser's too.
+callable from a display name to a family name). On the 2,017 rows, CRediT Matrix gets 1,987 family
+names right and python-nameparser 3.2.1 gets 1,984. The output labels these scores `paste-only`.
 
 ## OpenAlex gold standard
 
@@ -89,21 +95,19 @@ keeps it), so the headline compares without leading particles and a second figur
 suffix from both sides and the made-up credential rows (`author_id` starting `cred-`). It writes the misses
 to `.cache/openalex-<splitter>-misses.jsonl`.
 
-On the 12,628 names written given name first in Latin script, with no title or comma, this parser gets 93.3%
-of family names right and nameparser 93.5%; on all 14,207 Latin-script rows, 92.0% and 92.6%. Most misses
-are compound family names without a particle (`Ortiz Bravo`) and names written family name first (`Qiu
-Lan`), which the string cannot decide. Most of the remaining gap to nameparser is inverted names with a
-two-word family name (`García López, Ana`), which this parser reads as two people unless the family name is
-one word, so that `Curie, Marie` and `Marie Curie, Grace Hopper` stay apart.
+On the 12,628 Latin-script names written given name first, with no title or comma, CRediT Matrix
+gets 93.2% of family names right and nameparser gets 93.5%. On all 14,207 Latin-script rows, the
+scores are 91.9% and 92.6%. Misses include compound family names without a particle and names
+whose order the string cannot decide.
 
 `openalex-gold-checked.json` holds 50 misses drawn at random (seed 20261201) and checked by hand against
 the author's ORCID record and OpenAlex's other spellings of the name, by OpenAlex author and work id. The
 gold was right on 39 and wrong on none; the other 11 are one-word names, organisations, or an order the
-string and the records cannot settle. 17 of the 39 are names in another script, 8 of which this parser
-had right. The script reports the same counts, and how many of the gold-right rows the splitter now gets.
+string and the records cannot settle. 17 of the 39 are names in another script. The script reports
+the same counts, and how many of the gold-right rows the splitter now gets.
 
-Trailing initials (`Okafor JA`) are not read as family name first: on this set it would fix about 30
-names and break about 25, since `Wen LU` and South Indian names such as `Kavya R` look the same.
+Reading trailing initials (`Okafor JA`) as family name first fixed about 30 names and broke about
+25 in the initial check. `Wen LU` and South Indian names such as `Kavya R` can look the same.
 
 Do not copy the file or its rows into this repository: its labels are noisy and lowercase, so they cannot
 test case or diacritics. Hand-check a miss against how the person writes their name before it becomes a

@@ -613,6 +613,9 @@ export function ImportModal({
       try {
         return [
           createAuthor(author.name, {
+            firstName: author.firstName,
+            middleName: author.middleName,
+            surname: author.surname,
             ...(author.orcid ? { orcid: author.orcid } : {}),
             contributions: (author.roles ?? []).map((role) => ({ role, score: 100 })),
           }),

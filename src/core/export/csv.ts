@@ -234,6 +234,7 @@ export function fromCsv(csv: string): Contributor[] {
     throw new Error('CSV must include a "Name" column.');
   }
 
+  const partIndexes = ["First name", "Middle name", "Surname"].map((header) => headers.indexOf(headerKey(header)));
   const orcidIndex = headers.indexOf(headerKey(ORCID_HEADER));
   const typeIndex = headers.indexOf(headerKey(TYPE_HEADER));
   // Absent in a CSV written before these columns existed; `indexOf` returns -1
@@ -282,7 +283,11 @@ export function fromCsv(csv: string): Contributor[] {
       });
     }
 
+    const [firstName = "", middleName = "", surname = ""] = partIndexes.map((index) => cells[index] ?? "");
     return tryCreateAuthor(name, {
+      ...(partIndexes[0] !== -1 && partIndexes[2] !== -1 && (firstName || middleName || surname)
+        ? { firstName, middleName, surname }
+        : {}),
       orcid: orcid && isValidOrcid(orcid) ? orcid : undefined,
       contributorType,
       contributions,

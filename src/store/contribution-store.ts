@@ -279,7 +279,11 @@ interface ContributionState {
   /** Re-insert a removed contributor. False when the cap or a duplicate id refuses it. */
   restoreAuthor: (author: Contributor, index: number) => boolean;
   moveAuthor: (fromIndex: number, toIndex: number) => void;
-  updateAuthorName: (authorId: string, name: string) => boolean;
+  updateAuthorName: (
+    authorId: string,
+    name: string,
+    parts?: Pick<Person, "firstName" | "middleName" | "surname">,
+  ) => boolean;
   updateAuthorOrcid: (authorId: string, orcid: string) => void;
   setAuthorType: (authorId: string, contributorType: Contributor["contributorType"]) => void;
   /** Toggle one of the two markers that sit outside the CRediT taxonomy. */
@@ -1462,7 +1466,7 @@ export const useContributionStore = create<ContributionState>()(
           state.authors = normalizeRoster(state.authors);
         }),
 
-      updateAuthorName: (authorId, name) => {
+      updateAuthorName: (authorId, name, parts) => {
         let updated = false;
         set((state) => {
           if (claimRefuses(state, authorId)) return;
@@ -1480,6 +1484,7 @@ export const useContributionStore = create<ContributionState>()(
                   contributions: currentAuthor.contributions,
                   equalContribution: currentAuthor.equalContribution,
                   corresponding: currentAuthor.corresponding,
+                  ...parts,
                 });
           } catch {
             return;

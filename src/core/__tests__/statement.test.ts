@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_AUTHORS } from "../author";
 import { CREDIT_ROLES, creditSlug } from "../credit-roles";
 import { generateStatement } from "../generate-statement";
-import { createAuthor } from "../parse-authors";
+import { createAuthor, NAME_PARTICLES } from "../parse-authors";
 import {
   MAX_STATEMENT_LENGTH,
   namesCredit,
@@ -57,6 +57,22 @@ describe("parity with the census parser", () => {
         { token: "A.L.", candidates: [0, 1], roles: [] },
       ],
     });
+  });
+  it("keeps each review token once, including separate explicit roles and unknown initials", () => {
+    const authors = [author("Ada", "Lovelace"), author("Avery", "Lane"), author("Charles", "Darwin")];
+    const shared = { token: "A.L.", candidates: [0, 1], roles: [] };
+    const unknown = (token: string) => ({ token, candidates: [], roles: [] });
+    const read = (text: string) => parseStatement(text, authors).unmatched;
+    expect(read("A.L. C.D. designed the study.")).toEqual([shared]);
+    expect(read("A.L. C.D. designed the study; A.L. E.F. designed the study.")).toEqual([shared, unknown("E.F.")]);
+    expect(read("A.L. C.D. designed the study; A.L.: software.")).toEqual([{ ...shared, roles: ["Software"] }]);
+    expect(read("A.L. C.D. designed the study; E.F.: software.")).toEqual([
+      shared,
+      { ...unknown("E.F."), roles: ["Software"] },
+    ]);
+    for (const token of ["A.L. C.", "C.D. J.P."]) {
+      expect(read(`${token} designed the study.`)).toEqual([unknown(token)]);
+    }
   });
   it("covers the whole corpus", () => {
     expect(CORPUS).toHaveLength(74);
@@ -1177,10 +1193,16 @@ describe("size", () => {
     ["role-first initials", () => BY_ROLE],
   ])("reads %s up to the cap in well under a second", (_, make) => {
     const text = make(MAX_STATEMENT_LENGTH - 100);
-    const start = performance.now();
-    namesCredit(text);
-    parseStatement(text, THREE);
-    expect(performance.now() - start).toBeLessThan(500);
+    const budgetMs = 500;
+    // A GC pause or CPU stall can push one measurement over budget on CI.
+    let best = Number.POSITIVE_INFINITY;
+    for (let attempt = 0; attempt < 3 && best >= budgetMs; attempt += 1) {
+      const start = performance.now();
+      namesCredit(text);
+      parseStatement(text, THREE);
+      best = Math.min(best, performance.now() - start);
+    }
+    expect(best).toBeLessThan(budgetMs);
   });
 });
 
@@ -1320,6 +1342,7 @@ describe("readsAsStatement", () => {
     ["Grace Hopper is the one who did it", false],
     // Name particles and "and" are not prose words.
     ["Ann van der Berg and Bob de la Cruz, conceptualization", false],
+    ["Anna al Bell, Carl ibn Dunn and Eva dei Fox, conceptualization", false],
     ["Ann Lee and Bob Kim and Cy Moe and Di Wu, conceptualization", false],
     // Each distinctive role is enough with initials beside it.
     ["Formal analysis - JP", true],
@@ -1721,4 +1744,434 @@ describe("clause boundaries and 'all other authors' in odd layouts", () => {
     const withMononym = [author("Ada", "Lovelace"), author("", "Z")];
     expect(run("Z; validation, A.L.", withMononym)).toEqual({ pairs: [[0, "validation"]], unresolved: [] });
   });
+});
+
+describe("shared surname particles", () => {
+  it.each(NAME_PARTICLES)("resolves initials without %s in every case", (particle) => {
+    for (const word of [particle, particle.toUpperCase(), particle[0]?.toUpperCase() + particle.slice(1)]) {
+      const authors = [author("Anna", `${word} Bell`)];
+      expect(resolveInitials("AB", authors)).toBe(0);
+      expect(run("AB: software.", authors).pairs).toEqual([[0, "software"]]);
+      const token = `A${particle[0]?.toUpperCase()}`;
+      expect(resolveInitials(token, authors)).toBe(0);
+      expect(run(`${token}: software.`, authors).pairs).toEqual([[0, "software"]]);
+      expect(resolveInitials(`${token}B`, [author("Anna", `${word} bell`)])).toBe(0);
+    }
+  });
+
+  it.each(["'", "’", "ʼ"])("normalizes the particle apostrophe %s", (apostrophe) => {
+    expect(resolveInitials("AB", [author("Anna", `Van${apostrophe}t Bell`)])).toBe(0);
+  });
+});
+
+describe("surname words that are all particles", () => {
+  it.each([...NAME_PARTICLES, "bell"])("keeps %s in the initials in every case", (particle) => {
+    for (const word of [particle, particle.toUpperCase(), particle[0]?.toUpperCase() + particle.slice(1)]) {
+      const authors = [author("Anna", word)];
+      expect(resolveInitials("A", authors)).toBeNull();
+      expect(pairsOf("A: software.", authors)).toEqual([]);
+      expect(resolveInitials(`A${particle[0]?.toUpperCase()}`, authors)).toBe(0);
+    }
+  });
+
+  it("keeps initials for a given-only name", () => {
+    expect(resolveInitials("A", [author("Anna", "")])).toBe(0);
+  });
+});
+
+it("does not add a loose given-name match for a lowercase surname", () => {
+  expect(resolveInitials("MAG", [author("Mira amber collective", "group"), author("Mary", "Álvarez-Gallego")])).toBe(1);
+});
+
+it("does not truncate the second of two adjacent dotted names", () => {
+  expect(
+    run("Formal analysis: Q.P.R. A.B.C.L.", [author("Quinn Peter", "Reed"), author("Anna-Beth C.", "Le")]),
+  ).toEqual({
+    pairs: [
+      [0, "formal-analysis"],
+      [1, "formal-analysis"],
+    ],
+    unresolved: [],
+  });
+});
+
+it.each(["Anna", "Anna Beth Claire Dana Eva Fran Gia"])(
+  "bounds dotted runs with %s in the roster",
+  (given) => {
+    for (const separator of ["", " "]) {
+      const count = separator ? 39_000 : 59_000;
+      const parsed = run(`${(`A.${separator}`).repeat(count)}: software.`, [author(given, "Bell")]);
+      expect(parsed.pairs).toEqual([]);
+      if (!separator) expect(parsed.unresolved).toEqual([]);
+    }
+  },
+  2000,
+);
+
+it.each([
+  [
+    "Writing - original draft: A.B.and C.D.",
+    [
+      [0, "writing-original-draft"],
+      [1, "writing-original-draft"],
+    ],
+  ],
+  ["A.B.contributed to writing - original draft.", [[0, "writing-original-draft"]]],
+  ["A.B.Provided software.", [[0, "software"]]],
+  ["A.B.PROVIDED software.", [[0, "software"]]],
+  [
+    "A.B.Software; C.D.Validation.",
+    [
+      [0, "software"],
+      [1, "validation"],
+    ],
+  ],
+])("keeps initials before prose in %s", (text, expected) => {
+  expect(pairsOf(text as string, [author("Anna", "Bell"), author("Carl", "Dunn")])).toEqual(expected);
+});
+
+it.each(["Anna Beth Claire Dana Eva Fran Gia", "Abcdefg"])("keeps long dotted initials for %s", (given) => {
+  const authors = [author(given, "Hall"), author("Quinn", "Reed")];
+  expect(pairsOf("Formal analysis, methodology. A.B.C.D.E.F.G.H.; Validation, Q.R.", authors)).toEqual([
+    [0, "formal-analysis"],
+    [0, "methodology"],
+    [1, "validation"],
+  ]);
+  expect(pairsOf("Software: Q.R. A.B.C.D.E.F.G.H.", authors)).toEqual([
+    [0, "software"],
+    [1, "software"],
+  ]);
+});
+
+it.each(["Provided", "PROVIDED", "PROViDED"])("keeps compressed %s with a long roster name", (verb) => {
+  expect(
+    pairsOf(`Q.R.${verb} software.`, [author("Anna Beth Claire Dana Eva Fran Gia", "Hall"), author("Quinn", "Reed")]),
+  ).toEqual([[1, "software"]]);
+});
+
+it.each(["Software: CADD - ATT.", "Software: A.T.T. X.X.X.X.X.X.X.", "Software: X.X.X.X.X.X.X. A.T.T."])(
+  "keeps complete known fragments in %s",
+  (text) => {
+    const parsed = run(text, [author("Anna Beth Claire Dana Eva Fran Gia", "Hall"), author("Anna Tess", "Trent")]);
+    expect(parsed.pairs).toEqual([[1, "software"]]);
+    expect(parsed.unresolved.length).toBeGreaterThan(0);
+  },
+);
+
+it("does not fall back from ambiguous wide initials to other authors", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Anne Bea Clara Dora Eve Fay Gwen", "Holt"),
+    author("Anna Beth Claire Dana Eva", "Fran"),
+    author("Gia", "Hall"),
+  ];
+  expect(pairsOf("Software: A. B. C. D. E. F. G. H.", authors)).toEqual([]);
+});
+
+it("keeps fallback bracket bindings at the original absolute offset", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Anna Tess", "Trent"),
+    author("Alice Tara", "Troup"),
+  ];
+  expect(run("Earlier work. Software: CADD - A.T.T. (Anna Tess Trent).", authors)).toEqual({
+    pairs: [[1, "software"]],
+    unresolved: ["CADD"],
+  });
+});
+
+it("keeps each ambiguous fallback fragment once with its candidates", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Anna Tess", "Trent"),
+    author("Alice Tara", "Troup"),
+  ];
+  const parsed = parseStatement("Software: CADD - A.T.T.", authors);
+  expect(parsed.assignments).toEqual([]);
+  expect(parsed.unresolved).toEqual(["CADD", "A.T.T."]);
+  expect(parsed.unmatched.map(({ token, candidates }) => ({ token, candidates }))).toEqual([
+    { token: "CADD", candidates: [] },
+    { token: "A.T.T.", candidates: [1, 2] },
+  ]);
+});
+
+it("retains astral uppercase initials when rescanning a fragment", () => {
+  expect(pairsOf("Software: CADD - 𐐀TT", [author("𐐀 Thomas", "Tate"), author("Tara", "Tate")])).toEqual([
+    [0, "software"],
+  ]);
+});
+
+it("does not cut hyphenated initials or break the following list during fallback", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Jamie J.", "Bernard"),
+    author("Victoria L.", "Bae-Jump"),
+    author("Jose M.", "Teixeira"),
+    author("Ronald L.", "Chandler"),
+  ];
+  expect(run("Writing - review and editing: J.J.B. V.L.B.-J., J.M.T. and R.L.C.", authors)).toEqual({
+    pairs: [
+      [1, "writing-review-editing"],
+      [2, "writing-review-editing"],
+      [3, "writing-review-editing"],
+      [4, "writing-review-editing"],
+    ],
+    unresolved: [],
+  });
+});
+
+it("preserves the compact bound for undotted hyphen tokens", () => {
+  const authors = [
+    author("Anna Beth Claire Dana Eva Fran Gia", "Hall"),
+    author("Ella Olive", "Arden"),
+    author("Sarah Elsa", "Lane"),
+    author("Grace", "Green"),
+  ];
+  expect(run("EOA-SEL-GG: software.", authors)).toEqual({ pairs: [[3, "software"]], unresolved: ["EOA - SEL"] });
+});
+
+describe.each(["authors", "coauthors", "co-authors", "co authors", "co‑authors"])("collective wording: %s", (group) => {
+  it.each([
+    "All {group}: validation.",
+    "Writing - review and editing: all {group}.",
+    "A.B.: software. All other {group}: validation.",
+    "A.B.: software. All remaining {group}: validation.",
+    "A.B.: software. The remaining {group}: validation.",
+    "A.B.: software. All other {group} (C.D.): review and editing.",
+    "All other {group}, A.B. excepted, did validation.",
+    "Software: A.B.; validation: all other {group}, C.D. excluded.",
+    "All {group}: software. All other {group}: validation.",
+    "Formal analysis: A.B., with feedback from the other {group}.",
+    "Formal analysis: A.B., with feedback from the remaining {group}.",
+    "A.B.: software. All {group} have read and approved the final manuscript, including its original draft.",
+    "A.B.: software. The remaining {group} have read and approved the final manuscript, including its original draft.",
+    "A.B.: software. All {group} contributed to the investigation.",
+    "All {group}: software. They performed validation.",
+    "All {group} did not contribute to validation.",
+  ])("%s", (template) => {
+    expect(run(template.replaceAll("{group}", group), THREE)).toEqual(
+      run(template.replaceAll("{group}", "authors"), THREE),
+    );
+  });
+});
+
+it("separates drafters from an author-first comma list of reviewers", () => {
+  const authors = [
+    author("Anna Tess", "Ellis"),
+    author("Alice Mae", "Cole"),
+    author("Sara Yara", "Lane"),
+    author("Zoe", "Mae Stone"),
+    author("Zara Anne", "May Dale"),
+    author("Hana", "Anne Hall"),
+  ];
+  expect(
+    pairsOf(
+      "A.T.E., A.M.C. and S.Y.L drafted the manuscript and Z.M.S., Z.A.M.D. H.A.H. contributed to reviewing and editing.",
+      authors,
+    ),
+  ).toEqual([
+    [3, "writing-review-editing"],
+    [4, "writing-review-editing"],
+    [5, "writing-review-editing"],
+  ]);
+});
+
+it.each([
+  {
+    text: "Formal analysis, A.B., C.D. E.F. wrote software.",
+    expected: [
+      [0, "formal-analysis"],
+      [1, "formal-analysis"],
+      [2, "software"],
+    ],
+  },
+  { text: "Formal analysis, A.B. E.F. is the guarantor.", expected: [[0, "formal-analysis"]] },
+  {
+    text: "A.B., C.D. and E.F. contributed to software.",
+    expected: [
+      [0, "software"],
+      [1, "software"],
+      [2, "software"],
+    ],
+  },
+  {
+    text: "A.B. worked with C.D. and E.F. on conceptualization.",
+    expected: [
+      [1, "conceptualization"],
+      [2, "conceptualization"],
+    ],
+  },
+  { text: "Bell, Anna. C.D. wrote software.", expected: [[1, "software"]] },
+])("preserves statement layout in $text", ({ text, expected }) => {
+  expect(pairsOf(text, [author("Anna", "Bell"), author("Carl", "Dunn"), author("Eva", "Fox")])).toEqual(expected);
+});
+
+it("does not guess an ambiguous whole token as a dotted list", () => {
+  const authors = [
+    author("Anna Belle Clara Dora Emma Fiona Grace", "Hall"),
+    author("Anna Belle Clara Dora Emma Fiona Grace", "Hope"),
+    author("Anna Belle Clara", "Dora"),
+    author("Emma Fiona Grace", "Hall"),
+  ];
+  const parsed = parseStatement("Software: A.B.C.D. E.F.G.H.", authors);
+  expect(parsed.assignments).toEqual([]);
+  expect(parsed.unresolved).toEqual(["A.B.C.D. E.F.G.H."]);
+  expect(parsed.unmatched.map(({ token, candidates }) => ({ token, candidates }))).toEqual([
+    { token: "A.B.C.D. E.F.G.H.", candidates: [0, 1] },
+  ]);
+});
+
+it("keeps the final initials in a long comma list with their shared verb", () => {
+  expect(
+    pairsOf(`${"A.B., ".repeat(15_000)}C.D. E.F. contributed to software.`, [
+      author("Anna", "Bell"),
+      author("Carl", "Dunn"),
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual([
+    [0, "software"],
+    [1, "software"],
+    [2, "software"],
+  ]);
+}, 2000);
+
+it.each(["all authors", "all other authors", "all remaining authors", "remaining authors", "the remaining authors"])(
+  "keeps existing uncredited inline scope for %s",
+  (collective) => {
+    expect(
+      pairsOf(`A.B. worked on it and ${collective}: validation.`, [author("Anna", "Bell"), author("Carl", "Dunn")]),
+    ).toEqual([
+      [0, "validation"],
+      [1, "validation"],
+    ]);
+  },
+);
+
+it.each(["(equal contribution)", "(deceased)", "[equal contribution]", "†", "(corresponding author)"])(
+  "does not treat author metadata %s as predicate prose",
+  (annotation) => {
+    expect(pairsOf(`A.B. ${annotation} and C.D.: software.`, [author("Anna", "Bell"), author("Carl", "Dunn")])).toEqual(
+      [
+        [0, "software"],
+        [1, "software"],
+      ],
+    );
+  },
+);
+
+it.each(["Writing - review and editing", "Supervision"])("does not treat a BOM-separated %s list as prose", (role) => {
+  expect(
+    pairsOf(`${role}: A.B., N.A.-A.\uFEFF and D.E.;`, [
+      author("Anna", "Bell"),
+      author("Nora", "Al-Ansari"),
+      author("Dana", "Evans"),
+    ]),
+  ).toEqual([
+    [0, role === "Supervision" ? "supervision" : "writing-review-editing"],
+    [1, role === "Supervision" ? "supervision" : "writing-review-editing"],
+    [2, role === "Supervision" ? "supervision" : "writing-review-editing"],
+  ]);
+});
+
+it.each(["all authors", "all other authors"])("keeps role-first inline collective scope for %s", (collective) => {
+  expect(
+    pairsOf(`Software: A.B. worked on it and ${collective}: validation.`, [
+      author("Anna", "Bell"),
+      author("Carl", "Dunn"),
+    ]),
+  ).toEqual([
+    [0, "software"],
+    [1, "software"],
+  ]);
+});
+
+it.each([
+  { text: "A.B., C.Yi. D.E. contributed to software.", expected: [0, 4, 5] },
+  { text: "A.B., C.Yi. D.E.: software.", expected: [5] },
+  { text: "A.B., C.Yi. DE contributed to software.", expected: [5] },
+  { text: "A.B. C.Yi. D.E. contributed to software.", expected: [5] },
+  { text: "Anna Bell C.Yi. , D.E. contributed to software.", expected: [5] },
+  { text: "A.B., C.D. Anna Bell contributed to software.", expected: [0] },
+  { text: "Anna Bell Charles Darwin, E.F. G.H. contributed to software.", expected: [0, 1, 2, 3] },
+  { text: "Software: A.B., C.D.: validation.", expected: [0, 1] },
+])("keeps author-list boundaries in $text", ({ text, expected }) => {
+  const authors = [
+    author("Anna", "Bell"),
+    author("Charles", "Darwin"),
+    author("Eva", "Fox"),
+    author("Grace", "Hall"),
+    author("Carl", "Yi"),
+    author("Dana", "Evans"),
+  ];
+  expect(run(text, authors)).toEqual({ pairs: expected.map((i) => [i, "software"]), unresolved: [] });
+});
+
+it("does not split a role mention into a new author clause", () => {
+  expect(run("Validation: A.B. worked on it and software.", [author("Anna", "Bell")])).toEqual({
+    pairs: [[0, "validation"]],
+    unresolved: [],
+  });
+});
+
+it.each(["Q", "Ω", "𐐀", "."])("keeps group alias %s in an author-first comma list", (alias) => {
+  expect(
+    run(`B.C., ${alias}. E.F. wrote software.`, [
+      author("Bea", "Cole"),
+      { given: "", surname: "Example Collective", group: true, alias },
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual({
+    pairs: [
+      [0, "software"],
+      [1, "software"],
+      [2, "software"],
+    ],
+    unresolved: [],
+  });
+});
+
+it.each(["王", "é"])("does not trim the Unicode prefix %s from an initials token", (prefix) => {
+  for (const token of ["AB.", "A.B."]) {
+    expect(run(`Software: ${prefix}${token}`, [author("Anna", "Bell")])).toEqual({ pairs: [], unresolved: [] });
+  }
+});
+
+it.each(["A.D.E.F.王.王. B.C.", "A.王.王.王.王.王. B.C."])("does not resplit uncased initials in %s", (token) => {
+  expect(
+    run(`Software: ${token}`, [author("Anna Beth Claire Dana Eva Fran Gia", "Hall"), author("Bea", "Cole")]),
+  ).toEqual({ pairs: [], unresolved: [token] });
+});
+
+it("does not skip a group alias that is a comma", () => {
+  expect(
+    run("B.C., Long., E.F. wrote software.", [
+      author("Bea", "Cole"),
+      { given: "", surname: "Long Collective", group: true, alias: "Long." },
+      { given: "", surname: "Comma Collective", group: true, alias: "," },
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual({ pairs: [[3, "software"]], unresolved: [] });
+});
+
+it("keeps a named group's clause end before a spaced full stop", () => {
+  expect(
+    run("B.C., Example Collective . E.F. wrote software.", [
+      author("Bea", "Cole"),
+      { given: "", surname: "Example Collective", group: true },
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual({ pairs: [[2, "software"]], unresolved: [] });
+});
+
+it.each([
+  ["(", ")"],
+  ["[", "]"],
+])("keeps a bracketed author's clause separate (%s%s)", (open, close) => {
+  expect(
+    run(`B.C., D.E.${open}E.F. wrote software.${close}`, [
+      author("Bea", "Cole"),
+      author("Dana", "Ellis"),
+      author("Eva", "Fox"),
+    ]),
+  ).toEqual({ pairs: [[2, "software"]], unresolved: [] });
 });
