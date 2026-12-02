@@ -216,7 +216,7 @@ dataset to `data/export/<snapshot>/`:
   records the cache's oldest fetch date, request count and SHA-256 (`openalex_roles_*`).
 - `articles.parquet` has a `reader` column (`text`, `tags`, `rules`, `encoder` or null) saying who read an
   article's roles.
-- `statements.parquet`: the verbatim statement text of CC BY and CC0 articles only, each with its
+- `statements.parquet`: the statement text (markup removed, per-author notes joined) of CC BY and CC0 articles only, each with its
   source licence and style. The text names authors as the source does.
 - `meta.json`: dataset and file-schema versions, export date, code commit and hashes, whether the
   run was complete, counts, licences per file, and the pins from `meta`.

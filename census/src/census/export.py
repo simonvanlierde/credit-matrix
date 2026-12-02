@@ -46,8 +46,8 @@ Per-author CRediT roles read from open-access articles by the CRediT census
 meta.json.
 
 The role tables (articles, assignments) hold no author names; PMCID and DOI lead to them at the
-source. statements.parquet is the verbatim statement text of CC BY and CC0 articles and names
-authors as the source does.
+source. statements.parquet holds the statement text of CC BY and CC0 articles, adapted as described
+under its heading, and names authors as the source does.
 
 Bare ORCIDs are personal data under the GDPR. They are published from public scholarly metadata for
 research on contribution practices. To have an ORCID removed, open an issue at
@@ -134,7 +134,12 @@ has the same roles in both.
 ## statements.parquet (LicenseRef-CC-BY-CC0-as-published)
 
 The contribution text of articles under CC BY or CC0 only. Each row keeps its source licence;
-cite the article by its PMCID.
+cite the article by its PMCID. https://europepmc.org/article/PMC/<pmcid> leads to the article, its
+authors and its copyright notice.
+
+The text is modified from the article: markup is removed, whitespace collapsed, broken character
+encodings repaired and Unicode normalised to NFC. For `contrib_text` rows, which have no single
+statement, the per-author notes are joined in author order as `1: ...; 2: ...`.
 `LicenseRef-CC-BY-CC0-as-published` means the per-row licence is CC BY (all versions and ports,
 as published) or CC0. The `license` column identifies the terms for that row; the collection
 does not replace them with a single licence.
@@ -144,7 +149,7 @@ does not replace them with a single licence.
 | pmcid | string | PubMed Central ID |
 | license | string | the raw licence URL or text from the article |
 | style | string | the article's style, see below |
-| statement | string | the statement as printed, see below |
+| statement | string | the statement as extracted, see above and below |
 
 Roles were read from this text by the `reader` of the article's row in articles.parquet: `rules` for
 `contrib_text`, `encoder` for `statement_text` and for `none` with a statement, and `text` for a
