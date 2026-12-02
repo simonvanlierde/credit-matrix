@@ -739,7 +739,9 @@ describe("deduplicateAuthorInitials at the size limit", () => {
 
 describe("isSuffix", () => {
   it("takes each generational suffix, with or without a final dot, and nothing else", () => {
-    for (const word of ["Jr", "jr.", "Sr", "SR.", "II", "iii", "Junior", "Júnior"]) expect(isSuffix(word)).toBe(true);
-    for (const word of ["J.r", "", "IV", "Juniors"]) expect(isSuffix(word)).toBe(false);
+    for (const word of ["Jr", "jr.", "Sr", "SR.", "II", "iii", "IV", "Junior", "Júnior"])
+      expect(isSuffix(word)).toBe(true);
+    // "V" stays out: a lone V is more often an initial than a fifth generation.
+    for (const word of ["J.r", "", "V", "Juniors"]) expect(isSuffix(word)).toBe(false);
   });
 });
