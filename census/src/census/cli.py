@@ -580,8 +580,8 @@ def cmd_model_compare(args: argparse.Namespace) -> None:
         raise Failure(f"no parts in {parts}; write them with `census model predict --corpus --name {args.name}`")
     with store.connect(_db(args), read_only=True) as con:
         con.begin()
-        checked = encoder.checked_corpus_parts(con, parts, _run_dir(args), args.limit)
-        tables = modelset.compare(con, checked)
+        with encoder.checked_corpus_parts(con, parts, _run_dir(args), args.limit) as checked:
+            tables = modelset.compare(con, checked)
     (parts.parent / f"{parts.name}-comparison.json").write_text(json.dumps(tables, indent=1) + "\n", encoding="utf-8")
     lines = []
     for title, rows in tables.items():

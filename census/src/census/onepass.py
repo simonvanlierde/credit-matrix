@@ -150,7 +150,7 @@ def _probabilities(torch: Any, model: Any, encoded: Encoded, batch_size: int, de
     model.eval()
     with (
         torch.inference_mode(),
-        torch.autocast(device, dtype=torch.bfloat16, enabled=torch.device(device).type == "cuda"),
+        torch.autocast(device, dtype=torch.bfloat16, enabled=encoder.autocast_bfloat16(device)),
     ):
         for batch in encoder._batches(lengths, batch_size, None):
             inputs = _tensors(torch, encoded, batch, device)

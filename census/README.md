@@ -172,7 +172,9 @@ chosen reading were right about equally often.
 - `assignments`: one row per author and role: PMCID, author position, role slug. Tags for tagged
   styles, the rule parser's pairs otherwise.
 - `encoder_assignments` (after `census model apply`): the encoder's pairs for free-text statements;
-  an article it found no role in has one row with a null position and role.
+  an article it found no role in has one row with a null position and role. Replacing an article
+  drops its encoder rows if its statement, ordered byline or eligibility changed. The `encoder`
+  metadata names the last applied run. Check `census_articles.reader` for current coverage.
 - `openalex_assignments` (after `census openalex`): OpenAlex's CRediT roles for the articles fetched,
   mapped to author positions by byline order.
 - `journals`, `journal_keys` and the `article_fields` view (after `fields`): the field holding the
@@ -620,10 +622,11 @@ uv run census model apply --name ettin-68m-onepass-b8-s2             # make the 
 and `contrib_text`, and narrative statements, stored as style `none` with a statement), 20,000
 articles to a Parquet part (`--chunk` changes that). Each part is
 put into place only once it is complete, so a stopped run can reuse parts whose inputs still match.
-Resume with the same `--chunk`, model run and database. Each part records hashes of the reader and of
-the source statements and ordered bylines. `apply` and `compare` check those hashes against the run
-directory and the current database. Move parts from an older writer aside and rerun prediction before
-loading or comparing them. `--limit 1000` reads only the first 1,000 articles into its own directory.
+Resume with the same `--chunk`, `--device`, model run and database. Each part records inference settings
+and hashes of the model, statements and ordered bylines. `apply` and `compare` check those hashes
+against the run directory and the current database, and require matching inference settings in every part.
+Move incompatible or surplus parts aside before rerunning prediction. `--limit 1000` reads only the first
+1,000 articles into its own directory.
 
 `truncated` is true on a prediction when the encoder cut the statement to fit. JSONL prediction
 records and corpus parts keep it even when the encoder found no roles. `apply` preserves it in

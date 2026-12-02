@@ -250,7 +250,9 @@ def test_predictions_keep_truncation_even_without_a_role(tmp_path, monkeypatch):
     ]
 
 
-@pytest.mark.parametrize("changed", ["statement", "authors", "threshold", "tokenizer"])
+@pytest.mark.parametrize(
+    "changed", ["statement", "authors", "threshold", "tokenizer", "device", "batch size", "fewer articles"]
+)
 def test_corpus_resume_refuses_changed_inputs(tmp_path, monkeypatch, changed):
     run = tmp_path / "run"
     checkpoint = run / "checkpoint"
@@ -271,8 +273,11 @@ def test_corpus_resume_refuses_changed_inputs(tmp_path, monkeypatch, changed):
         article["authors"].reverse()
     elif changed == "threshold":
         (run / "best.json").write_text('{"threshold": 0.6}')
-    else:
+    elif changed == "tokenizer":
         (checkpoint / "tokenizer.json").write_text('{"other": true}')
 
-    with pytest.raises(ValueError, match="different prediction inputs"):
-        encoder.predict_corpus(run, [[article]], out, "cpu", total=1)
+    chunks = [] if changed == "fewer articles" else [[article]]
+    device = "cuda" if changed == "device" else "cpu"
+    batch_size = 1 if changed == "batch size" else 32
+    with pytest.raises(ValueError, match="move the old parts aside"):
+        encoder.predict_corpus(run, chunks, out, device, total=len(chunks), batch_size=batch_size)

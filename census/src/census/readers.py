@@ -19,7 +19,7 @@ import duckdb
 from census import store
 
 TAGGED = "'jats4r', 'plos_uri'"
-ENCODER_READS = "style IN ('statement_text', 'none') AND statement IS NOT NULL"
+ENCODER_READS = f"style IN ({store.ENCODER_STYLES}) AND statement IS NOT NULL"
 """The articles whose roles come from the encoder: it reads the statement's words, which `contrib_text`
 (positions and role lists) is not."""
 PRINTED = f"""
@@ -39,12 +39,13 @@ def apply_encoder(
 
     con.begin()
     try:
-        parts = encoder.checked_corpus_parts(con, directory, run, limit)
-        con.execute(
-            "CREATE OR REPLACE TABLE encoder_assignments AS SELECT pmcid, author_position, role, truncated"
-            f" FROM read_parquet(?) WHERE pmcid IN (SELECT pmcid FROM articles WHERE {ENCODER_READS})",
-            [parts],
-        )
+        with encoder.checked_corpus_parts(con, directory, run, limit) as parts:
+            con.execute("DROP TABLE IF EXISTS temp.main.encoder_assignments")
+            con.execute(
+                "CREATE OR REPLACE TABLE encoder_assignments AS SELECT pmcid, author_position, role, truncated"
+                f" FROM read_parquet(?) WHERE pmcid IN (SELECT pmcid FROM articles WHERE {ENCODER_READS})",
+                [parts],
+            )
         (expected,) = store.one(con, f"SELECT count(*) FROM articles WHERE {ENCODER_READS}") or (0,)
         (articles, pairs) = store.one(con, "SELECT count(DISTINCT pmcid), count(role) FROM encoder_assignments") or (
             0,

@@ -19,7 +19,8 @@ import sys
 import tempfile
 import time
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import zip_longest
 from pathlib import Path
@@ -204,7 +205,7 @@ def pair_rows(pmcids: list[str], pairs: list[Pairs], cut: set[int]) -> dict[str,
 
 
 # Bump this when model inputs, decoding or the part schema change.
-CORPUS_VERSION = b"onepass-corpus-v2"
+CORPUS_VERSION = b"onepass-corpus-v3"
 
 
 def _model_fingerprint(run: Path) -> bytes:
@@ -218,10 +219,24 @@ def _model_fingerprint(run: Path) -> bytes:
     return digest.hexdigest().encode()
 
 
-def _part_fingerprints(rows: list[dict[str, Any]], model: bytes) -> dict[bytes, bytes]:
+def autocast_bfloat16(device: str) -> bool:
+    return device.partition(":")[0] == "cuda"
+
+
+def _inference_settings(device: str, batch_size: int) -> bytes:
+    precision = "bfloat16 autocast" if autocast_bfloat16(device) else "autocast off"
+    return json.dumps({"device": device, "precision": precision, "batch_size": batch_size}).encode()
+
+
+def _part_fingerprints(rows: list[dict[str, Any]], model: bytes, inference: bytes) -> dict[bytes, bytes]:
     inputs = [(r["pmcid"], r["statement"], r["authors"]) for r in rows]
     digest = hashlib.sha256(json.dumps(inputs, ensure_ascii=False, separators=(",", ":")).encode())
-    return {b"model_sha256": model, b"inputs_sha256": digest.hexdigest().encode(), b"articles": str(len(rows)).encode()}
+    return {
+        b"model_sha256": model,
+        b"inference": inference,
+        b"inputs_sha256": digest.hexdigest().encode(),
+        b"articles": str(len(rows)).encode(),
+    }
 
 
 def _check_part(part: Path, expected: dict[bytes, bytes]) -> None:
@@ -230,48 +245,66 @@ def _check_part(part: Path, expected: dict[bytes, bytes]) -> None:
         raise ValueError(f"{part.name} has different prediction inputs; move the old parts aside and rerun prediction")
 
 
+@contextmanager
 def checked_corpus_parts(
     con: duckdb.DuckDBPyConnection, directory: Path, run: Path, limit: int | None = None
-) -> list[str]:
-    """Return only the parts that cover this ordered corpus with predictions from this model."""
-    parts = sorted(directory.glob("part-*.parquet"))
+) -> Generator[list[str]]:
+    """Pin shard files while the caller reads the predictions checked against this model and corpus."""
+    parts = sorted(directory.glob("part-*.parquet"), key=lambda part: (len(part.name), part.name))
     if not parts:
         raise ValueError(f"no parts in {directory}; run census model predict --corpus --name {run.name}")
-    metadata = pq.read_schema(parts[0]).metadata or {}
-    try:
-        size = int(metadata.get(b"articles", b"0"))
-    except ValueError:
-        size = 0
-    if size < 1:
-        raise ValueError(f"{parts[0].name} has no prediction provenance; move the old parts aside and rerun prediction")
-    model = _model_fingerprint(run)
-    for i, (part, rows) in enumerate(zip_longest(parts, modelset.free_text_chunks(con, size, limit))):
-        if part is None or rows is None or part.name != f"part-{i:05d}.parquet":
-            raise ValueError(f"parts in {directory} do not cover the current corpus; rerun prediction")
-        _check_part(part, _part_fingerprints(rows, model))
-    return [str(part) for part in parts]
+    # Replacing a shard path must not change the file DuckDB reads after verification.
+    with tempfile.TemporaryDirectory(dir=directory, prefix=".checked-") as pinned:
+        checked = [Path(pinned) / part.name for part in parts]
+        for part, copy in zip(parts, checked, strict=True):
+            os.link(part, copy)
+
+        metadata = pq.read_schema(checked[0]).metadata or {}
+        try:
+            size = int(metadata.get(b"articles", b"0"))
+        except ValueError:
+            size = 0
+        inference = metadata.get(b"inference")
+        if size < 1 or not inference:
+            raise ValueError(
+                f"{parts[0].name} has no prediction provenance; move the old parts aside and rerun prediction"
+            )
+        model = _model_fingerprint(run)
+        for i, (part, rows) in enumerate(zip_longest(checked, modelset.free_text_chunks(con, size, limit))):
+            if part is None or rows is None or part.name != f"part-{i:05d}.parquet":
+                raise ValueError(
+                    f"parts in {directory} do not cover the current corpus; "
+                    "move the old parts aside and rerun prediction"
+                )
+            _check_part(part, _part_fingerprints(rows, model, inference))
+        yield [str(part) for part in checked]
 
 
 def predict_corpus(
     run: Path, chunks: Iterable[list[dict[str, Any]]], out: Path, device: str, total: int, batch_size: int = 32
 ) -> int:
     """Write `out/part-NNNNN.parquet` per chunk, with `pair_rows`' columns. A part already written is skipped,
-    if its model and ordered inputs match. Prints progress per part and returns the number of articles read."""
+    if its model, inference settings and ordered inputs match. Returns the number of articles read."""
     import pyarrow as pa
 
     from census import onepass
 
     model = _model_fingerprint(run)
-    read, threshold, max_length = onepass.reader(run, device, batch_size)
+    inference = _inference_settings(device, batch_size)
     out.mkdir(parents=True, exist_ok=True)
+    for existing in out.glob("part-*.parquet"):
+        _check_part(existing, {b"model_sha256": model, b"inference": inference})
+    read, threshold, max_length = onepass.reader(run, device, batch_size)
     schema = pa.schema(
         [("pmcid", pa.string()), ("author_position", pa.int32()), ("role", pa.string()), ("truncated", pa.bool_())]
     )
     start, done, seen = time.monotonic(), 0, 0
+    parts: set[Path] = set()
     for n, rows in enumerate(chunks):
         seen += len(rows)
         part = out / f"part-{n:05d}.parquet"
-        fingerprints = _part_fingerprints(rows, model)
+        parts.add(part)
+        fingerprints = _part_fingerprints(rows, model, inference)
         if part.exists():
             _check_part(part, fingerprints)
             continue
@@ -294,4 +327,6 @@ def predict_corpus(
             f" {rate:.0f} articles/s, {left:.0f} min left",
             flush=True,
         )
+    if extra := set(out.glob("part-*.parquet")) - parts:
+        raise ValueError(f"{min(extra).name} has no input chunk; move the old parts aside and rerun prediction")
     return done
