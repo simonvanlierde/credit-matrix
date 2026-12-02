@@ -9,22 +9,7 @@
 import { writeFile } from "node:fs/promises";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-
-const UI_KEYS = [
-  "acknowledgements",
-  "lead",
-  "equal",
-  "supporting",
-  "none",
-  "contributed",
-  "heatmapTitle",
-  "equalContributionNote",
-  "correspondenceNote",
-  "labelSeparator",
-  "nameListSeparator",
-  "segmentSeparator",
-  "levelAnnotation",
-];
+import { forEachLocale, uiKeysFor } from "./translations-shared.mjs";
 
 /** The separators CLDR puts between list items ("A, B, and C"), so Typst can join names alike. */
 function listSeparators(locale) {
@@ -47,15 +32,13 @@ function listSeparators(locale) {
 export async function renderTypstTranslations(i18n, roles, names) {
   const slug = (role) => role.url.split("/").at(-2);
   const locales = {};
-  for (const { code } of i18n.AVAILABLE_LOCALES) {
-    const role = i18n.makeRoleTranslator(await i18n.loadRoleCatalog(code));
-    const ui = i18n.makeUiTranslator(await i18n.loadUiCatalog(code));
+  await forEachLocale(i18n, (code, role, ui) => {
     locales[code] = {
       roles: Object.fromEntries(roles.map((r) => [slug(r), role(r.name)])),
-      ui: Object.fromEntries(UI_KEYS.map((key) => [key, ui(key)])),
+      ui: Object.fromEntries(uiKeysFor("typst").map((key) => [key, ui(key)])),
       list: listSeparators(code),
     };
-  }
+  });
   const data = {
     generated: "By scripts/build-typst-translations.mjs from src/core. Do not edit.",
     roles: roles.map((r) => ({ slug: slug(r), name: r.name })),

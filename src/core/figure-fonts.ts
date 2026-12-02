@@ -1,5 +1,7 @@
 // biome-ignore-all lint/security/noSecrets: SHA-256 hashes of the public font files, not credentials.
 
+import { sha256Hex } from "./sha256";
+
 /**
  * A figure font face: Latin, Japanese, Simplified Chinese and the other scripts in sans and serif (Korean
  * in sans only), and monochrome emoji. `harfbuzz` is the HarfBuzz shaping engine (WebAssembly) that lays
@@ -282,14 +284,6 @@ export function nodeModule<T>(name: string): Promise<T> {
   return import(/* @vite-ignore */ name) as Promise<T>;
 }
 
-async function sha256(bytes: Uint8Array): Promise<string> {
-  // Web Crypto exists only on HTTPS and localhost pages; without it no download can be checked.
-  if (!globalThis.crypto?.subtle)
-    throw new Error("Checking a downloaded figure font needs Web Crypto, which this page only has over HTTPS.");
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>));
-  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 /** The per-machine font cache folder in Node; undefined in a browser, where the HTTP cache applies. */
 async function cacheFolder(): Promise<string | undefined> {
   // Through globalThis: this module also runs in browsers, which have no `process`.
@@ -323,7 +317,7 @@ export async function downloadFigureFont(face: FigureFace): Promise<Uint8Array> 
       (buffer) => new Uint8Array(buffer),
       () => undefined,
     );
-    if (bytes && (await sha256(bytes)) === expected) return bytes;
+    if (bytes && (await sha256Hex(bytes)) === expected) return bytes;
   }
   let bytes: Uint8Array;
   try {
@@ -340,7 +334,7 @@ export async function downloadFigureFont(face: FigureFace): Promise<Uint8Array> 
       { cause: error },
     );
   }
-  if ((await sha256(bytes)) !== expected)
+  if ((await sha256Hex(bytes)) !== expected)
     throw new Error(`The downloaded figure font ${file} does not match its SHA-256 hash, so it was not used.`);
   if (fs && folder && cached) {
     // Write then rename, so a parallel run never reads half a file. A read-only cache only costs a later download.
@@ -370,7 +364,7 @@ export async function defaultFigureFonts(face: FigureFace): Promise<Uint8Array> 
     throw error;
   }
   const { file, sha256: expected } = FIGURE_FONT_FILES[face];
-  if ((await sha256(bytes)) !== expected)
+  if ((await sha256Hex(bytes)) !== expected)
     throw new Error(
       `The installed credit-matrix-fonts has a ${file} that does not match its SHA-256 hash, so it was not used. Reinstall credit-matrix-fonts ${FIGURE_FONTS_VERSION} or later 1.x.`,
     );

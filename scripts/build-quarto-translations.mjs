@@ -3,17 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { parsePoFile } from "@lingui/format-po";
-
-const UI_KEYS = [
-  "lead",
-  "equal",
-  "supporting",
-  "contributed",
-  "labelSeparator",
-  "nameListSeparator",
-  "segmentSeparator",
-  "levelAnnotation",
-];
+import { forEachLocale, uiKeysFor } from "./translations-shared.mjs";
 
 /** The standalone Lua filter keeps generated translations inline, so no sidecar needs installing. */
 export async function renderQuartoTranslations(i18n, roles) {
@@ -22,9 +12,7 @@ export async function renderQuartoTranslations(i18n, roles) {
     "-- From scripts/build-quarto-translations.mjs; do not edit.",
     "local TRANSLATIONS = {",
   ];
-  for (const { code } of i18n.AVAILABLE_LOCALES) {
-    const role = i18n.makeRoleTranslator(await i18n.loadRoleCatalog(code));
-    const ui = i18n.makeUiTranslator(await i18n.loadUiCatalog(code));
+  await forEachLocale(i18n, async (code, role, ui) => {
     const po = parsePoFile(await readFile(new URL(`../src/locales/${code}/messages.po`, import.meta.url), "utf8"));
     const heading =
       code === "en"
@@ -34,9 +22,9 @@ export async function renderQuartoTranslations(i18n, roles) {
     for (const { name } of roles)
       lines.push(`      [${JSON.stringify(name.toLowerCase())}] = ${JSON.stringify(role(name))},`);
     lines.push("    },", "    ui = {");
-    for (const key of UI_KEYS) lines.push(`      ${key} = ${JSON.stringify(ui(key))},`);
+    for (const key of uiKeysFor("quarto")) lines.push(`      ${key} = ${JSON.stringify(ui(key))},`);
     lines.push("    },", "  },");
-  }
+  });
   return [...lines, "}", "-- END GENERATED TRANSLATIONS"].join("\n");
 }
 
