@@ -279,10 +279,24 @@ def test_parser_version_ignores_comments_and_docstrings(tmp_path):
     src = Path(store.__file__).parent
     for name in store._PARSER_FILES:
         (tmp_path / name).write_text((src / name).read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "name-parts.json").write_bytes((src / "name-parts.json").read_bytes())
     rows = tmp_path / "rows.py"
     rows.write_text('"""Reworded."""\n# A new comment.\n' + rows.read_text(encoding="utf-8").split('"""', 2)[2])
     assert store.parser_version(tmp_path) == store.PARSER_VERSION
     rows.write_text(rows.read_text(encoding="utf-8") + "\nLIMIT = 1\n")
+    assert store.parser_version(tmp_path) != store.PARSER_VERSION
+
+
+def test_parser_version_follows_name_parts(tmp_path):
+    src = Path(store.__file__).parent
+    for name in (*store._PARSER_FILES, "name-parts.json"):
+        (tmp_path / name).write_bytes((src / name).read_bytes())
+    parts = tmp_path / "name-parts.json"
+    data = json.loads(parts.read_text(encoding="utf-8"))
+    parts.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    assert store.parser_version(tmp_path) == store.PARSER_VERSION
+    data["particles"].append("additional")
+    parts.write_text(json.dumps(data), encoding="utf-8")
     assert store.parser_version(tmp_path) != store.PARSER_VERSION
 
 

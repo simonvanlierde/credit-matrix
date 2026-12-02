@@ -13,11 +13,13 @@ from shifting the pairs after it. Prose ("A.B. conceived the study") names no CR
 yields nothing rather than a guess.
 """
 
+import json
 import re
 import unicodedata
 from bisect import bisect_left
 from dataclasses import dataclass, field
 from functools import lru_cache
+from importlib.resources import files
 from itertools import pairwise
 
 from census.roles import clean, find_roles
@@ -64,32 +66,43 @@ against the same ones as the first."""
 _U = r"[^\W\d_a-z]"
 # Lower-case particles between dots ("F.d.S.N." for Fernanda da Silva Nunes) belong to the token.
 _PARTICLES = r"(?:\.[a-z](?=\.))*"
-_INITIALS_RE = re.compile(
-    rf"(?<![\w.]){_U}[a-z]{{0,2}}{_PARTICLES}"
-    rf"(?:(?:\.(?! )|\. (?={_U}\.)|\.? - )?{_U}[a-z]{{0,2}}{_PARTICLES}){{0,5}}\.?(?!\w)"
-)
+
+
+# Reject a truncated initial token so the length cap falls back to the previous name boundary.
+@lru_cache(maxsize=32)
+def _initials_re(maximum: int) -> re.Pattern[str]:
+    # Compact runs keep their six-initial limit so uppercase prose stays outside a name token.
+    initial = rf"(?!(?:{_U}[a-z]{{0,2}}){{7}}){_U}[a-z]{{0,2}}{_PARTICLES}"
+    return re.compile(
+        rf"(?<![\w.]){initial}"
+        rf"(?:(?:\.(?! )|\. (?={_U}\.)|\.? - )?{initial}){{0,{maximum - 1}}}"
+        rf"(?!\.(?: - )?(?:{_U}[a-z]{{0,2}}){{1,6}}(?!\w))\.?(?!\w)"
+    )
+
+
 # "(The) remaining authors" reads as "all other authors" where it opens a clause or heads one ("Remaining
 # authors: validation"), and "all remaining authors" anywhere. Elsewhere it is prose ("with input from the
 # remaining authors"), and so is "the other authors": read as mentions, they would hand the roles nearby to
 # everyone else.
 _ALL_RE = re.compile(
-    r"\ball (?:(?:of )?the )?(?:(other|remaining) )?authors\b"
-    r"|(?:^|(?<=[,;:.])|(?<=[,;:.] ))((?:the )?remaining authors)\b"
-    r"|\b((?:the )?remaining authors)(?=\s*:)",
+    r"\ball (?:(?:of )?the )?(?:(other|remaining) )?(?:co(?: - | )?)?authors\b"
+    r"|(?:^|(?<=[,;:.])|(?<=[,;:.] ))((?:the )?remaining (?:co(?: - | )?)?authors)\b"
+    r"|\b((?:the )?remaining (?:co(?: - | )?)?authors)(?=\s*:)",
     re.IGNORECASE,
 )
 # The closing "All authors read and approved the manuscript." is not a role assignment, nor is "The remaining
 # authors read and approved it". "All authors contributed to the investigation" is, so only approval wording
 # is dropped.
 _APPROVAL_RE = re.compile(
-    r"\b(?:all (?:(?:of )?the )?(?:remaining )?|(?:the )?remaining )authors (?:have |has )?"
+    r"\b(?:all (?:(?:of )?the )?(?:remaining )?|(?:the )?remaining )(?:co(?: - | )?)?authors (?:have |has )?"
     r"(?:read|approved|agreed|critically reviewed|reviewed and approved|gave)"
     r"[^;]*?(?:\.(?=\s|$)|;|$)",
     re.IGNORECASE,
 )
 
 
-_PARTICLE_RE = re.compile(r"d[aeiou]s?|del(?:la)?|der|la|le|te[nr]|v[ao]n")  # "da", "dos", "van", ...
+_NAME_PARTS = json.loads(files("census").joinpath("name-parts.json").read_text(encoding="utf-8"))
+_PARTICLE_RE = re.compile("|".join(re.escape(p) for p in _NAME_PARTS["particles"]))
 
 type Parts = tuple[str, ...]
 
@@ -101,8 +114,10 @@ def _name_parts(author: Author) -> tuple[Parts, Parts, Parts, Parts]:
     given = tuple(p for p in re.split(r"[\s.-]+", author.given) if p)
     words = tuple(p for p in re.split(r"[\s-]+", author.surname) if p)
     surname = tuple(p for p in words if not p.islower())
-    core = tuple(p for p in words if not _PARTICLE_RE.fullmatch(p.casefold()))
-    return given, surname, words, core
+    core = tuple(
+        p for p in words if not _PARTICLE_RE.fullmatch(p.casefold().replace("\u2019", "'").replace("\u02bc", "'"))
+    )
+    return given, surname, words, core or words
 
 
 # Đ has no decomposition; Vietnamese statements write it as D, like Á as A.
@@ -162,14 +177,20 @@ def resolve_initials(token: str, authors: list[Author]) -> int | None:
     """Index of the one author whose initials `token` spells, or None if none or several do.
 
     Orders are tried in turn, most usual first: given then surname, surname then given, first given
-    name only, a one-word given name; then particles as lower-case initials ("JvdB" for Jan van der
-    Berg), the surname without particles ("CL" for Chiara De Luca), and the first of two surnames ("JG"
-    for José García López). The first order any author fits decides, so "L.H." is Liang Hong even when
+    name plus surname, initials from a one-word given name; then particles as lower-case initials
+    ("JvdB" for Jan van der Berg), the surname without particles ("CL" for Chiara De Luca), and the first surname word,
+    with or without a particle ("JG" for José García López, "AA" for Anna Al Bell).
+    The first order any author fits decides, so "L.H." is Liang Hong even when
     Hao Leng fits surname-first.
     """
+    hits = _initials_candidates(token, authors)
+    return hits[0] if len(hits) == 1 else None
+
+
+def _initials_candidates(token: str, authors: list[Author]) -> list[int]:
     chunks = _chunks(token)
     if not chunks:
-        return None
+        return []
     # Without diacritics only when no author fits as written: folded, "ŞY" for Şilan Yavuz fits Sema Y. too.
     hits = _hits(chunks, [_name_parts(a) for a in authors])
     if not hits:
@@ -177,20 +198,21 @@ def resolve_initials(token: str, authors: list[Author]) -> int | None:
         # Nothing to fold on either side: the second pass would only repeat the first.
         if folded != chunks or any(_folded_parts(a) != _name_parts(a) for a in authors):
             hits = _hits(folded, [_folded_parts(a) for a in authors])
-    return hits[0] if len(hits) == 1 else None
+    return hits
 
 
 def _hits(chunks: list[str], parts: list[tuple[Parts, Parts, Parts, Parts]]) -> list[int]:
     """Authors fitting the first order in `resolve_initials` that any author fits."""
     letters = "".join(chunks)
     tiers = (
-        lambda g, s, w, c: _fits(chunks, g + s),
-        lambda g, s, w, c: _fits(chunks, s + g),
-        lambda g, s, w, c: _fits(chunks, g[:1] + s),
+        lambda g, s, w, c: (bool(s) or not w) and _fits(chunks, g + s),
+        lambda g, s, w, c: (bool(s) or not w) and _fits(chunks, s + g),
+        lambda g, s, w, c: (bool(s) or not w) and _fits(chunks, g[:1] + s),
         lambda g, s, w, c: _fits_loosely(chunks, g, s),
-        lambda g, s, w, c: letters == "".join(p[0] for p in g + w),
+        lambda g, s, w, c: letters == "".join(p[0] for p in g + w) or (len(s) < len(w) and _fits(chunks, g + w)),
         lambda g, s, w, c: _fits(chunks, g + c),
         lambda g, s, w, c: _fits(chunks, g + c[:1]) or _fits(chunks, g[:1] + c[:1]),
+        lambda g, s, w, c: bool(w) and w[0] != c[0] and (_fits(chunks, g + w[:1]) or _fits(chunks, g[:1] + w[:1])),
     )
     for fits in tiers:
         if hits := [i for i, p in enumerate(parts) if fits(*p)]:
@@ -265,6 +287,12 @@ _OF_RE = re.compile(r"\s+of\s+", re.IGNORECASE)
 # Not a role pattern: that would move the census role counts and style detection.
 _SUPERVISED_BY_RE = re.compile(r"\bsupervised\s+by\s+", re.IGNORECASE)
 _LIST_JOIN_RE = re.compile(r"\s*(?:,(?:\s*and\b)?|and\b)\s*", re.IGNORECASE)  # a comma or "and", not a full stop
+_SEMICOLON_AND_RE = re.compile(r";\s*and\s+")
+_LIST_END_RE = re.compile(r"\s*(?:[;.]|$)")
+# "Writing, review, and editing" or "writing review editing" without a dash: review and editing, plus the
+# original draft unless the statement names someone for it. Stands in for the slug until the end of a parse.
+_EITHER = "writing"
+_EITHER_RE = re.compile(r"writing(?! - | ?:)", re.IGNORECASE)
 
 
 def _opens_with_name(lead_in: str) -> bool:
@@ -322,7 +350,7 @@ def _verb_follows(text: str, pos: int) -> bool:
     return bool(letter and letter[1].islower())
 
 
-def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]]) -> list[int]:
+def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]], initials: re.Pattern[str]) -> list[int]:
     """Positions where one assignment clause ends: a semicolon; a full stop after a lower-case word
     ("draft. NZ:"); and a full stop after an author ("Nam KC. Data curation", "A.B. Methodology",
     "EF. AB is the guarantor"), but not "C.D.: writing", where the colon ties the author to the roles
@@ -333,8 +361,18 @@ def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]]) -> 
         if before.islower() or before in ")]":
             ends.append(m.start())
     ordered = mentions
-    for (_, end, kind, _), (start, nend, next_kind, _) in pairwise(ordered):
+    for (_, end, kind, _), (start, nend, next_kind, next_value) in pairwise(ordered):
         if kind != "A":
+            continue
+        between = text[end:start]
+        if (
+            next_kind == "A"
+            and next_value not in (ALL_AUTHORS, OTHER_AUTHORS)
+            and _verb_follows(text, end)
+            and re.search(r"\band\s*$", between)
+            and not _AUTHOR_GAP_RE.fullmatch(between)
+        ):
+            ends.append(start - 1)
             continue
         gap = text[end - 1 : start]
         if "." not in gap or ":" in gap:
@@ -359,7 +397,7 @@ def _clause_ends(text: str, mentions: list[tuple[int, int, str, int | str]]) -> 
     semicolons = [m.start() for m in re.finditer(";", text)]
     kept: list[int] = []
     for pos in sorted(ends):
-        if not _joins(text, ordered, starts, semicolons, kept[-1] if kept else 0, pos):
+        if not _joins(text, ordered, starts, semicolons, kept[-1] if kept else 0, pos, initials):
             kept.append(pos)
     return kept
 
@@ -368,18 +406,44 @@ type Mentions = list[tuple[int, int, str, int | str]]
 _AUTHOR_GAP_RE = re.compile(r"(?:[\s.,]|\band\b)*")
 
 
-def _joins(text: str, ordered: Mentions, starts: list[int], semicolons: list[int], start: int, pos: int) -> bool:
+def _joins(
+    text: str,
+    ordered: Mentions,
+    starts: list[int],
+    semicolons: list[int],
+    start: int,
+    pos: int,
+    initials: re.Pattern[str],
+) -> bool:
     """Whether the end at `pos` falls inside one clause after all, given the clause so far from `start`:
     a semicolon inside a list of authors ("T.A.R.-L., C.O.-P.; J.M.G.-R.: software"), or the full stop
     between a clause of roles and the initials that close it in a role-first statement ("Investigation,
     methodology. S.H.;"). `starts` holds the start of each of `ordered`, `semicolons` their positions."""
     if text[pos] == ";":
         following = bisect_left(starts, pos + 1)
-        return (
-            following < len(ordered)
-            and ordered[following][2] == "A"
-            and _only_authors(text, ordered, starts, start + 1 if start else 0, pos)
-        )
+        if following == len(ordered) or ordered[following][2] != "A":
+            return False
+        # "methodology, Y.-C.Z.; and Y.D.;": "and" adds one last name to the list. Not "; and Y.D., software" or
+        # "; and Y.D. wrote", which open a clause.
+        and_ = _SEMICOLON_AND_RE.match(text, pos)
+        if and_ and and_.end() == ordered[following][0] and _LIST_END_RE.match(text, ordered[following][1]):
+            return True
+        return _only_authors(text, ordered, starts, start + 1 if start else 0, pos)
+    # A dotted author can close a comma list before its shared verb.
+    following = bisect_left(starts, pos + 1 if text[pos] == "." else pos)
+    if (text[pos] == "." or (pos > 0 and text[pos - 1] == ".")) and following < len(ordered):
+        s, e, kind, _ = ordered[following]
+        if (
+            kind == "A"
+            and "." in text[s:e]
+            and initials.fullmatch(text[s:e])
+            and _verb_follows(text, e)
+            and _AUTHOR_GAP_RE.fullmatch(text[pos + 1 if text[pos] == "." else pos : s])
+            and _only_authors(text, ordered, starts, start, pos)
+        ):
+            first = bisect_left(starts, start)
+            if any("," in text[ordered[i - 1][1] : ordered[i][0]] for i in range(first + 1, following)):
+                return True
     # Role-first statements only: in "DP; wrote the original draft. PP; conceived ..." the initials open a clause.
     if text[pos] != "." or not ordered or ordered[0][2] != "R":
         return False
@@ -398,7 +462,7 @@ def _joins(text: str, ordered: Mentions, starts: list[int], semicolons: list[int
     i = bisect_left(starts, pos + 1)
     while i < len(ordered) and starts[i] < stop:
         s, e, _, value = ordered[i]
-        if value in (UNRESOLVED, ALL_AUTHORS, OTHER_AUTHORS) or not _INITIALS_RE.fullmatch(text[s:e]):
+        if value in (UNRESOLVED, ALL_AUTHORS, OTHER_AUTHORS) or not initials.fullmatch(text[s:e]):
             return False
         i += 1
     return True
@@ -425,7 +489,17 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
     original = _APPROVAL_RE.sub(lambda m: " " * len(m.group()), clean(text))
     text = original
     parsed = Parsed()
-    mentions: list[tuple[int, int, str, int | str]] = [(s, e, "R", slug) for s, e, slug in find_roles(text)]
+    mentions: list[tuple[int, int, str, int | str]] = [
+        (
+            s,
+            e,
+            "R",
+            _EITHER
+            if slug == "writing-review-editing" and e - s > len(_EITHER) and _EITHER_RE.match(text, s)
+            else slug,
+        )
+        for s, e, slug in find_roles(text)
+    ]
     # Mask roles so their capitals ("Writing") are not read as initials.
     text = _mask(text, [(start, end) for start, end, _, _ in mentions])
 
@@ -468,35 +542,63 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
         mentions.append((m.start(), m.end(), "A", OTHER_AUTHORS if other else ALL_AUTHORS))
         spans.append(m.span())
     text = _mask(text, spans)
-    resolved: dict[str, int | None] = {}  # role-first statements repeat each author's initials per role
-    for m in _INITIALS_RE.finditer(text):
-        token = m.group().strip()
+    # One compact given name can supply several initials ("Qinming" -> "QM").
+    maximum = max(6, max((sum(c.isalpha() for c in a.name) for a in authors), default=0))
+    initials = _initials_re(maximum)
+    resolved: dict[str, list[int]] = {}  # role-first statements repeat each author's initials per role
+    pending = [(m.start(), m.end(), False) for m in initials.finditer(text)]
+    pending.reverse()
+    while pending:
+        token_start, token_end, fragment = pending.pop()
+        if fragment:
+            while token_start < token_end and not text[token_start].isupper():
+                token_start += 1
+            while token_end > token_start and text[token_end - 1] in " -":
+                token_end -= 1
+        token = text[token_start:token_end]
+        if not token:
+            continue
         if not token[0].isupper():
             continue
         # "G.M. (Giovanni Messina)" names one person, even when the bare initials fit someone else.
-        start = m.end() + 2
+        start = token_end + 2
         if bracket := bracket_names.get(start):
             index, end, author = bracket
             if _bracket_name_of(token, original[start:end]):
-                mentions[index] = (m.start(), end + 1, "A", author)
+                mentions[index] = (token_start, end + 1, "A", author)
                 continue
         if token not in resolved:
-            resolved[token] = resolve_initials(token, authors)
-        i = resolved[token]
-        if i is None and ". " in token:
+            resolved[token] = _initials_candidates(token, authors)
+        hits = resolved[token]
+        i = hits[0] if len(hits) == 1 else None
+        if not hits and ". " in token:
             # "R.L. H.W." joins two people; "Q. M. L." is one. Split only when every part is a different author.
             cuts = [0, *(c.end() for c in re.finditer(r"\. ", token)), len(token)]
-            parts = [(m.start() + a, token[a:b].rstrip()) for a, b in pairwise(cuts)]
+            parts = [(token_start + a, token[a:b].rstrip()) for a, b in pairwise(cuts)]
             ids = [resolve_initials(part, authors) for _, part in parts]
             if None not in ids and len(set(ids)) == len(ids):
                 mentions.extend(
                     (at, at + len(part), "A", j) for (at, part), j in zip(parts, ids, strict=True) if j is not None
                 )
                 continue
+        # Wide tokens can join a known author to unknown initials; retry complete smaller tokens.
+        if not hits and not fragment and len(_chunks(token)) > 6:
+            fragments = []
+            at = token_start
+            for part in _initials_re(6).finditer(text, token_start, token_end):
+                if any(c.isupper() for c in text[at : part.start()]):
+                    fragments.append((at, part.start(), True))
+                fragments.append((*part.span(), True))
+                at = part.end()
+            if any(c.isupper() for c in text[at:token_end]):
+                fragments.append((at, token_end, True))
+            if fragments and any((a, b) != (token_start, token_end) for a, b, _ in fragments):
+                pending.extend(reversed(fragments))
+                continue
         if i is not None:
-            mentions.append((m.start(), m.end(), "A", i))
-        elif sum(c.isupper() for c in token) >= 2:
-            mentions.append((m.start(), m.end(), "A", UNRESOLVED))
+            mentions.append((token_start, token_end, "A", i))
+        elif fragment or sum(c.isupper() for c in token) >= 2:
+            mentions.append((token_start, token_end, "A", UNRESOLVED))
             parsed.unresolved.append(token)
 
     # "The remaining authors (C.D., E.F.)": names right after it say who it means, so it adds no one. Only
@@ -527,7 +629,7 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
             listed[start] = set(named)
         if kind == "A":
             named.add(value)
-    ends = _clause_ends(original, mentions)
+    ends = _clause_ends(original, mentions, initials)
     supervised_by = {m.end() for m in _SUPERVISED_BY_RE.finditer(original)}  # where the names after it start
     if supervised_by or any(kind == "R" and value == "supervision" for _, _, kind, value in mentions):
         kept_mentions: list[tuple[int, int, str, int | str]] = []
@@ -562,6 +664,7 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
     for start, _, kind, value in mentions:
         clauses.setdefault(bisect_left(ends, start), []).append((start, kind, value))
 
+    drafted = False
     previous_people: list[int | str] = []
     previous_paired: list[int | str] = []  # previous_people, if their clause gave them roles
     previous_against: list[int | str] | None = None  # what previous_people's "all other authors" was set against
@@ -601,6 +704,8 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
                 # Later clauses see the authors it stands for, not the placeholder.
                 runs[at] = ("A", list(indices))
                 against[at] = before
+            if "writing-original-draft" in slugs and (indices or UNRESOLVED in people):
+                drafted = True
             parsed.assignments |= {(i, str(s)) for i in indices for s in slugs}
         people_runs = [n for n, (kind, _) in enumerate(runs) if kind == "A"]
         if people_runs:
@@ -608,4 +713,10 @@ def parse_statement(text: str, authors: list[Author]) -> Parsed:
             previous_people = runs[last][1]
             previous_paired = previous_people if last < len(runs) // 2 * 2 else []
             previous_against = against.get(last)
+    if any(slug == _EITHER for _, slug in parsed.assignments):
+        either = {i for i, slug in parsed.assignments if slug == _EITHER}
+        slugs = ["writing-review-editing"] if drafted else ["writing-review-editing", "writing-original-draft"]
+        parsed.assignments = {p for p in parsed.assignments if p[1] != _EITHER} | {
+            (i, s) for i in either for s in slugs
+        }
     return parsed

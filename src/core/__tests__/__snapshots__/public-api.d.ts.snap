@@ -1707,6 +1707,11 @@ export declare const NAME_PARTICLES: readonly string[];
 /** Generational suffixes that end a name rather than the surname ("Martin Luther King Jr."). */
 export declare const NAME_SUFFIXES: readonly string[];
 /**
+ * The words that end a devotional given name after a particle ("Maria de Fátima", "María del
+ * Pilar", "Maria das Graças"), without accents: such a particle starts no compound surname.
+ */
+export declare const NAME_GIVEN_ENDS: readonly string[];
+/**
  * Parse a newline- or comma-separated string of author names into Author objects.
  * Empty lines / entries are ignored.
  */
@@ -1849,6 +1854,10 @@ export declare const DOI_INPUT_REGEX: RegExp;
 interface DoiAuthor {
   name: string;
   orcid?: string;
+  /** Publisher-supplied parts; absent when the source provides only a display name. */
+  firstName?: string;
+  middleName?: string;
+  surname?: string;
   /** Deposited CRediT roles, with no inferred contribution level. Confirm before applying. */
   roles?: CreditRoleName[];
 }

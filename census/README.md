@@ -49,6 +49,17 @@ about 9,000 articles), 16 files at a time, each downloaded once and parsed as it
 `--limit 2` reads just two files to try it. `export` takes `--partial` to write an incomplete
 database or one without fields.
 
+`uv run census trim` copies the bulk files into `data/bulk-trim/` (about 28 GB), keeping only what the
+parser reads: front matter, back matter without references, and the body sections the statement search
+can pick. It keeps a copy only when it parses to the same rows as its original, and lists each copy in
+`data/bulk-trim/trimmed.csv` with its original's size and sha256, so `census bulk --cache data/bulk-trim`
+and `census release --cache data/bulk-trim` (with or without `--verify`) still check the pinned originals. It never writes to
+`data/bulk/`. A rerun checks the requested snapshot's pins and rebuilds missing or damaged copies
+from the pinned originals. If `census bulk` fills in a missing copy with the exact original, the cache
+can hold both kinds of file. After a parser change, rerun `census trim`. It parses each copy again
+beside its original and adds the parser to `trimmed.csv`. `census bulk` warns about copies the current
+parser never matched. A parser that reads more of the body needs the originals, and Europe PMC keeps no old files.
+
 ### Interrupted or changed parser
 
 - **Interrupted run:** repeat the same command without `--fresh`. Finished files are kept and the
@@ -106,7 +117,11 @@ non-ASCII initials, initials without the name's accents ("A.A.-A." for Ángel Ar
 ("YiL") and Vancouver style ("Nam KC"). Initials that fit no author or several are listed in
 `articles.unresolved`, never guessed. Only CRediT wording counts, and its verb form "reviewed and
 edited", so prose such as "A.B. conceived the study" yields no roles, and a statement needs at least one term prose
-rarely uses (conceptualization, data curation, original draft, ...). "Under the supervision of
+rarely uses (conceptualization, data curation, original draft, ...). Writing wordings without a dash
+count too: "writing, review, and editing" is review & editing, and original draft as well when the
+statement names no one else for it; "writing" alone as a role in a CRediT list is original draft,
+or review & editing when the statement also names an original draft.
+"Under the supervision of
 B.J." or an ICMJE list with "Supervision" stays `none`, its text kept. Text that Europe PMC's bulk files
 store double-encoded ("â\x80\x94" for an em dash) is repaired before parsing.
 
@@ -214,9 +229,10 @@ and replaces the previous export only once the new one is written.
 `census release` writes the same export as a [sourceledger](https://github.com/simonvanlierde/sourceledger)
 release folder (`data/release/<snapshot>`): the export's files under `data/`, with `datapackage.json`
 and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256) and
-`attribution.md`. The bulk files stay in `--cache`. SourceLedger records their byte counts and
-SHA-256 hashes in `datapackage.json` and writes only the export files to the release. Keep the cache
-stable until the release finishes. Statement text stays limited to CC BY and CC0 articles.
+`attribution.md`. The bulk files stay in `--cache`, either `data/bulk` or its `census trim` copies in
+`data/bulk-trim`. SourceLedger records the byte count and SHA-256 hash of each file it read in
+`datapackage.json` and writes only the export files to the release. Keep the cache stable until the
+release finishes. Statement text stays limited to CC BY and CC0 articles.
 
 When the export contains OpenAlex roles, the release records `--openalex-cache` as an external input
 too. Its SHA-256 must match the database. The default is `census/data/openalex-roles.jsonl`; retain
@@ -230,7 +246,8 @@ Upload only `--out`. A killed run can leave a `.<snapshot>.part` folder next to 
 `build-*` folder in `--work`, which you can remove once the run has stopped.
 
 `census release --verify` checks the shipped files and the bulk files in `--cache`. It exits 1 when
-a file differs from its recorded checksum. For older releases, it reads bulk hashes from `inputs.csv`.
+a file differs from its recorded checksum. It checks bulk files against the originals' hashes in
+`inputs.csv`, so a release built from either cache verifies against the other.
 
 `census aggregate` writes the counts the app's census page shows to `public/data/census.json` (about
 10 KB, committed): research articles and those with roles per year, roles per author, styles per

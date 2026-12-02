@@ -1,7 +1,7 @@
 import type { Contribution, Contributor, Member, Person } from "../author";
 import { isValidOrcid, isValidRor, LEVEL_SCORE, MAX_GROUP_MEMBERS, normalizeOrcid, normalizeRor } from "../author";
 import { CREDIT_ROLES, roleNamed } from "../credit-roles";
-import { cleanNamePart, createAuthor, createGroup, deduplicateAuthorInitials, readUpToCap } from "../parse-authors";
+import { createAuthor, createGroup, deduplicateAuthorInitials, nameWords, readUpToCap } from "../parse-authors";
 
 /** The score each `degree-contribution` level imports as. "none" is not one: a listed role counts. */
 const LEVEL_SCORES = new Map<string, number>(Object.entries(LEVEL_SCORE).filter(([level]) => level !== "none"));
@@ -218,13 +218,14 @@ export function readPerson(
   const surname = squash(text.surname);
   const displayName = [given, surname, squash(text.suffix)].filter(Boolean).join(" ");
   if (!displayName) return null;
-  // Same split as `parseNameParts` makes for its comma branch: first token first name, second middle name.
-  const [first = "", middle = ""] = cleanNamePart(given).split(/\s+/).filter(Boolean);
+  const [first = "", ...middle] = nameWords(given);
   const orcid = normalizeOrcid(squash(text.orcid));
   try {
     return createAuthor(displayName, {
       ...overrides,
-      ...(given && surname ? { firstName: first, middleName: middle, surname } : {}),
+      firstName: first,
+      middleName: middle.join(" "),
+      surname,
       ...(orcid && isValidOrcid(orcid) ? { orcid } : {}),
     });
   } catch {

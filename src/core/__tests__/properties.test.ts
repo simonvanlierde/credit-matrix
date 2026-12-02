@@ -5,10 +5,10 @@ import { type Contributor, scoreToLevel } from "../author";
 import { CREDIT_ROLES } from "../credit-roles";
 import { fromCsv, toCsv } from "../export/csv";
 import { fromJson, NewerVersionError, toJson } from "../export/json";
-import { toJats4rXml } from "../export/xml";
+import { givenNamesOf, toJats4rXml } from "../export/xml";
 import { fromJats4rXml } from "../export/xml-import";
 import { importAny } from "../import";
-import { createAuthor, deduplicateAuthorInitials } from "../parse-authors";
+import { cleanNamePart, createAuthor, deduplicateAuthorInitials } from "../parse-authors";
 import { fromSharePayload, toSharePayload } from "../share-payload";
 
 // Names the formats must keep intact: accents, CJK, quotes, `&`, `<`, and line breaks mixed into a real word.
@@ -51,9 +51,9 @@ const draftArb = fc
   .map((authors) => deduplicateAuthorInitials(authors.map((author, i) => ({ ...author, id: `id-${i}` }))));
 
 /** Who is in the draft and what each is credited with, as exact scores or only their levels. */
-function summary(authors: Contributor[], { exact, byInitials = false }: { exact: boolean; byInitials?: boolean }) {
+function summary(authors: Contributor[], { exact }: { exact: boolean }) {
   return authors.map((author) => ({
-    name: byInitials ? author.initials : author.name,
+    name: author.name,
     orcid: author.orcid,
     contributorType: author.contributorType,
     scores: CREDIT_ROLES.map((role) => {
@@ -90,14 +90,18 @@ describe("export round trips", () => {
   });
 
   it("JATS keeps every contributor and each score's level", () => {
-    // `degree-contribution` stores the level, not the score, and the name travels as given names
-    // and surname, which come back re-spaced and reordered ("Surname, First"): identify by initials.
+    // JATS keeps every given name; the pasted-name splitter can omit later middle names.
+    // Initials can therefore change on import. Compare the exported parts and the credits by row.
     fc.assert(
       fc.property(draftArb, (authors) => {
         const parsed = fromJats4rXml(toJats4rXml(authors));
-        expect(summary(parsed, { exact: false, byInitials: true })).toEqual(
-          summary(authors, { exact: false, byInitials: true }),
+        expect(parsed.map((author) => [author.firstName, author.middleName].filter(Boolean).join(" "))).toEqual(
+          authors.map((author) => cleanNamePart(givenNamesOf(author)).split(/\s+/).filter(Boolean).join(" ")),
         );
+        expect(parsed.map((author) => author.surname)).toEqual(authors.map((author) => author.surname));
+        const credits = (rows: Contributor[]) =>
+          summary(rows, { exact: false }).map(({ name: _name, ...credit }) => credit);
+        expect(credits(parsed)).toEqual(credits(authors));
       }),
     );
   });
