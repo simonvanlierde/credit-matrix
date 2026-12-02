@@ -6,7 +6,7 @@ increasing intensities distinguish Supporting, Equal and Lead. Empty cells stay 
 layout follows the compact matrix of [latex-credits](https://github.com/Pseudomanifold/latex-credits).
 
 The app, CLI, MyST, Sphinx and Quarto/Pandoc share one SVG renderer. Typst draws native vector
-shapes with the same palettes and level fractions. Every figure carries the full contribution
+shapes with the same palettes and level fractions. Every figure includes the full contribution
 statement as its text alternative, with levels even when axis labels are shortened.
 
 Both renderers omit contribution marks by default. Enable `marks` for one, two and three dots for
