@@ -63,6 +63,7 @@ export interface ParsedStatement {
   /**
    * Each distinct unresolved token once, in the order found: the authors it could be (empty when it
    * fits no one) and the roles the statement gives it, which `assignments` leaves out.
+   * For review, a joined token can also expose its individual initials and candidates without assigning roles.
    */
   unmatched: { token: string; candidates: number[]; roles: CreditRoleName[] }[];
 }
@@ -261,12 +262,12 @@ const INITIALS_BEFORE_RE = /(?<!\p{L})\p{Lu}\.?(?: ?- ?)?\p{Lu}\.?[ ,;:-]*$/u;
 const SENTENCE_END_RE = /(?<!\p{Ll})\p{Ll}{2,}[.!?](?= \p{Lu}|$)/gu;
 const LOWER_WORD_RE = /(?<!\p{L})\p{Ll}{2,}(?!\p{L})/gu;
 const AUTHOR_VERB_RE =
-  /\bauthors?\b[^.;]{0,80}?\b(?:wrote|written|performed|contributed|conceived|designed|drafted|revised|analy[sz]ed|collected|supervised|edited|reviewed|carried out)\b/iu;
+  /(?:\bauthors?\b[^.;]{0,80}?|^(?:\p{Lu}\.\s*){2,6})\b(?:wrote|written|performed|contributed|conceived|designed|drafted|revised|analy[sz]ed|collected|supervised|edited|reviewed|carried out)\b/iu;
 
 /**
  * Whether pasted text reads as a contribution statement rather than a list of names: CRediT wording
  * laid out as assignments (a colon after a name or role, or initials next to a role), or prose about
- * what authors did (two sentences or more, or "authors" with a verb such as "wrote"). Prose names no
+ * what authors did (two sentences or more, or "authors" or dotted initials with an action). Prose names no
  * contributors to import, so it belongs with statements even when {@link parseStatement} finds no role.
  */
 export function readsAsStatement(text: string): boolean {
@@ -866,6 +867,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
     6,
   );
   const initials = initialsRegex(maximum);
+  let joinedChoices: Map<string, ParsedStatement["unmatched"]> | undefined;
   const resolved = new Map<string, number[]>();
   const pending: [number, number, boolean][] = Array.from(text.matchAll(initials.scan), (m) => [
     m.index,
@@ -915,6 +917,14 @@ export function parseStatement(statement: string, authorList: readonly Statement
         for (const [k, [at, part]] of parts.entries())
           mentions.push([at, at + part.length, "A", ids[k]?.[0] as number]);
         continue;
+      }
+      if (ids.some((h) => h.length > 1) && parts.every(([, part]) => [...part].filter(isUpper).length >= 2)) {
+        const choices = parts.flatMap(([, part], i) => {
+          const candidates = ids[i] as number[];
+          return candidates.length === 1 ? [] : [{ token: part, candidates, roles: [] }];
+        });
+        if (joinedChoices === undefined) joinedChoices = new Map();
+        joinedChoices.set(token, choices);
       }
     }
     // Wide tokens can join a known author to unknown initials; retry complete smaller tokens.
@@ -1103,6 +1113,22 @@ export function parseStatement(statement: string, authorList: readonly Statement
       .map((slug) => ROLE_BY_SLUG.get(slug) as CreditRoleName)
       .sort((a, b) => roleOrder(a) - roleOrder(b));
   });
+  // Keep the joined token's deterministic reading and surface its separate initials for review.
+  const choicesByToken = joinedChoices;
+  const reviewUnmatched =
+    choicesByToken === undefined
+      ? unmatched
+      : unmatched.flatMap((entry) => {
+          const choices = choicesByToken.get(entry.token);
+          if (!choices) return [entry];
+          const review = entry.roles.length > 0 ? [entry] : [];
+          for (const choice of choices) {
+            if (unmatchedAt.has(choice.token)) continue;
+            unmatchedAt.set(choice.token, unmatchedAt.size);
+            review.push(choice);
+          }
+          return review;
+        });
   return {
     assignments: [...assignments]
       .map((pair) => {
@@ -1111,6 +1137,6 @@ export function parseStatement(statement: string, authorList: readonly Statement
       })
       .sort((a, b) => a.author - b.author || roleOrder(a.role) - roleOrder(b.role)),
     unresolved,
-    unmatched,
+    unmatched: reviewUnmatched,
   };
 }

@@ -1388,7 +1388,19 @@ msgid "statementDoubtRole"
 msgstr "{role}（モデルは未検出）"
 
 msgid "statementSuggested"
-msgstr "モデルが見つけた他の役割："
+msgstr "提案された役割"
+
+msgid "statementReviewSuggestions"
+msgstr "追加する役割を選択してください。"
+
+msgid "statementChooseContributor"
+msgstr "貢献者を選ぶ"
+
+msgid "statementReviewPickAuthor"
+msgstr "記述が指している人を選ぶと、その人に提案された役割が表示されます。"
+
+msgid "statementReaderPartial"
+msgstr "モデルは記述の冒頭だけを読み取りました。役割を適用する前に残りを確認してください。"
 
 msgid "errStatementTooLong"
 msgstr "このテキストは {limit} 文字を超えています。貢献声明だけを貼り付けてください。"

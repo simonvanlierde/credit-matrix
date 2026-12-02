@@ -1388,7 +1388,19 @@ msgid "statementDoubtRole"
 msgstr "{role} (niet gevonden door het model)"
 
 msgid "statementSuggested"
-msgstr "Het model vindt ook:"
+msgstr "Voorgestelde rollen"
+
+msgid "statementReviewSuggestions"
+msgstr "Selecteer de rollen die je wilt toevoegen."
+
+msgid "statementChooseContributor"
+msgstr "Kies een bijdrager"
+
+msgid "statementReviewPickAuthor"
+msgstr "Kies wie in de verklaring wordt bedoeld om de voorgestelde rollen te zien."
+
+msgid "statementReaderPartial"
+msgstr "Het model heeft alleen het begin van de verklaring gelezen. Controleer de rest voordat je rollen toepast."
 
 msgid "errStatementTooLong"
 msgstr "Deze tekst is langer dan {limit} tekens. Plak alleen de bijdrageverklaring."

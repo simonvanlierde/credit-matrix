@@ -1388,7 +1388,19 @@ msgid "statementDoubtRole"
 msgstr "{role} (vom Modell nicht gefunden)"
 
 msgid "statementSuggested"
-msgstr "Das Modell findet auch:"
+msgstr "Vorgeschlagene Rollen"
+
+msgid "statementReviewSuggestions"
+msgstr "Wählen Sie die Rollen aus, die Sie hinzufügen möchten."
+
+msgid "statementChooseContributor"
+msgstr "Person auswählen"
+
+msgid "statementReviewPickAuthor"
+msgstr "Wählen Sie die gemeinte Person aus, um ihre vorgeschlagenen Rollen zu sehen."
+
+msgid "statementReaderPartial"
+msgstr "Das Modell hat nur den Anfang der Erklärung gelesen. Prüfen Sie den Rest, bevor Sie Rollen übernehmen."
 
 msgid "errStatementTooLong"
 msgstr "Dieser Text ist länger als {limit} Zeichen. Fügen Sie nur die Beitragserklärung ein."

@@ -52,6 +52,45 @@ test("a pasted statement fills the grid after review, and Undo takes it back", a
   await expect(markConcept).toHaveAttribute("aria-pressed", "false");
 });
 
+test("a roster edit in another tab clears an ambiguous contributor choice", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.locator("#import-text").fill("Ada Lovelace\nAvery Lane\nAlina Lee");
+  await page.getByRole("button", { name: "Import data" }).click();
+
+  const other = await context.newPage();
+  await other.goto("/");
+  await expect(other.getByRole("button", { name: "Remove Ada Lovelace" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.locator("#import-text").fill("AL: conceptualization.");
+  await page.getByRole("button", { name: "Review roles" }).click();
+  const review = page.getByRole("region", { name: "Roles found in the statement" });
+  const initials = review.getByRole("combobox", { name: "AL", exact: true });
+  const apply = page.getByRole("button", { name: "Apply roles" });
+  await initials.click();
+  await page.getByRole("option", { name: "Ada Lovelace" }).click();
+  await expect(apply).toBeEnabled();
+
+  const name = other.getByRole("textbox", { name: "Name or ORCID iD", exact: true }).first();
+  await name.fill("Charles Darwin");
+  await name.press("Tab");
+  await expect(page.getByRole("button", { name: "Remove Charles Darwin" })).toBeVisible();
+
+  await expect(apply).toBeDisabled();
+  await initials.click();
+  await page.getByRole("option", { name: "Avery Lane" }).click();
+  await apply.click();
+  await expect(page.getByRole("button", { name: /^Conceptualization for Charles Darwin:/ })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(page.getByRole("button", { name: /^Conceptualization for Avery Lane:/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("in a Levels draft, the level and the contributor behind shared initials are chosen by keyboard", async ({
   page,
 }) => {

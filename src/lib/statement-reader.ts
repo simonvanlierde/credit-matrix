@@ -25,6 +25,8 @@ export interface ReaderResult {
   /** The model config's id2label: CRediT role slugs ("data-curation"). */
   labels: string[];
   threshold: number;
+  /** The input limit cut the end of the statement. */
+  truncated?: true;
 }
 export type ReaderReply =
   | { id?: number; progress: ReaderProgress }
@@ -136,7 +138,7 @@ export function decode({ probabilities, labels, threshold }: ReaderResult) {
 export interface AuthorReading {
   roles: ReadRole[];
   /** Roles the model found and the rules did not, offered but not added. */
-  suggested: CreditRoleName[];
+  suggested: ReadRole[];
   /** Roles the model nearly gave, listed when its reading stands alone. */
   maybe: CreditRoleName[];
 }
@@ -144,8 +146,8 @@ export interface AuthorReading {
 /**
  * Per author, the rules' roles (`rules`, byline order) and what the model's reading changes: a role the
  * rules found and the model did not is a `doubt`, one only the model found is `suggested`. When the rules
- * read no role at all (`rulesRead` false; prose: "A.B. designed the study"), the model's reading stands alone,
- * close calls marked `check`. A caller whose rules read roles for a token no author matched yet passes true,
+ * read no role at all (`rulesRead` false; prose: "A.B. designed the study"), every model role is a suggestion,
+ * with close calls marked `check`. A caller whose rules read roles for a token no author matched yet passes true,
  * so naming who the token means cannot switch the reading the review shows. On test200b's CRediT statements the rules' roles were right 98% of the time but found
  * only 77% of the gold ones, and the model scored F1 0.97: it questions the rules, and offers what it adds.
  */
@@ -156,13 +158,13 @@ export function combine(
 ): AuthorReading[] {
   const model = result && decode(result);
   if (model && !rulesRead) {
-    return model.map(({ roles, maybe }) => ({ roles, suggested: [], maybe }));
+    return model.map(({ roles, maybe }) => ({ roles: [], suggested: roles, maybe }));
   }
   return rules.map((mine, i) => {
     const found = model && new Set(model[i]?.roles.map((r) => r.role));
     return {
       roles: mine.map((role) => (found && !found.has(role) ? { role, note: "doubt" } : { role })),
-      suggested: [...(found ?? [])].filter((role) => !mine.includes(role)),
+      suggested: model?.[i]?.roles.filter(({ role }) => !mine.includes(role)) ?? [],
       maybe: [],
     };
   });

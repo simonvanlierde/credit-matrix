@@ -1388,7 +1388,19 @@ msgid "statementDoubtRole"
 msgstr "{role} (not found by the model)"
 
 msgid "statementSuggested"
-msgstr "The model also finds:"
+msgstr "Suggested roles"
+
+msgid "statementReviewSuggestions"
+msgstr "Select the roles to add."
+
+msgid "statementChooseContributor"
+msgstr "Choose contributor"
+
+msgid "statementReviewPickAuthor"
+msgstr "Choose who the statement means to see their suggested roles."
+
+msgid "statementReaderPartial"
+msgstr "The model read only the start of this statement. Review the rest before applying roles."
 
 msgid "errStatementTooLong"
 msgstr "This text is longer than {limit} characters. Paste the contribution statement on its own."
