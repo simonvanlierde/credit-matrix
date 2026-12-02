@@ -104,6 +104,7 @@ async function load() {
   };
   poke();
   let received = 0;
+  let posted = -1;
   const cache = await openCache();
   const [vocabularyFile, configFile, bestFile] = ["tokenizer.json", "config.json", "best.json"].map((file) =>
     download(file, cache, controller.signal, poke),
@@ -111,7 +112,10 @@ async function load() {
   const model = download(MODEL_FILE, cache, controller.signal, (n) => {
     poke();
     received += n;
-    post({ progress: { phase: "download", percent: Math.min(100, (100 * received) / (bytes[MODEL_FILE] ?? 1)) } });
+    // A chunk is a few KB of a multi-MB model: post whole percents only, each re-renders the modal.
+    const percent = Math.min(100, Math.floor((100 * received) / (bytes[MODEL_FILE] ?? 1)));
+    if (percent !== posted) post({ progress: { phase: "download", percent } });
+    posted = percent;
   });
   // The timer guards downloads only: parsing and InferenceSession.create on a slow phone may take longer.
   Promise.all([vocabularyFile, configFile, bestFile, model]).then(
