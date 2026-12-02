@@ -1393,6 +1393,9 @@ msgstr "Papéis sugeridos"
 msgid "statementReviewSuggestions"
 msgstr "Selecione os papéis a adicionar."
 
+msgid "statementChooseContributor"
+msgstr "Escolher colaborador"
+
 msgid "statementReviewPickAuthor"
 msgstr "Escolha a pessoa a quem a declaração se refere para ver os papéis sugeridos."
 

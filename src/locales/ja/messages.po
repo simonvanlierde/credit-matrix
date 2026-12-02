@@ -1393,6 +1393,9 @@ msgstr "提案された役割"
 msgid "statementReviewSuggestions"
 msgstr "追加する役割を選択してください。"
 
+msgid "statementChooseContributor"
+msgstr "貢献者を選ぶ"
+
 msgid "statementReviewPickAuthor"
 msgstr "記述が指している人を選ぶと、その人に提案された役割が表示されます。"
 

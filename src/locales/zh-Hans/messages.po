@@ -1393,6 +1393,9 @@ msgstr "建议的角色"
 msgid "statementReviewSuggestions"
 msgstr "请选择要添加的角色。"
 
+msgid "statementChooseContributor"
+msgstr "选择贡献者"
+
 msgid "statementReviewPickAuthor"
 msgstr "请选择声明所指的人，以查看为其建议的角色。"
 

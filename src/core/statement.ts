@@ -62,6 +62,7 @@ export interface ParsedStatement {
   /**
    * Each distinct unresolved token once, in the order found: the authors it could be (empty when it
    * fits no one) and the roles the statement gives it, which `assignments` leaves out.
+   * For review, a joined token can also expose its individual initials and candidates without assigning roles.
    */
   unmatched: { token: string; candidates: number[]; roles: CreditRoleName[] }[];
 }
@@ -809,6 +810,7 @@ export function parseStatement(statement: string, authorList: readonly Statement
   }
   text = maskRanges(text, allRanges);
   // Role-first statements repeat each author's initials per role.
+  const joinedChoices = new Map<string, ParsedStatement["unmatched"]>();
   const resolved = new Map<string, number[]>();
   for (const m of text.matchAll(INITIALS_RE)) {
     const token = m[0].trim();
@@ -839,6 +841,17 @@ export function parseStatement(statement: string, authorList: readonly Statement
         for (const [k, [at, part]] of parts.entries())
           mentions.push([at, at + part.length, "A", ids[k]?.[0] as number]);
         continue;
+      }
+      if (
+        hits.length === 0 &&
+        ids.some((h) => h.length > 1) &&
+        parts.every(([, part]) => [...part].filter(isUpper).length >= 2)
+      ) {
+        const choices = parts.flatMap(([, part], i) => {
+          const candidates = ids[i] ?? [];
+          return candidates.length === 1 ? [] : [{ token: part, candidates, roles: [] }];
+        });
+        joinedChoices.set(token, choices);
       }
     }
     if (hits.length === 1) {
@@ -1011,6 +1024,21 @@ export function parseStatement(statement: string, authorList: readonly Statement
       .map((slug) => ROLE_BY_SLUG.get(slug) as CreditRoleName)
       .sort((a, b) => roleOrder(a) - roleOrder(b));
   });
+  // Keep the joined token's deterministic reading and surface its separate initials for review.
+  const reviewUnmatched =
+    joinedChoices.size === 0
+      ? unmatched
+      : unmatched.flatMap((entry) => {
+          const choices = joinedChoices.get(entry.token);
+          if (!choices) return [entry];
+          const review = entry.roles.length > 0 ? [entry] : [];
+          for (const choice of choices) {
+            if (unmatchedAt.has(choice.token)) continue;
+            unmatchedAt.set(choice.token, unmatchedAt.size);
+            review.push(choice);
+          }
+          return review;
+        });
   return {
     assignments: [...assignments]
       .map((pair) => {
@@ -1019,6 +1047,6 @@ export function parseStatement(statement: string, authorList: readonly Statement
       })
       .sort((a, b) => a.author - b.author || roleOrder(a.role) - roleOrder(b.role)),
     unresolved,
-    unmatched,
+    unmatched: reviewUnmatched,
   };
 }

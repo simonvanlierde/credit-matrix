@@ -1393,6 +1393,9 @@ msgstr "Voorgestelde rollen"
 msgid "statementReviewSuggestions"
 msgstr "Selecteer de rollen die je wilt toevoegen."
 
+msgid "statementChooseContributor"
+msgstr "Kies een bijdrager"
+
 msgid "statementReviewPickAuthor"
 msgstr "Kies wie in de verklaring wordt bedoeld om de voorgestelde rollen te zien."
 

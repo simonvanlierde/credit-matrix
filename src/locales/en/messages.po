@@ -1393,6 +1393,9 @@ msgstr "Suggested roles"
 msgid "statementReviewSuggestions"
 msgstr "Select the roles to add."
 
+msgid "statementChooseContributor"
+msgstr "Choose contributor"
+
 msgid "statementReviewPickAuthor"
 msgstr "Choose who the statement means to see their suggested roles."
 

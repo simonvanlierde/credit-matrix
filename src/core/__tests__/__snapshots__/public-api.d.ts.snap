@@ -1807,6 +1807,7 @@ interface ParsedStatement {
   /**
    * Each distinct unresolved token once, in the order found: the authors it could be (empty when it
    * fits no one) and the roles the statement gives it, which `assignments` leaves out.
+   * For review, a joined token can also expose its individual initials and candidates without assigning roles.
    */
   unmatched: {
     token: string;

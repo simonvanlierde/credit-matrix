@@ -132,9 +132,12 @@ function reviewStatement(
   accepted: ReadonlySet<string> = new Set(),
 ): StatementReview {
   const { assignments, unmatched } = parseStatement(text, authors.map(statementAuthor));
+  const selected = new Map(
+    unmatched.map(({ token, candidates }) => [token, candidates.find((i) => authors[i]?.id === picks[token])]),
+  );
   const picked = unmatched.flatMap(({ token, roles }) => {
-    const author = authors.findIndex((a) => a.id === picks[token]);
-    return author < 0 ? [] : roles.map((role) => ({ author, role }));
+    const author = selected.get(token);
+    return author === undefined ? [] : roles.map((role) => ({ author, role }));
   });
   const found = [...assignments, ...picked];
   // Counted before picks, so picking who a token means never switches to or from the model's own reading.
@@ -146,12 +149,15 @@ function reviewStatement(
   );
   // The model scores each author, so its suggestions cannot say which shared mention it read.
   const held = new Set<number>();
+  const chosen = new Set<number>();
+  const pending = new Set<number>();
   const matches = unmatched.map((u) => {
     const modelChoice = u.candidates.length > 1 && u.candidates.some((i) => readings[i]?.suggested.length);
     if (modelChoice) {
-      for (const i of u.candidates) {
-        if (picks[u.token] !== authors[i]?.id) held.add(i);
-      }
+      for (const i of u.candidates) held.add(i);
+      const pick = selected.get(u.token);
+      if (pick !== undefined) chosen.add(pick);
+      else if (picks[u.token] !== LEAVE_OUT) for (const i of u.candidates) pending.add(i);
     }
     return {
       ...u,
@@ -161,7 +167,9 @@ function reviewStatement(
   });
   return summarize(
     authors,
-    readings.map((reading, i) => (held.has(i) ? { ...reading, suggested: [], maybe: [] } : reading)),
+    readings.map((reading, i) =>
+      pending.has(i) || (held.has(i) && !chosen.has(i)) ? { ...reading, suggested: [], maybe: [] } : reading,
+    ),
     matches,
     accepted,
     rulesRead,
@@ -331,11 +339,19 @@ export function ImportModal({
   const [text, setText] = useState("");
   // The statement under review, the contributor chosen per ambiguous token, and the model suggestions taken
   // (suggestionKey); the review itself is derived, so a choice updates the counts, the rows and Apply together.
-  const [reviewed, setReviewed] = useState<{
+  const [storedReview, setReviewed] = useState<{
     statement: string;
+    rosterKey: string;
     picks: Record<string, string>;
     accepted: string[];
   } | null>(null);
+  const rosterKey = JSON.stringify(draftAuthors.map((author) => [author.id, author.name, statementAuthor(author)]));
+  const reviewed =
+    storedReview && storedReview.rosterKey !== rosterKey
+      ? { ...storedReview, rosterKey, picks: {}, accepted: [] }
+      : storedReview;
+  // A roster edit from another tab can change who an earlier choice refers to.
+  if (reviewed !== storedReview) setReviewed(reviewed);
   // Keyed on the statement and the names read: a new statement, a roster change, Back or closing drops it.
   const { reading: modelRead, read: readWithModel } = useStatementReading(
     reviewed?.statement ?? null,
@@ -521,7 +537,7 @@ export function ImportModal({
         }
         // Opened even when the rules find nothing, as for prose ("A.B. wrote the paper"): the review
         // offers the model.
-        setReviewed({ statement, picks: {}, accepted: [] });
+        setReviewed({ statement, rosterKey, picks: {}, accepted: [] });
         return;
       }
       const parsed = await readImport(text, controller.signal);
@@ -1129,7 +1145,7 @@ export function ImportModal({
                                 {token}
                               </span>
                               <Select
-                                value={reviewed.picks[token] ?? LEAVE_OUT}
+                                value={reviewed.picks[token] ?? (modelChoice ? "" : LEAVE_OUT)}
                                 onValueChange={(id) =>
                                   setReviewed({
                                     ...reviewed,
@@ -1145,7 +1161,7 @@ export function ImportModal({
                                   aria-labelledby={`statement-pick-${k}`}
                                   aria-describedby={`statement-pick-roles-${k}`}
                                 >
-                                  <SelectValue />
+                                  <SelectValue placeholder={t("statementChooseContributor")} />
                                 </SelectTrigger>
                                 <SelectContent container={dialog}>
                                   {candidates.map(({ id, name }) => (

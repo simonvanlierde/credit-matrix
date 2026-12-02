@@ -148,12 +148,12 @@ test("the model reads a 20-author statement within budget, and again from the ca
 
 test("shared initials and negated credit need explicit review with the real model", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "runs the pinned model in Chromium");
-  test.setTimeout(LOAD_BUDGET_MS + 2 * READ_BUDGET_MS);
+  test.setTimeout(LOAD_BUDGET_MS + 3 * READ_BUDGET_MS);
   await asReturningVisitor(page);
   await useLocalModel(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  await page.locator("#import-text").fill("Ada Lovelace\nAvery Lane");
+  await page.locator("#import-text").fill("Ada Lovelace\nAvery Lane\nCharles Darwin");
   await page.getByRole("button", { name: "Import data" }).click();
 
   const read = async (statement: string) => {
@@ -168,14 +168,31 @@ test("shared initials and negated credit need explicit review with the real mode
   const collision = await read("A.L. designed the study and wrote the analysis code.");
   const apply = page.getByRole("button", { name: "Apply roles" });
   await expect(apply).toBeDisabled();
-  await expect(collision.getByRole("button", { name: "Software" })).toHaveCount(0);
+  await expect(
+    collision
+      .getByRole("listitem")
+      .filter({ hasText: /Ada Lovelace|Avery Lane/ })
+      .getByRole("button", { name: "Software" }),
+  ).toHaveCount(0);
   await collision.getByRole("combobox", { name: "A.L." }).click();
   await page.getByRole("option", { name: "Ada Lovelace" }).click();
-  const software = collision.getByRole("button", { name: "Software" });
+  const software = collision
+    .getByRole("listitem")
+    .filter({ hasText: "Ada Lovelace" })
+    .getByRole("button", { name: "Software" });
   await expect(software).toHaveAttribute("aria-pressed", "false");
-  await expect(
-    collision.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Software" }) }),
-  ).toContainText("Ada Lovelace");
+  await page.keyboard.press("Escape");
+
+  const adjacent = await read("A.L. C.D. designed the study.");
+  const methodology = (name: string) =>
+    adjacent.getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: "Methodology" });
+  await expect(methodology("Charles Darwin")).toHaveAttribute("aria-pressed", "false");
+  await expect(adjacent.getByRole("button", { name: "Methodology" })).toHaveCount(1);
+  await adjacent.getByRole("combobox", { name: "A.L." }).click();
+  await page.getByRole("option", { name: "Ada Lovelace" }).click();
+  await expect(methodology("Ada Lovelace")).toHaveAttribute("aria-pressed", "false");
+  await expect(methodology("Avery Lane")).toHaveCount(0);
+  await expect(apply).toBeDisabled();
   await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 390, height: 844 });

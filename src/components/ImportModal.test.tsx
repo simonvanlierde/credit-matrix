@@ -671,6 +671,60 @@ describe("a pasted CRediT statement", () => {
     expect(next.map(roles)).toEqual([["Software"], []]);
   });
 
+  it("asks about an ambiguous token next to a second set of initials", async () => {
+    vi.mocked(readStatement).mockResolvedValue({
+      labels: ["methodology"],
+      probabilities: [[0.98], [0.97], [0.96]],
+      threshold: 0.4,
+    });
+    renderModal(3, undefined, {
+      authors: [createAuthor("Ada Lovelace"), createAuthor("Avery Lane"), createAuthor("Charles Darwin")],
+    });
+    paste("A.L. C.D. designed the study.");
+    await review();
+    await act(async () => fireEvent.click(readButton()));
+
+    expect(screen.getAllByRole("button", { name: "Methodology" })).toHaveLength(1);
+    expect(listOf("Charles Darwin")).toContain("Methodology");
+    await pick("A.L.", "Ada Lovelace");
+    expect(screen.getAllByRole("button", { name: "Methodology" })).toHaveLength(2);
+    expect(listOf("Ada Lovelace")).toContain("Methodology");
+    expect(noRolesLine()).toContain("Avery Lane (could be A.L.)");
+  });
+
+  it("offers roles for both contributors chosen from overlapping initials", async () => {
+    vi.mocked(readStatement).mockResolvedValue({
+      labels: ["methodology", "software"],
+      probabilities: [
+        [0.98, 0.1],
+        [0.1, 0.97],
+      ],
+      threshold: 0.4,
+    });
+    const { onApplyStatement } = renderModal(2, undefined, {
+      authors: [createAuthor("Ada Lovelace"), createAuthor("Avery Lane")],
+    });
+    paste("A.L. designed the study; AL wrote the code.");
+    await review();
+    await act(async () => fireEvent.click(readButton()));
+
+    await pick("A.L.", "Ada Lovelace");
+    expect(screen.queryByRole("button", { name: "Methodology" })).toBeNull();
+    await pick("AL", english.statementLeaveOut);
+    expect(listOf("Ada Lovelace")).toContain("Methodology");
+    expect(screen.queryByRole("button", { name: "Software" })).toBeNull();
+    await pick("AL", "Avery Lane");
+    expect(listOf("Ada Lovelace")).toContain("Methodology");
+    expect(listOf("Avery Lane")).toContain("Software");
+    fireEvent.click(screen.getByRole("button", { name: "Methodology" }));
+    fireEvent.click(screen.getByRole("button", { name: "Software" }));
+    fireEvent.click(screen.getByRole("button", { name: english.statementApply }));
+
+    const [next] = onApplyStatement.mock.calls[0] ?? [];
+    const roles = (author: Contributor) => author.contributions.filter((c) => c.score > 0).map((c) => c.role);
+    expect(next.map(roles)).toEqual([["Methodology"], ["Software"]]);
+  });
+
   it("keeps the rules' roles and says so when the model cannot load", async () => {
     vi.mocked(readStatement).mockRejectedValue(new Error("offline"));
     renderModal(1, undefined, { authors: [createAuthor("Ada Lovelace")] });

@@ -1393,6 +1393,9 @@ msgstr "Vorgeschlagene Rollen"
 msgid "statementReviewSuggestions"
 msgstr "Wählen Sie die Rollen aus, die Sie hinzufügen möchten."
 
+msgid "statementChooseContributor"
+msgstr "Person auswählen"
+
 msgid "statementReviewPickAuthor"
 msgstr "Wählen Sie die gemeinte Person aus, um ihre vorgeschlagenen Rollen zu sehen."
 
