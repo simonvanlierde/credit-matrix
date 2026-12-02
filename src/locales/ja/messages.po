@@ -1088,10 +1088,13 @@ msgid "normsCoverage"
 msgstr "<name>{field}</name>の CRediT 役割付きオープンアクセス研究論文 {articles, number} 件（{date} 時点の Europe PMC ファイルより）。少なくとも 1 つの役割を持つ著者のみを数えています。"
 
 msgid "normsChecked"
-msgstr "人が論文 {articles, number} 件を確認しました。記述形式で重み付けすると、{exact} で著者と役割の組がすべて一致しました。"
+msgstr "人が論文 {articles, number} 件を確認しました。重み付けすると、{exact} で著者と役割の組がすべて一致しました。"
 
 msgid "normsCheckedScope"
-msgstr "対象は貢献記述を取得でき、DOI がある 2022～2026 年の論文で、形式ごとに 20 件です。人が候補ラベルを確認しました。エンコーダーは {reader} です。"
+msgstr "対象は貢献記述を取得でき、DOI がある 2022～2026 年の論文で、形式ごとに 20 件です。人が候補ラベルを確認しました。"
+
+msgid "normsCheckedEncoder"
+msgstr "エンコーダーは {reader} です。"
 
 msgid "normsYourPosition"
 msgstr "この下書きでのあなたの順番：{position, select, single {単独著者} first {筆頭著者} middle {中間の著者} other {最終著者}}。"
@@ -1430,7 +1433,7 @@ msgid "censusAccuracyTitle"
 msgstr "評価用の貢献記述でのエンコーダーの一致度"
 
 msgid "censusAccuracy"
-msgstr "評価用の貢献記述 {articles} 件で、著者と役割の組について言語モデルによる参照ラベルとの一致度を測定しました。F1 は CRediT 用語で {worded}、散文で {narrative} でした。"
+msgstr "評価用の貢献記述 {articles} 件で、{reader} が抽出した著者と役割の組について言語モデルによる参照ラベルとの一致度を測定しました。F1 は CRediT 用語で {worded}、散文で {narrative} でした。"
 
 msgid "censusIncomplete"
 msgstr "このスナップショットは不完全です。一部のソースファイルが読み込まれていないか、分野が未設定のジャーナルがあります。"
@@ -1448,7 +1451,7 @@ msgid "censusNarrative"
 msgstr "散文から抽出した役割"
 
 msgid "censusNarrativeUnavailable"
-msgstr "このスナップショットでは散文から抽出した役割を別に集計していません。"
+msgstr "このスナップショットには散文から抽出した役割の完全な集計がありません。"
 
 msgid "censusCompareTitle"
 msgstr "センサスと OpenAlex の比較"

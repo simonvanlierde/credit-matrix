@@ -72,17 +72,25 @@ QUERIES = {
 
 def _count_narrative(con: duckdb.DuckDBPyConnection, years: list[dict]) -> None:
     readings = con.execute(
-        f"SELECT a.year, a.statement FROM census_articles a WHERE {_RESEARCH}"
-        " AND a.style = 'none' AND a.reader = 'encoder' AND a.n_authors_with_roles > 0"
+        f"SELECT a.year, a.statement, a.reader FROM census_articles a WHERE {_RESEARCH}"
+        " AND a.style = 'none' AND a.statement IS NOT NULL"
+        " AND (a.reader IS DISTINCT FROM 'encoder' OR a.n_authors_with_roles > 0)"
         " AND a.year IN (SELECT unnest(?))",
         [[row["year"] for row in years]],
     )
     counts: Counter[int] = Counter()
+    unread: set[int] = set()
     while batch := readings.fetchmany(20_000):
-        # Style 'none' also includes CRediT-worded statements whose authors the rules could not match.
-        counts.update(year for year, statement in batch if not names_credit(clean(statement)))
+        for year, statement, reader in batch:
+            if names_credit(clean(statement)):
+                continue
+            if reader == "encoder":
+                counts[year] += 1
+            else:
+                unread.add(year)
     for row in years:
-        row["narrative_roles"] = counts[row["year"]]
+        if row["year"] not in unread:
+            row["narrative_roles"] = counts[row["year"]]
 
 
 def _compare_openalex(

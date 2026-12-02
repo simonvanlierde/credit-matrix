@@ -1088,10 +1088,13 @@ msgid "normsCoverage"
 msgstr "{articles, number} artigos de investigação em acesso aberto em <name>{field}</name> com funções CRediT, dos ficheiros da Europe PMC de {date}. Contam-se os autores com pelo menos uma função."
 
 msgid "normsChecked"
-msgstr "Uma pessoa verificou {articles, number} artigos. O conjunto completo de pares autor–papel coincidiu em {exact}, com ponderação por formato da declaração."
+msgstr "Uma pessoa verificou {articles, number} artigos. O conjunto completo de pares autor–papel coincidiu em {exact}, após ponderação."
 
 msgid "normsCheckedScope"
-msgstr "A amostra abrange artigos de 2022 a 2026 com DOI e texto de contribuição recolhido, 20 por formato. Uma pessoa reviu as anotações propostas. O codificador foi {reader}."
+msgstr "A amostra abrange artigos de 2022 a 2026 com DOI e texto de contribuição recolhido, 20 por formato. Uma pessoa reviu as anotações propostas."
+
+msgid "normsCheckedEncoder"
+msgstr "O codificador foi {reader}."
 
 msgid "normsYourPosition"
 msgstr "A sua posição neste rascunho: {position, select, single {autor único} first {primeiro autor} middle {autor intermédio} other {último autor}}."
@@ -1430,7 +1433,7 @@ msgid "censusAccuracyTitle"
 msgstr "Concordância do codificador em declarações reservadas para teste"
 
 msgid "censusAccuracy"
-msgstr "Em {articles} declarações reservadas para teste, a concordância dos pares autor–papel com as anotações de referência de modelos de linguagem atingiu F1 de {worded} para termos CRediT e de {narrative} para prosa."
+msgstr "Em {articles} declarações reservadas para teste, a concordância dos pares autor–papel de {reader} com as anotações de referência de modelos de linguagem atingiu F1 de {worded} para termos CRediT e de {narrative} para prosa."
 
 msgid "censusIncomplete"
 msgstr "Este instantâneo está incompleto: alguns ficheiros de origem não foram lidos, ou há revistas ainda sem área."
@@ -1448,7 +1451,7 @@ msgid "censusNarrative"
 msgstr "Papéis extraídos da prosa"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Esta versão dos dados não apresenta uma contagem separada para papéis extraídos da prosa."
+msgstr "Esta versão dos dados não apresenta uma contagem completa para papéis extraídos da prosa."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex ao lado do censo"

@@ -1088,10 +1088,13 @@ msgid "normsCoverage"
 msgstr "{articles, number} open-access research articles in <name>{field}</name> with CRediT roles, from Europe PMC files of {date}. Shares count authors with at least one role."
 
 msgid "normsChecked"
-msgstr "A person checked {articles, number} articles. The complete set of author–role pairs matched in {exact}, weighted by statement format."
+msgstr "A person checked {articles, number} articles. The complete set of author–role pairs matched in {exact}, after weighting."
 
 msgid "normsCheckedScope"
-msgstr "The sample covers 2022–2026 articles with a DOI and captured contribution text, with 20 per format. A person reviewed proposed labels. The encoder was {reader}."
+msgstr "The sample covers 2022–2026 articles with a DOI and captured contribution text, with 20 per format. A person reviewed proposed labels."
+
+msgid "normsCheckedEncoder"
+msgstr "The encoder was {reader}."
 
 msgid "normsYourPosition"
 msgstr "Your position in this draft: {position, select, single {sole} first {first} middle {middle} other {last}} author."
@@ -1430,7 +1433,7 @@ msgid "censusAccuracyTitle"
 msgstr "Encoder agreement on held-out statements"
 
 msgid "censusAccuracy"
-msgstr "On {articles} held-out statements, the encoder’s author–role pairs agreed with language-model reference labels at F1 {worded} for CRediT wording and {narrative} for prose."
+msgstr "On {articles} held-out statements, {reader}’s author–role pairs agreed with language-model reference labels at F1 {worded} for CRediT wording and {narrative} for prose."
 
 msgid "censusIncomplete"
 msgstr "This snapshot is incomplete: some source files were not read, or some journals have no field yet."
@@ -1448,7 +1451,7 @@ msgid "censusNarrative"
 msgstr "Roles recovered from prose"
 
 msgid "censusNarrativeUnavailable"
-msgstr "This snapshot has no separate count for roles recovered from prose."
+msgstr "This snapshot has no complete count for roles recovered from prose."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex beside the census"

@@ -240,8 +240,9 @@ the bulk files, which are restricted: never upload it.
 `census aggregate` writes the counts the app's census page shows to `public/data/census.json` (about
 10 KB, committed). Each year has a research-article total, the number with any census roles
 (`with_roles`), and the number with tags or CRediT wording the rules link to an author (`explicit_credit`).
-When an encoder run was applied, `narrative_roles` counts articles where the encoder found roles in
-statements without distinctive CRediT terms. CRediT-worded statements with no rule match can still
+For a year where the encoder read all captured statements without distinctive CRediT terms,
+`narrative_roles` counts how many of those articles had roles. The key is absent when the encoder
+has not been applied or any of that year's captured prose has yet to be read. CRediT-worded statements with no rule match can still
 contribute to `with_roles` through the encoder. Older JSON contains the explicit style counts, so the
 dashboard can reconstruct explicit use. The narrative count requires the statements and encoder
 results. The file also has roles per author, styles per year, fields and the 20 largest publishers
@@ -272,6 +273,10 @@ it the app shows no accuracy note. It holds no names and no per-article rows. Re
 ```sh
 uv run census norms --labelled data/labels/oa-2026-11-human-a.csv
 ```
+
+With a human check, the norms JSON records the applied encoder as `checked_encoder`. When the
+label file and weighting key match the November Part A sample, `checked_sample` identifies that
+sample so the app can report its scope.
 
 ## Measuring accuracy
 

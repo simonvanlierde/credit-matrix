@@ -1088,10 +1088,13 @@ msgid "normsCoverage"
 msgstr "{articles, number} open-access onderzoeksartikelen in <name>{field}</name> met CRediT-rollen, uit Europe PMC-bestanden van {date}. Alleen auteurs met minstens één rol tellen mee."
 
 msgid "normsChecked"
-msgstr "Een persoon controleerde {articles, number} artikelen. Alle auteur–rolparen kwamen overeen bij {exact}, gewogen per verklaringsvorm."
+msgstr "Een persoon controleerde {articles, number} artikelen. Alle auteur–rolparen kwamen overeen bij {exact}, na weging."
 
 msgid "normsCheckedScope"
-msgstr "De steekproef omvat artikelen uit 2022–2026 met een DOI en gevonden bijdragetekst, 20 per verklaringsvorm. Een persoon beoordeelde voorgestelde labels. De encoder was {reader}."
+msgstr "De steekproef omvat artikelen uit 2022–2026 met een DOI en gevonden bijdragetekst, 20 per verklaringsvorm. Een persoon beoordeelde voorgestelde labels."
+
+msgid "normsCheckedEncoder"
+msgstr "De encoder was {reader}."
 
 msgid "normsYourPosition"
 msgstr "Uw positie in dit concept: {position, select, single {enige auteur} first {eerste auteur} middle {middelste auteur} other {laatste auteur}}."
@@ -1430,7 +1433,7 @@ msgid "censusAccuracyTitle"
 msgstr "Overeenkomst van de encoder op apart gehouden verklaringen"
 
 msgid "censusAccuracy"
-msgstr "Bij {articles} apart gehouden verklaringen haalde de encoder tegenover referentielabels van taalmodellen een F1 van {worded} voor CRediT-termen en {narrative} voor proza."
+msgstr "Bij {articles} apart gehouden verklaringen haalde {reader} tegenover referentielabels van taalmodellen een F1 van {worded} voor CRediT-termen en {narrative} voor proza."
 
 msgid "censusIncomplete"
 msgstr "Deze momentopname is onvolledig: sommige bronbestanden zijn niet gelezen, of tijdschriften hebben nog geen vakgebied."
@@ -1448,7 +1451,7 @@ msgid "censusNarrative"
 msgstr "Rollen uit proza"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Deze momentopname telt rollen uit proza niet apart."
+msgstr "Deze momentopname bevat geen volledige telling van rollen uit proza."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex naast de census"

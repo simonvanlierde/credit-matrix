@@ -1088,10 +1088,13 @@ msgid "normsCoverage"
 msgstr "{articles, number} articles de recherche en libre accès en <name>{field}</name> avec des rôles CRediT, d’après les fichiers Europe PMC du {date}. Seuls les auteurs ayant au moins un rôle sont comptés."
 
 msgid "normsChecked"
-msgstr "Une personne a vérifié {articles, number} articles. Tous les couples auteur–rôle concordent dans {exact} des cas, après pondération par format de déclaration."
+msgstr "Une personne a vérifié {articles, number} articles. Tous les couples auteur–rôle concordent dans {exact} des cas, après pondération."
 
 msgid "normsCheckedScope"
-msgstr "L’échantillon couvre les articles de 2022 à 2026 ayant un DOI et un texte de contribution extrait, à raison de 20 par format. Une personne a vérifié les annotations proposées. L’encodeur était {reader}."
+msgstr "L’échantillon couvre les articles de 2022 à 2026 ayant un DOI et un texte de contribution extrait, à raison de 20 par format. Une personne a vérifié les annotations proposées."
+
+msgid "normsCheckedEncoder"
+msgstr "L’encodeur était {reader}."
 
 msgid "normsYourPosition"
 msgstr "Votre position dans ce brouillon : {position, select, single {auteur unique} first {premier auteur} middle {auteur intermédiaire} other {dernier auteur}}."
@@ -1430,7 +1433,7 @@ msgid "censusAccuracyTitle"
 msgstr "Accord de l’encodeur sur des déclarations réservées au test"
 
 msgid "censusAccuracy"
-msgstr "Sur {articles} déclarations réservées au test, le score F1 de l’encodeur face aux annotations d’un modèle de langue est de {worded} pour les termes CRediT et de {narrative} pour les textes en prose."
+msgstr "Sur {articles} déclarations réservées au test, le score F1 de {reader} face aux annotations d’un modèle de langue est de {worded} pour les termes CRediT et de {narrative} pour les textes en prose."
 
 msgid "censusIncomplete"
 msgstr "Cet instantané est incomplet : certains fichiers sources n’ont pas été lus, ou des revues n’ont pas encore de domaine."
@@ -1448,7 +1451,7 @@ msgid "censusNarrative"
 msgstr "Rôles extraits de la prose"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Cet instantané ne distingue pas les rôles extraits de la prose."
+msgstr "Cet instantané ne contient pas de décompte complet des rôles extraits de la prose."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex à côté du recensement"

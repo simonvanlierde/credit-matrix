@@ -215,3 +215,27 @@ def test_year_series_starts_with_credit_not_narrative_roles(db, tmp_path):
     data = run(db, tmp_path / "out.json", min_articles=1)
     assert data["years"][0]["year"] == 2023
     assert "with_credit" not in data["years"][0]
+
+
+@pytest.mark.parametrize(
+    ("read", "statement", "expected"),
+    [
+        (False, "Io maintained the software.", None),
+        (True, "Io maintained the software.", 0),
+        (False, "Conceptualization: XX", 0),
+    ],
+)
+def test_narrative_series_requires_coverage_of_current_prose_statements(db, tmp_path, read, statement, expected):
+    with_fields(db)
+    with store.connect(db) as con:
+        con.execute("UPDATE articles SET statement = 'Ann wrote the code.' WHERE pmcid = 'PMC2'")
+        con.execute("CREATE TABLE encoder_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)")
+        con.execute("INSERT INTO encoder_assignments VALUES ('PMC2', 1, 'software')")
+        con.execute("INSERT INTO meta VALUES ('encoder', 'run-1')")
+        con.execute("UPDATE articles SET statement = ? WHERE pmcid = 'PMC5'", [statement])
+        if read:
+            con.execute("INSERT INTO encoder_assignments VALUES ('PMC5', NULL, NULL)")
+    data = run(db, tmp_path / "out.json", min_articles=1)
+    assert data["complete"]
+    assert data["years"][-1].get("narrative_roles") == expected
+    assert data["years"][0].get("narrative_roles") == 1

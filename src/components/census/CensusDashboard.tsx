@@ -23,7 +23,7 @@ type CensusData = Omit<CensusJson, "years" | "encoder" | "openalex_roles_fetched
 };
 
 // The shipped encoder's (census/model.json) pair F1 on the untouched test200b set; see census/MODEL_CARD.md.
-const CHECKED = { articles: 200, worded: 0.971, narrative: 0.964 };
+const CHECKED = { run: "ettin-68m-onepass-b8-s2", articles: 200, worded: 0.971, narrative: 0.964 };
 const PLACES = ["all", "first", "middle", "last"] as const;
 const SOURCE = "https://github.com/simonvanlierde/credit-matrix/tree/main/census";
 const MODEL_CARD = "https://github.com/simonvanlierde/credit-matrix/blob/main/census/MODEL_CARD.md";
@@ -199,6 +199,7 @@ export function CensusDashboard({ data }: { data: CensusData }) {
               </p>
               <p className="text-pretty text-on-surface-variant">
                 {t("censusAccuracy", {
+                  reader: CHECKED.run,
                   articles: count(CHECKED.articles),
                   worded: score(CHECKED.worded),
                   narrative: score(CHECKED.narrative),

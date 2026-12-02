@@ -12,6 +12,13 @@ import duckdb
 from census import labels, readers, store
 from census.export import DATASET_VERSION, commit
 from census.fields import has_fields
+from census.runinfo import sha256
+
+# The label file and weighting key identify the November Part A sample in the Human check.
+HUMAN_A_DIGESTS = (
+    "44072783a6432ead2df9dc92178a4158b3ada13f9e5460af66e91d47761b14c8",
+    "6e66b6e6e2fca791c9acba1c649989f35473bc2363192ee836a01a42f00732e0",
+)
 
 MIN_ARTICLES = 1000
 """A field with fewer research articles with roles is left out: its single-author shares would rest on
@@ -104,6 +111,9 @@ def build(
     meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
     (files_date,) = store.one(con, "SELECT max(listed_date) FROM units WHERE finished") or (None,)
     exact, n = checked(con, labelled) if labelled else (None, 0)
+    sample = None
+    if labelled is not None and (sha256(labelled), sha256(labels.key_path(labelled))) == HUMAN_A_DIGESTS:
+        sample = "oa-2026-11-human-a"
     return {
         "snapshot": snapshot,
         "dataset_version": DATASET_VERSION,
@@ -112,6 +122,8 @@ def build(
         "openalex_sources": meta.get("openalex_sources"),
         "checked_exact": exact,
         "checked_articles": n,
+        "checked_sample": sample,
+        "checked_encoder": meta.get("encoder") if labelled is not None else None,
         "min_articles": min_articles,
         "min_authors": MIN_AUTHORS,
         "positions": list(POSITIONS),

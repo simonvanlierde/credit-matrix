@@ -1088,10 +1088,13 @@ msgid "normsCoverage"
 msgstr "<name>{field}</name>领域带有 CRediT 角色的开放获取研究论文 {articles, number} 篇，来自 {date} 的 Europe PMC 文件。仅统计至少有一种角色的作者。"
 
 msgid "normsChecked"
-msgstr "一人核查了 {articles, number} 篇论文。按声明形式加权，{exact} 的论文中所有作者与角色组合均一致。"
+msgstr "一人核查了 {articles, number} 篇论文。加权后，{exact} 的论文中所有作者与角色组合均一致。"
 
 msgid "normsCheckedScope"
-msgstr "样本为 2022 至 2026 年有 DOI 且已获取贡献文本的论文，每种形式 20 篇。由一人核查预先提出的标注。编码器为 {reader}。"
+msgstr "样本为 2022 至 2026 年有 DOI 且已获取贡献文本的论文，每种形式 20 篇。由一人核查预先提出的标注。"
+
+msgid "normsCheckedEncoder"
+msgstr "编码器为 {reader}。"
 
 msgid "normsYourPosition"
 msgstr "您在此草稿中的位次：{position, select, single {唯一作者} first {第一作者} middle {中间作者} other {末位作者}}。"
@@ -1430,7 +1433,7 @@ msgid "censusAccuracyTitle"
 msgstr "编码器在留出声明上的一致程度"
 
 msgid "censusAccuracy"
-msgstr "在 {articles} 份留出声明上，编码器提取的作者与角色组合和语言模型参考标注的 F1 一致度，在使用 CRediT 术语的声明中为 {worded}，在叙述性声明中为 {narrative}。"
+msgstr "在 {articles} 份留出声明上，{reader} 提取的作者与角色组合和语言模型参考标注的 F1 一致度，在使用 CRediT 术语的声明中为 {worded}，在叙述性声明中为 {narrative}。"
 
 msgid "censusIncomplete"
 msgstr "此快照不完整：部分源文件未读取，或有期刊尚无学科领域。"
@@ -1448,7 +1451,7 @@ msgid "censusNarrative"
 msgstr "从叙述性声明提取的角色"
 
 msgid "censusNarrativeUnavailable"
-msgstr "此快照未单独统计从叙述性声明提取的角色。"
+msgstr "此快照未完整统计从叙述性声明提取的角色。"
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex 与普查对照"

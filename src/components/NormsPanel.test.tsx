@@ -2,7 +2,15 @@ import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CREDIT_ROLES, createAuthor } from "@/core";
 import { creditSlug } from "@/core/credit-roles";
-import { type FieldNorms, NORM_FIELDS, NORMS, normRows, positionOf, selfPosition } from "@/lib/field-norms";
+import {
+  type FieldNorms,
+  NORM_FIELDS,
+  NORMS,
+  normRows,
+  normsCheckProvenance,
+  positionOf,
+  selfPosition,
+} from "@/lib/field-norms";
 import { english } from "@/lib/test-messages";
 import { IntlProvider } from "@/lib/translations";
 import { messages as en } from "@/locales/en/messages";
@@ -83,6 +91,15 @@ describe("normRows", () => {
     }
     // A renamed slug on either side would leave a row of dashes.
     expect(NORMS.roles).toEqual(CREDIT_ROLES.map((role) => creditSlug(role.url)));
+  });
+});
+
+it("reports the applied run and sample of a rebuilt hand check", () => {
+  const snapshot = { ...NORMS, code_commit: "new", checked_sample: "oa-2026-11-human-a", checked_encoder: "other-run" };
+  expect(normsCheckProvenance(snapshot)).toEqual({ sample: "oa-2026-11-human-a", encoder: "other-run" });
+  expect(normsCheckProvenance({ ...NORMS, checked_sample: null, checked_encoder: null })).toEqual({
+    sample: null,
+    encoder: null,
   });
 });
 

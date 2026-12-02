@@ -26,10 +26,16 @@ describe("CensusDashboard", () => {
       openalex_roles_fetched: null,
     });
     expect(html).toContain("explicit CRediT use in 8%");
-    expect(html).toContain("This snapshot has no separate count for roles recovered from prose.");
+    expect(html).toContain("This snapshot has no complete count for roles recovered from prose.");
     expect(html).not.toContain(">Roles recovered from prose<");
     expect(html).not.toContain("NaN%");
     expect(html).not.toContain("OpenAlex beside the census");
+  });
+
+  it("identifies the benchmarked run independently of the snapshot's encoder", () => {
+    const html = render({ ...census, encoder: "unscored-corpus-run" });
+    expect(html).toContain("ettin-68m-onepass-b8-s2’s author–role pairs agreed");
+    expect(html).toContain("unscored-corpus-run");
   });
 
   it("shows a measured zero in the prose series", () => {
@@ -41,7 +47,7 @@ describe("CensusDashboard", () => {
     expect(html).toContain("explicit CRediT use in 9%");
     expect(html).toContain(">Roles recovered from prose<");
     expect(html).toContain("0% in 2020");
-    expect(html).not.toContain("This snapshot has no separate count");
+    expect(html).not.toContain("This snapshot has no complete count");
   });
 
   it("hides older and partial comparisons without proof of complete coverage", () => {

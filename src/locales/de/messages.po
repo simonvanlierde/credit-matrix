@@ -1088,10 +1088,13 @@ msgid "normsCoverage"
 msgstr "{articles, number} frei zugängliche Forschungsartikel in <name>{field}</name> mit CRediT-Rollen, aus Europe-PMC-Dateien vom {date}. Gezählt werden Autorinnen und Autoren mit mindestens einer Rolle."
 
 msgid "normsChecked"
-msgstr "Eine Person prüfte {articles, number} Artikel. In {exact} stimmten alle Autor-Rollen-Paare überein, gewichtet nach Erklärungsformat."
+msgstr "Eine Person prüfte {articles, number} Artikel. In {exact} stimmten alle Autor-Rollen-Paare überein, nach Gewichtung."
 
 msgid "normsCheckedScope"
-msgstr "Die Stichprobe umfasst Artikel von 2022 bis 2026 mit DOI und erfasstem Beitragstext, je 20 pro Format. Eine Person prüfte die vorgeschlagenen Labels. Der Encoder war {reader}."
+msgstr "Die Stichprobe umfasst Artikel von 2022 bis 2026 mit DOI und erfasstem Beitragstext, je 20 pro Format. Eine Person prüfte die vorgeschlagenen Labels."
+
+msgid "normsCheckedEncoder"
+msgstr "Der Encoder war {reader}."
 
 msgid "normsYourPosition"
 msgstr "Ihre Position in diesem Entwurf: {position, select, single {alleinige Autorschaft} first {Erstautorschaft} middle {mittlere Autorschaft} other {Letztautorschaft}}."
@@ -1430,7 +1433,7 @@ msgid "censusAccuracyTitle"
 msgstr "Übereinstimmung des Encoders auf zurückgehaltenen Erklärungen"
 
 msgid "censusAccuracy"
-msgstr "Für {articles} zurückgehaltene Erklärungen wurden die Autor-Rollen-Paare des Encoders mit Sprachmodell-Referenzlabels verglichen. Der F1-Wert beträgt {worded} für CRediT-Begriffe und {narrative} für Fließtext."
+msgstr "Für {articles} zurückgehaltene Erklärungen wurden die Autor-Rollen-Paare von {reader} mit Sprachmodell-Referenzlabels verglichen. Der F1-Wert beträgt {worded} für CRediT-Begriffe und {narrative} für Fließtext."
 
 msgid "censusIncomplete"
 msgstr "Dieser Stand ist unvollständig: Einige Quelldateien wurden nicht gelesen, oder Zeitschriften haben noch kein Fachgebiet."
@@ -1448,7 +1451,7 @@ msgid "censusNarrative"
 msgstr "Rollen aus Fließtext"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Dieser Stand weist Rollen aus Fließtext nicht gesondert aus."
+msgstr "Für diesen Datenstand liegt keine vollständige Zählung der aus Fließtext ermittelten Rollen vor."
 
 msgid "censusCompareTitle"
 msgstr "OpenAlex neben dem Zensus"
