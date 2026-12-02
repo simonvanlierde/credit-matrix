@@ -1,5 +1,5 @@
 import { Check, ChevronDown, CircleAlert, FileUp, LoaderCircle, Plus, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type Contributor,
   CREDIT_ROLES,
@@ -357,15 +357,14 @@ export function ImportModal({
     reviewed?.statement ?? null,
     draftAuthors.map(modelName),
   );
-  const review =
-    reviewed &&
-    reviewStatement(
-      reviewed.statement,
-      draftAuthors,
-      reviewed.picks,
-      modelRead?.status === "done" ? modelRead.result : undefined,
-      new Set(reviewed.accepted),
-    );
+  const modelResult = modelRead?.status === "done" ? modelRead.result : undefined;
+  // Download progress re-renders the modal many times a second: parse only when an input changes.
+  const review = useMemo(
+    () =>
+      reviewed &&
+      reviewStatement(reviewed.statement, draftAuthors, reviewed.picks, modelResult, new Set(reviewed.accepted)),
+    [reviewed, draftAuthors, modelResult],
+  );
   const noRoles = review?.rows.filter((row) => row.roles.length === 0 && row.suggested.length === 0) ?? [];
   const reviewOpen = reviewed !== null;
   const [statementLevel, setStatementLevel] = useState(String(DEFAULT_BULK_LEVEL));
@@ -950,7 +949,7 @@ export function ImportModal({
             </div>
           )}
 
-          {review && (
+          {review && reviewed && (
             <section
               aria-labelledby="statement-review-title"
               className="rounded-lg bg-surface-container-low p-4 text-sm"

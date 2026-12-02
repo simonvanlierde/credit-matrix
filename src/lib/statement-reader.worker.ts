@@ -5,6 +5,7 @@
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { env, InferenceSession, Tensor } from "onnxruntime-web/wasm";
 import shipped from "../../census/model.json";
+import { sha256Hex } from "../core/sha256";
 import type { ReaderReply, ReaderRequest } from "./statement-reader";
 import { chunks, MARKER, MODEL_FILE, statementRoom } from "./statement-reader";
 import { type TokenizerJson, tokenizer } from "./tokenizer";
@@ -30,8 +31,6 @@ env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareC
 export const STALL_MS = 60_000;
 
 const post = (reply: ReaderReply) => self.postMessage(reply);
-const hex = (buffer: ArrayBuffer) =>
-  Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** The offline copy, or none where storage is blocked (some private windows): the reader works without it. */
 async function openCache(): Promise<Cache | undefined> {
@@ -71,7 +70,7 @@ async function download(
     received += read.value.length;
     onChunk(read.value.length);
   }
-  if (received !== size || hex(await crypto.subtle.digest("SHA-256", body)) !== want) throw refused;
+  if (received !== size || (await sha256Hex(body)) !== want) throw refused;
   // A load that failed meanwhile caches nothing more.
   signal.throwIfAborted();
   // Out of space: read without the offline copy.
@@ -104,6 +103,7 @@ async function load() {
   };
   poke();
   let received = 0;
+  let posted = -1;
   const cache = await openCache();
   const [vocabularyFile, configFile, bestFile] = ["tokenizer.json", "config.json", "best.json"].map((file) =>
     download(file, cache, controller.signal, poke),
@@ -111,7 +111,10 @@ async function load() {
   const model = download(MODEL_FILE, cache, controller.signal, (n) => {
     poke();
     received += n;
-    post({ progress: { phase: "download", percent: Math.min(100, (100 * received) / (bytes[MODEL_FILE] ?? 1)) } });
+    // A chunk is a few KB of a multi-MB model: post whole percents only, each re-renders the modal.
+    const percent = Math.min(100, Math.floor((100 * received) / (bytes[MODEL_FILE] ?? 1)));
+    if (percent !== posted) post({ progress: { phase: "download", percent } });
+    posted = percent;
   });
   // The timer guards downloads only: parsing and InferenceSession.create on a slow phone may take longer.
   Promise.all([vocabularyFile, configFile, bestFile, model]).then(

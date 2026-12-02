@@ -11,7 +11,7 @@ import { loadCatalog } from "./catalogs";
  * and CSV/XML/JSON interchange stay in canonical English.
  */
 
-export interface RoleTranslation {
+interface RoleTranslation {
   name: string;
   description: string;
 }

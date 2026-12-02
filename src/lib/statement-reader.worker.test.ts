@@ -312,6 +312,11 @@ describe("the statement reader worker", () => {
     await handle({ id: 0, statement: "S", authors: ["Ada"] });
     expect(ort.create).toHaveBeenCalledWith(new Uint8Array(MODEL), { executionProviders: ["wasm"] });
     expect(last()).toHaveProperty("result");
+    // The empty piece leaves the whole percent where it was: no progress message for it.
+    const percents = replies.flatMap((r) =>
+      "progress" in r && r.progress.phase === "download" ? [r.progress.percent] : [],
+    );
+    expect(percents).toEqual([25, 75, 100]);
   });
 
   it("stops each cancelled request between chunks, not only the last one cancelled", async () => {

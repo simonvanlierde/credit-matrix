@@ -11,7 +11,7 @@ vulnerability as [SECURITY.md](SECURITY.md) says, not in an issue.
 
 ## Getting set up
 
-**Prerequisites:** Node ≥ 26, pnpm 12.
+**Prerequisites:** Node ≥ 26, pnpm 12, and [uv](https://docs.astral.sh/uv/) (`pnpm verify` and the pre-commit hook run Python tools through it).
 
 ```bash
 git clone https://github.com/simonvanlierde/credit-matrix
@@ -164,11 +164,11 @@ at the `v<version>` tag, since Typst Universe shows only the package folder.
   to the importers, with [fast-check](https://fast-check.dev). A failure prints the seed and the
   smallest input that fails: add that input as a fixed test next to the fix.
 - **Mutation tests**: `pnpm mutation` runs [StrykerJS](https://stryker-mutator.io) on the import
-  and export code in `src/core` (`export/`, `import.ts`, `share-payload.ts`, `parse-authors.ts`
-  and `statement.ts`). It changes the code one small edit at a time and runs the `core` tests
+  and export code in `src/core` (`export/`, `import.ts`, `share-payload.ts`, `parse-authors.ts`,
+  `statement.ts`, `author.ts`, `merge-row.ts`, `share-link.ts` and `orcid-proof.ts`). It changes the code one small edit at a time and runs the `core` tests
   against each change, to find code the tests run but do not check. The header of
-  `test/mutation-baseline.txt` keeps the current score. It takes about 4 minutes with its 8
-  workers, so pull requests do not run it in full; the Mutation workflow runs it weekly, and from the
+  `test/mutation-baseline.txt` keeps the current score. It takes about 18 minutes with its 8
+  workers and 80 to 160 on a CI runner, so pull requests do not run it in full; the Mutation workflow runs it weekly, and from the
   Actions tab with "Run workflow". `pnpm mutation:diff` mutates the selected source files that changed
   since the merge base with `origin/main` (set `MUTATION_BASE` for another base) and lists
   the survivors the baseline lacks. The Mutation diff workflow runs it on ready pull requests that
@@ -200,6 +200,8 @@ at the `v<version>` tag, since Typst Universe shows only the package folder.
   `pnpm verify` includes these builds and checks the Python extension and tests with Ruff and ty.
 - **Quarto**: the rendered Quarto test (`integrations/quarto/credit-matrix.test.ts`) needs `quarto`
   on your `PATH` and is skipped without it. CI installs Quarto, so it always runs there.
+- **Real author names**: the two real-name tests in `src/core/__tests__/shared-names.test.ts` are skipped until
+  `uv run --script conformance/names/fetch_real_names.py` has filled the cache. CI runs it and sets `REQUIRE_REAL_NAMES=1`.
 - **One behaviour, defined in core**: wording, role names, levels and initials are defined once, in
   `src/core`. An integration that can run JavaScript calls the package or its CLI (MyST, Sphinx, the
   Quarto heatmap). One that cannot (the Typst package, the Quarto statement in Lua) reads data
@@ -273,7 +275,7 @@ subdomain. The sitemap to submit is `https://credit.duinlab.nl/sitemap.xml`.
 
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/). commitlint checks
   them in a `commit-msg` hook.
-- The lefthook hooks format staged files when you commit, and run `pnpm verify` when you push.
+- The lefthook hooks format staged files when you commit. When you push, they run `pnpm verify`, and skip it when the pushed commits only change `docs/` or `LICENSE` or only delete files; CI still checks those.
 - Keep each PR to one change. Say what it changes and how you checked it.
 - Sign off every commit, as the next section says.
 

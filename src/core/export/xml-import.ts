@@ -19,7 +19,7 @@ export interface XmlElement {
 }
 
 /** A DOM node: text is `nodeType` 3, an element 1. */
-export interface XmlNode {
+interface XmlNode {
   readonly nodeType: number;
   readonly textContent: string | null;
   readonly localName?: string;

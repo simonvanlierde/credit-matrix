@@ -24,6 +24,10 @@ export default {
     "src/core/share-payload.ts",
     "src/core/parse-authors.ts",
     "src/core/statement.ts",
+    "src/core/author.ts",
+    "src/core/merge-row.ts",
+    "src/core/share-link.ts",
+    "src/core/orcid-proof.ts",
   ],
   // The core reads the shared name data in census/src, statement tests read the census corpus,
   // and heatmap option tests read the Typst library, so these paths stay in the sandbox.
