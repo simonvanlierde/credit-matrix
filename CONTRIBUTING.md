@@ -5,6 +5,8 @@ is for, [DESIGN.md](DESIGN.md) holds the design rules UI changes have to follow,
 [docs/architecture.md](docs/architecture.md) says where things live. I record design decisions in
 [docs/adr](docs/adr/).
 
+[AUTHORSHIP.md](AUTHORSHIP.md) explains how I credit contributions.
+
 To report a bug, open an [issue](https://github.com/simonvanlierde/credit-matrix/issues) and say
 what you did, what you expected, what happened, and which version or URL you used. Report a
 vulnerability as [SECURITY.md](SECURITY.md) says, not in an issue.
