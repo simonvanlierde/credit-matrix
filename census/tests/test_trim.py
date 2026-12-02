@@ -3,8 +3,9 @@ import hashlib
 
 import pytest
 from helpers import article, contrib
+from lxml import etree
 
-from census import bulk, cli, rows, store, trim
+from census import bulk, cli, jats, rows, store, trim
 
 UNIT = "PMC1_PMC9.xml.gz"
 BODY = (
@@ -181,3 +182,17 @@ def test_trim_refuses_a_second_writer_for_the_same_output(setup, monkeypatch, ca
     monkeypatch.setattr(trim, "trim_unit", concurrent_trim)
     assert cli.main(args) == 0
     assert list(trim.manifest(out)) == [UNIT]
+
+
+def test_trim_keeps_a_body_paragraph_that_opens_with_a_statement_lead():
+    body = (
+        "<body><sec><title>Case report</title><p>A patient.</p></sec><sec><title>DISCLOSURES</title>"
+        "<p>Funding: none.</p><p><bold>Author contributions:</bold> AS: software. BJ: visualization.</p></sec></body>"
+    )
+    xml = article(contrib("Ann", "Smith") + contrib("Bo", "Jones")).replace(b"</front>", b"</front>" + body.encode())
+    root = etree.fromstring(xml, jats.PARSER)
+    full = jats.parse_element(root)
+    trim.trim_article(root)
+    text = etree.tostring(root)
+    assert b"A patient" not in text and b"Funding" not in text and b"<title>DISCLOSURES</title>" in text
+    assert jats.parse_element(root) == full and full.style == "statement_text"

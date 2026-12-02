@@ -2,10 +2,11 @@
 
 Each article keeps its front matter, its back matter without the reference list, and in the body only the
 elements the parser reads (statement candidates: jats._CANDIDATE_TAGS with a title that passes its word
-filter; per-author footnotes) and the sections around them. Sub-articles go unless they hold such an
-element, and then are trimmed the same way. A copy is kept only when it parses to the same rows as its
-original. A later parser that reads elsewhere in the body needs the originals, and Europe PMC keeps no old
-files: delete originals only once a full rebuild matches on the trimmed copies.
+filter, and paragraphs that pass jats._lead; per-author footnotes) and the sections around them.
+Sub-articles go unless they hold such an element, and then are trimmed the same way. A copy is kept only
+when it parses to the same rows as its original. A later parser that reads elsewhere in the body needs the
+originals, and Europe PMC keeps no old files: delete originals only once a full rebuild matches on the
+trimmed copies.
 
 The cache's MANIFEST lists each copy with its original's size and sha256, so a run or a release check on
 the trimmed cache still answers for the pinned originals.
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from lxml import etree
 
-from census.jats import _CANDIDATE_TAGS, _CON_ID_RE, _TITLE_WORD_RE
+from census.jats import _CANDIDATE_TAGS, _CON_ID_RE, _TITLE_WORD_RE, _lead
 from census.net import replacing
 from census.rows import parse_file
 from census.runinfo import sha256
@@ -44,7 +45,10 @@ def _candidate(el: etree._Element) -> bool:
 
 
 def _read(el: etree._Element) -> bool:
-    """Does the parser read `el`: a statement candidate, or a per-author footnote (jats.parse_element's `fns`)?"""
+    """Does the parser read `el`: a statement candidate, a paragraph that may open with a statement's lead
+    phrase, or a per-author footnote (jats.parse_element's `fns`)?"""
+    if el.tag == "p":
+        return _lead(el)
     if el.tag == "fn" and (el.get("fn-type") == "con" or _CON_ID_RE.fullmatch(el.get("id", ""))):
         return True
     return _candidate(el)

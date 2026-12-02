@@ -281,3 +281,76 @@ def test_an_xref_to_several_footnotes_reads_them_all():
         )
     )
     assert a.assignments == {(0, "software"), (0, "validation"), (1, "data-curation")}
+
+
+def _with_body(xml: bytes, body: str) -> bytes:
+    return xml.replace(b"</front>", f"</front><body>{body}</body>".encode())
+
+
+_TWO = contrib("Ann", "Smith") + contrib("Bo", "Jones")
+
+
+@pytest.mark.parametrize(
+    ("body", "back"),
+    [
+        # ACG Case Reports: under DISCLOSURES or CONFLICTS OF INTEREST in the body
+        (
+            "<sec><title>DISCLOSURES</title><p>Financial disclosure: None.</p>"
+            "<p>Author contributions: A. Smith: software. B. Jones: visualization.</p></sec>",
+            "",
+        ),
+        (
+            "<sec><title>CONFLICTS OF INTEREST</title>"
+            "<p>\u2028<bold><italic>Specific author contributions</italic>:</bold> A.S.: software; B.J.: visualization.</p></sec>",
+            "",
+        ),
+        ("", "<sec><p>Authors’ contributions. AS: software. BJ: visualization.</p></sec>"),
+        (
+            "",
+            "<sec><title>Notes</title><p><bold>Author contribution statement</bold>: AS: software. BJ: visualization.</p></sec>",
+        ),
+        ("", "<sec><title>Acknowledgements</title><p>Contributions: AS: software. BJ: visualization.</p></sec>"),
+        ("<p>CRediT authorship contribution statement: Ann Smith: Software. Bo Jones: Visualization.</p>", ""),
+    ],
+)
+def test_a_paragraph_that_opens_with_a_statement_lead_is_read_in_any_section(body, back):
+    a = parse_article(_with_body(article(_TWO, back), body))
+    assert (a.style, a.assignments) == ("statement_text", {(0, "software"), (1, "visualization")})
+    assert a.statement and "ontribut" not in a.statement  # the lead phrase is dropped
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # Nature's pointer to the online statement
+        "<sec><title>Online content</title><p>Any methods, additional references, source data, supplementary"
+        " information, acknowledgements, peer review information; details of author contributions and competing"
+        " interests; and statements of data and code availability are available at https://doi.org/10.1/x.</p></sec>",
+        # JAMA: the access sentence is no role
+        "<sec><title>Conclusions</title><p><bold>Author contributions:</bold> Ann Smith had full access to all the"
+        " data in the study and takes responsibility for the integrity of the data and the accuracy of the data"
+        " analysis.</p></sec>",
+        "<sec><title>Methods</title><p>For each article we coded its author contributions: conceptualization,"
+        " software and visualization.</p></sec>",
+        # A bare "Contributions" in the body is the paper's own
+        "<sec><title>Introduction</title><p>Contributions: we release software and a visualization tool.</p></sec>",
+    ],
+)
+def test_text_that_only_mentions_contributions_is_not_a_statement(body):
+    assert parse_article(_with_body(article(_TWO), body)).statement is None
+
+
+def test_a_correction_notice_lends_no_roles_to_its_own_record():
+    body = (
+        "<p>The Author Contributions section now reads:</p><p>Author contributions: AS: software. BJ: validation.</p>"
+    )
+    xml = _with_body(article(_TWO), body).replace(b"<article ", b'<article article-type="correction" ')
+    a = parse_article(xml)
+    assert (a.article_type, a.style, a.statement) == ("correction", "none", None)
+
+
+def test_a_titled_statement_wins_over_a_lead_paragraph():
+    body = "<sec><title>DISCLOSURES</title><p>Author contributions: AS: visualization.</p></sec>"
+    back = "<sec><title>Author contributions</title><p>AS: formal analysis.</p></sec>"
+    a = parse_article(_with_body(article(contrib("Ann", "Smith"), back), body))
+    assert (a.statement, a.assignments) == ("AS: formal analysis.", {(0, "formal-analysis")})

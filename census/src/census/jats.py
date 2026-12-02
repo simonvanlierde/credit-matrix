@@ -39,6 +39,34 @@ _TITLE_WORD_RE = re.compile(r"author|contribut|credit", re.IGNORECASE)
 """A word every match of the two title patterns holds."""
 _CON_ID_RE = re.compile(r"con\d+")
 _CANDIDATE_TAGS = {"sec", "fn-group", "notes", "fn"}
+# A paragraph that opens with its own heading, in any section ("DISCLOSURES", "Notes", none): "Author
+# contributions:", "Specific author contributions.", "Authors' contributions:", "Contributions:", "Author
+# contribution statement:", "CRediT authorship contribution statement:". A bare "Contributions:" in the
+# body is the paper's own, as with _BARE_TITLE_RE.
+_LEAD_RE = re.compile(
+    r"\W*(?:specific )?(?P<who>(?:the )?authors?\W{0,3} ?|credit authorship )?contributions?(?: statement)? ?[:.]",
+    re.IGNORECASE,
+)
+# A notice that corrects another article: its roles belong to that article.
+_NOTICE_TYPES = {"correction", "erratum", "retraction", "expression-of-concern", "addendum"}
+
+
+def _lead(p: etree._Element) -> bool:
+    """Could `p` open with _LEAD_RE? Looks only at its first text, plain or in a first child such as
+    <bold><italic>, so most paragraphs cost a substring test."""
+    head = p.text or ""
+    if not head.strip() and len(p):
+        head = "".join(p[0].itertext()) + (p[0].tail or "")
+    return "ontribut" in head[:60].lower()
+
+
+def _lead_statement(p: etree._Element) -> str | None:
+    """The text of `p` after its lead phrase, if `p` opens with one."""
+    if not _lead(p) or not (match := _LEAD_RE.match(text := _text(p))):
+        return None
+    if not match.group("who") and any(a.tag == "body" for a in p.iterancestors()):
+        return None
+    return text[match.end() :].strip()
 
 
 @dataclass
@@ -183,6 +211,12 @@ def _statement_candidates(root: etree._Element, nodes: list[etree._Element]):
     for el in hits:
         text = " ".join(_text(child) for child in el if child.tag != "title")
         if find_roles(clean(text)):
+            yield text
+    if root.get("article-type") in _NOTICE_TYPES:
+        return
+    # After every titled hit, so an article that has one reads the same.
+    for p in root.iter("p"):
+        if (text := _lead_statement(p)) and find_roles(clean(text)):
             yield text
 
 
