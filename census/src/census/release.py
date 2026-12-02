@@ -116,8 +116,6 @@ def _release(
     }
     if missing := sorted(exported - listed):
         raise ValueError(f"articles come from {', '.join(missing)}, which has no finished unit with a sha256")
-    with (stage / INPUTS).open("w", newline="") as fh:
-        csv.writer(fh, lineterminator="\n").writerows([("unit", "bytes", "sha256"), *units])
     inputs = [_input(unit, name) for (unit, _, _) in units]
     generic = {**inputs[0], "url": BASE, "name": "Europe PMC open-access bulk files, listed in inputs.csv"}
     outputs = [_output(key, name) for key in OUTPUTS]
@@ -131,7 +129,7 @@ def _release(
     )
     raw, log = work / "data" / "raw", work / "data" / "fetches.jsonl"
     trimmed = trim.manifest(cache)
-    external = {}
+    external, inventory = {}, []
     for source, (unit, size, digest) in zip(inputs, units, strict=True):
         path = cache / unit
         if not path.is_file():
@@ -146,8 +144,14 @@ def _release(
         # SourceLedger hashes the file again and refuses other bytes. A trimmed copy is recorded as is: the
         # release names no restricted file's hash outside inputs.csv.
         source["sha256"] = on_disk
+        copy = (path.stat().st_size, on_disk) if on_disk != digest else ("", "")
+        inventory.append((unit, size, digest, *copy))
         sl.record(source, path, copy=False, raw=raw, log=log)
         external[source["id"]] = path
+    # The trimmed columns name the copy the release read, empty when it read the original.
+    with (stage / INPUTS).open("w", newline="") as fh:
+        header = ("unit", "bytes", "sha256", "trimmed_bytes", "trimmed_sha256")
+        csv.writer(fh, lineterminator="\n").writerows([header, *inventory])
     if counts["openalex_assignments"]:
         if not openalex_cache.is_file():
             raise ValueError(

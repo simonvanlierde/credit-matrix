@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 
@@ -76,8 +77,9 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
     (out / "planted.txt").unlink()
     assert not any(p.name.startswith("bulk-") for p in out.rglob("*"))  # the bulk files are not shipped
     # inputs.csv names the bulk file and its hash; the sources are listed as excluded in the package.
-    inputs = (out / "data" / "inputs.csv").read_text()
-    assert "PMC1_PMC2.xml.gz" in inputs and hashlib.sha256(b"<bulk file one>").hexdigest() in inputs
+    [row] = csv.DictReader((out / "data" / "inputs.csv").open())
+    assert (row["unit"], row["sha256"]) == ("PMC1_PMC2.xml.gz", hashlib.sha256(b"<bulk file one>").hexdigest())
+    assert row["trimmed_bytes"] == row["trimmed_sha256"] == ""  # read from the original
     package = json.loads((out / "datapackage.json").read_text())
     assert package["excluded_inputs"] == {
         "bulk-PMC1_PMC2": {"bytes": len(b"<bulk file one>"), "sha256": hashlib.sha256(b"<bulk file one>").hexdigest()}
@@ -315,7 +317,17 @@ def test_release_builds_from_a_trimmed_cache_and_verify_checks_it_against_the_or
     original = (cache / "PMC1_PMC2.xml.gz").read_bytes()
     trimmed = trimmed_cache
     release.release(con, out, "t", trimmed, tmp / "ledger", partial=True)
-    assert (out / "data" / "inputs.csv").read_text().splitlines()[1].endswith(hashlib.sha256(original).hexdigest())
+    copy = (trimmed / "PMC1_PMC2.xml.gz").read_bytes()
+    rows = list(csv.DictReader((out / "data" / "inputs.csv").open()))
+    assert rows == [
+        {
+            "unit": "PMC1_PMC2.xml.gz",
+            "bytes": str(len(original)),
+            "sha256": hashlib.sha256(original).hexdigest(),
+            "trimmed_bytes": str(len(copy)),
+            "trimmed_sha256": hashlib.sha256(copy).hexdigest(),
+        }
+    ]
     assert release.verify(out, trimmed) == [] and release.verify(out, cache) == []
     (trimmed / "PMC1_PMC2.xml.gz").write_bytes(b"<trimmed!>")
     [problem] = release.verify(out, trimmed)
