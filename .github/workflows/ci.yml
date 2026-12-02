@@ -395,10 +395,24 @@ jobs:
 
       - name: Annotate flaky tests
         if: always()
+        # The Playwright image has no jq, so this walks the JSON report with node.
         run: |
-          [ -f test-results/results.json ] || exit 0
-          jq -r '.. | objects | select(has("tests")) | . as $s | .tests[] | select(.status == "flaky")
-            | "::warning file=e2e/\($s.file)::Flaky on \(.projectName): \($s.title) passed only on retry"' test-results/results.json
+          node -e '
+            const fs = require("node:fs");
+            const path = "test-results/results.json";
+            if (!fs.existsSync(path)) process.exit(0);
+            const walk = (node) => {
+              for (const spec of node.specs ?? []) {
+                for (const test of spec.tests ?? []) {
+                  if (test.status === "flaky") {
+                    console.log(`::warning file=e2e/${spec.file}::Flaky on ${test.projectName}: ${spec.title} passed only on retry`);
+                  }
+                }
+              }
+              for (const suite of node.suites ?? []) walk(suite);
+            };
+            walk(JSON.parse(fs.readFileSync(path, "utf8")));
+          ' || true
 
       # trace: "on-first-retry" is already set, so failures produce traces;
       # without this step they were thrown away and every red run had to be
