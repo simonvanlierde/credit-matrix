@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, AtSign, Check, ListChecks, Pencil, Plus, Send, UserRound, Users, X } from "lucide-react";
 import { type MouseEventHandler, type ReactElement, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger, useTextAnchor } from "@/components/ui/popover";
+import type { Contributor } from "@/core";
 import { announce } from "@/lib/announce";
 import { copyAskLink } from "@/lib/ask-message";
 import { useTranslations } from "@/lib/translations";
@@ -10,6 +11,19 @@ import { useCreditTranslators } from "@/lib/use-credit-translators";
 import { useContributionStore } from "@/store/contribution-store";
 import { LevelChoice, useRunBulk } from "./BulkAssignMenu";
 import { MENU_ICON, MenuItem } from "./menu-item";
+
+// One id -> index map per authors array, shared by every menu: each grid row, list row and statement
+// name mounts a menu, so a scan per menu made every store write (hover included) quadratic in contributors.
+const indexMaps = new WeakMap<readonly Contributor[], Map<string, number>>();
+function indexOf(authors: readonly Contributor[], id: string | null | undefined): number {
+  let byId = indexMaps.get(authors);
+  if (!byId) {
+    byId = new Map();
+    for (const [i, a] of authors.entries()) if (!byId.has(a.id)) byId.set(a.id, i);
+    indexMaps.set(authors, byId);
+  }
+  return id === null || id === undefined ? -1 : (byId.get(id) ?? -1);
+}
 
 /**
  * The one menu for a person, whichever surface it opens from: the list row's
@@ -40,9 +54,12 @@ export function PersonMenu({
   const t = useTranslations();
   const { translateInterfaceUi: translateUi } = useCreditTranslators();
   const { locked, editableAuthorId } = useClaimLock();
-  const author = useContributionStore((s) => s.authors.find((a) => a.id === authorId));
-  const authors = useContributionStore((s) => s.authors);
-  const index = useContributionStore((s) => s.authors.findIndex((a) => a.id === authorId));
+  const index = useContributionStore((s) => indexOf(s.authors, authorId));
+  const author = useContributionStore((s) => s.authors[indexOf(s.authors, authorId)]);
+  const contact = useContributionStore((s) => {
+    const self = s.authors[indexOf(s.authors, authorId)];
+    return self?.kind === "group" ? s.authors[indexOf(s.authors, self.contactId)] : undefined;
+  });
   const rowCount = useContributionStore((s) => s.authors.length);
   const isSelf = useContributionStore((s) => s.selfId === authorId);
   const graded = useContributionStore((s) => s.inputMode === "levels");
@@ -66,7 +83,6 @@ export function PersonMenu({
 
   if (!author) return trigger;
   const name = author.name;
-  const contact = author.kind === "group" ? authors.find((a) => a.id === author.contactId) : undefined;
   const frozen = locked && authorId !== editableAuthorId;
   const label = t("contributorActions", { name });
 
