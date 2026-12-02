@@ -17,11 +17,37 @@ function render(data: ComponentProps<typeof CensusDashboard>["data"]) {
 }
 
 describe("CensusDashboard", () => {
-  it("shows adoption without the comparison when OpenAlex data is absent", () => {
-    const html = render({ ...census, years: [year], openalex_roles_fetched: null });
-    expect(html).toContain("Adoption over time");
+  it("shows legacy explicit-use counts without a prose series or a comparison when OpenAlex data is absent", () => {
+    const html = render({
+      ...census,
+      years: [year],
+      focus_year: year.year,
+      styles: [{ year: year.year, style: "jats4r", articles: 8 }],
+      openalex_roles_fetched: null,
+    });
+    expect(html).toContain("explicit CRediT use in 8%");
+    expect(html).toContain("This snapshot has no complete count for roles recovered from prose.");
+    expect(html).not.toContain(">Roles recovered from prose<");
     expect(html).not.toContain("NaN%");
     expect(html).not.toContain("OpenAlex beside the census");
+  });
+
+  it("identifies the benchmarked run independently of the snapshot's encoder", () => {
+    const html = render({ ...census, encoder: "unscored-corpus-run" });
+    expect(html).toContain("ettin-68m-onepass-b8-s2’s author–role pairs agreed");
+    expect(html).toContain("unscored-corpus-run");
+  });
+
+  it("shows a measured zero in the prose series", () => {
+    const html = render({
+      ...census,
+      years: [{ ...year, explicit_credit: 9, narrative_roles: 0 }],
+      focus_year: year.year,
+    });
+    expect(html).toContain("explicit CRediT use in 9%");
+    expect(html).toContain(">Roles recovered from prose<");
+    expect(html).toContain("0% in 2020");
+    expect(html).not.toContain("This snapshot has no complete count");
   });
 
   it("hides older and partial comparisons without proof of complete coverage", () => {
@@ -32,7 +58,7 @@ describe("CensusDashboard", () => {
         openalex_roles_fetched: "2026-01-15",
         openalex_lookups: lookups,
       });
-      expect(html).toContain("Adoption over time");
+      expect(html).toContain("CRediT use and role recovery over time");
       expect(html).not.toContain("OpenAlex beside the census");
     }
   });

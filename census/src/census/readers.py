@@ -12,12 +12,14 @@ Reports, the export, the page's counts and the norms read `census_roles` and `ce
 `assignments` or `articles.n_authors_with_roles`, which hold the parser's reading only.
 """
 
+from pathlib import Path
+
 import duckdb
 
 from census import store
 
 TAGGED = "'jats4r', 'plos_uri'"
-ENCODER_READS = "style IN ('statement_text', 'none') AND statement IS NOT NULL"
+ENCODER_READS = f"style IN ({store.ENCODER_STYLES}) AND statement IS NOT NULL"
 """The articles whose roles come from the encoder: it reads the statement's words, which `contrib_text`
 (positions and role lists) is not."""
 PRINTED = f"""
@@ -29,25 +31,29 @@ than the tags is almost always the parser missing names, so those keep the tags 
 reads the roles")."""
 
 
-def apply_encoder(con: duckdb.DuckDBPyConnection, parts: str, name: str) -> tuple[int, int]:
-    """Replace `encoder_assignments` with the encoder's Parquet parts (a glob) and record `name` in
-    `meta` as `encoder`. Returns (articles, pairs). Refuses parts that miss an article the encoder is
-    to read, and leaves the database as it was."""
+def apply_encoder(
+    con: duckdb.DuckDBPyConnection, directory: Path, run: Path, limit: int | None = None
+) -> tuple[int, int]:
+    """Load verified predictions and record the run name. Returns (articles, pairs)."""
+    from census import encoder
+
     con.begin()
     try:
-        con.execute(
-            "CREATE OR REPLACE TABLE encoder_assignments AS SELECT pmcid, author_position, role"
-            f" FROM read_parquet(?) WHERE pmcid IN (SELECT pmcid FROM articles WHERE {ENCODER_READS})",
-            [parts],
-        )
+        with encoder.checked_corpus_parts(con, directory, run, limit) as parts:
+            con.execute("DROP TABLE IF EXISTS temp.main.encoder_assignments")
+            con.execute(
+                "CREATE OR REPLACE TABLE encoder_assignments AS SELECT pmcid, author_position, role, truncated"
+                f" FROM read_parquet(?) WHERE pmcid IN (SELECT pmcid FROM articles WHERE {ENCODER_READS})",
+                [parts],
+            )
         (expected,) = store.one(con, f"SELECT count(*) FROM articles WHERE {ENCODER_READS}") or (0,)
         (articles, pairs) = store.one(con, "SELECT count(DISTINCT pmcid), count(role) FROM encoder_assignments") or (
             0,
             0,
         )
         if articles < expected:
-            raise ValueError(f"{parts} read {articles} of the {expected} statements the encoder is to read")
-        con.execute("INSERT OR REPLACE INTO meta VALUES ('encoder', ?)", [name])
+            raise ValueError(f"{directory} read {articles} of the {expected} statements the encoder is to read")
+        con.execute("INSERT OR REPLACE INTO meta VALUES ('encoder', ?)", [run.name])
         con.commit()
     except BaseException:
         con.rollback()

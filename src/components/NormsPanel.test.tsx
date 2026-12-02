@@ -2,7 +2,15 @@ import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CREDIT_ROLES, createAuthor } from "@/core";
 import { creditSlug } from "@/core/credit-roles";
-import { type FieldNorms, NORM_FIELDS, NORMS, normRows, positionOf, selfPosition } from "@/lib/field-norms";
+import {
+  type FieldNorms,
+  NORM_FIELDS,
+  NORMS,
+  normRows,
+  normsCheckProvenance,
+  positionOf,
+  selfPosition,
+} from "@/lib/field-norms";
 import { english } from "@/lib/test-messages";
 import { IntlProvider } from "@/lib/translations";
 import { messages as en } from "@/locales/en/messages";
@@ -86,6 +94,15 @@ describe("normRows", () => {
   });
 });
 
+it("reports the applied run and sample of a rebuilt hand check", () => {
+  const snapshot = { ...NORMS, code_commit: "new", checked_sample: "oa-2026-11-human-a", checked_encoder: "other-run" };
+  expect(normsCheckProvenance(snapshot)).toEqual({ sample: "oa-2026-11-human-a", encoder: "other-run" });
+  expect(normsCheckProvenance({ ...NORMS, checked_sample: null, checked_encoder: null })).toEqual({
+    sample: null,
+    encoder: null,
+  });
+});
+
 describe("NormsPanel", () => {
   function renderPanel(locale = "en", messages: typeof en = en) {
     render(
@@ -112,10 +129,13 @@ describe("NormsPanel", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(15);
     expect(within(table).getByRole("columnheader", { name: /Last\s*You/ })).toBeTruthy();
     expect(screen.getByText("Your position in this draft: last author.")).toBeTruthy();
-    // The hand check from the file, as a whole percent.
-    expect(screen.getByText(/A person checked/).textContent).toContain(
-      `right in ${new Intl.NumberFormat("en", { style: "percent" }).format(NORMS.checked_exact ?? 0)} of them`,
+    const checked = screen.getByText(/A person checked/).textContent;
+    const exact = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 }).format(
+      NORMS.checked_exact ?? 0,
     );
+    expect(checked).toContain(`matched in ${exact}`);
+    expect(checked).toContain("2022–2026 articles with a DOI");
+    expect(checked).toContain("ettin-68m-onepass-b8-s2");
     const articles = (NORMS.fields[field]?.articles ?? 0).toLocaleString("en");
     const coverage = screen.getByText(new RegExp(`^${articles} open-access research articles`));
     // A translated field name needs no lang of its own.

@@ -197,7 +197,7 @@ def test_predict_corpus_writes_parts_and_resumes(tmp_path):
     assert [r["role"] for r in rows if r["pmcid"] == "PMC0"] == [None]  # no authors, still listed
     (out / "part-00001.parquet").unlink()
     assert encoder.predict_corpus(run, chunks, out, "cpu", total=5) == 2  # only the missing part
-    with pytest.raises(ValueError, match="other articles than chunk 0"):  # resumed with another chunk size
+    with pytest.raises(ValueError, match="different prediction inputs"):  # resumed with another chunk size
         encoder.predict_corpus(run, [items[:3], items[3:]], out, "cpu", total=5)
 
 
@@ -222,3 +222,62 @@ def test_cli_refuses_a_per_author_run(tmp_path, monkeypatch, capsys):
     for command in ("predict", "browser"):
         assert cli.main(["model", command, "--snapshot", "s", "--name", "old"]) == 1
         assert "a per-author run" in capsys.readouterr().err
+
+
+def test_predictions_keep_truncation_even_without_a_role(tmp_path, monkeypatch):
+    import pyarrow.parquet as pq
+
+    run = tmp_path / "run"
+    checkpoint = run / "checkpoint"
+    checkpoint.mkdir(parents=True)
+    (checkpoint / "model.safetensors").write_bytes(b"weights")
+    (run / "config.json").write_text("{}")
+    (run / "best.json").write_text('{"threshold": 0.4}')
+    monkeypatch.setattr(onepass, "reader", lambda *args: (lambda rows: ([[[]], [[]]], {1}), 0.4, 1024))
+    items = [
+        {"pmcid": "PMC1", "statement": "Ann wrote code.", "authors": ["Ann Smith"]},
+        {"pmcid": "PMC2", "statement": "Bo validated the results.", "authors": ["Bo Jones"]},
+    ]
+    encoder.predict(run, items, tmp_path / "preds.jsonl", "cpu")
+    encoder.predict_corpus(run, [items], tmp_path / "parts", "cpu", total=2)
+    assert [json.loads(line)["truncated"] for line in (tmp_path / "preds.jsonl").read_text().splitlines()] == [
+        False,
+        True,
+    ]
+    assert [(r["role"], r["truncated"]) for r in pq.read_table(tmp_path / "parts").to_pylist()] == [
+        (None, False),
+        (None, True),
+    ]
+
+
+@pytest.mark.parametrize(
+    "changed", ["statement", "authors", "threshold", "tokenizer", "device", "batch size", "fewer articles"]
+)
+def test_corpus_resume_refuses_changed_inputs(tmp_path, monkeypatch, changed):
+    run = tmp_path / "run"
+    checkpoint = run / "checkpoint"
+    checkpoint.mkdir(parents=True)
+    (checkpoint / "model.safetensors").write_bytes(b"weights")
+    (checkpoint / "tokenizer.json").write_text("{}")
+    (run / "config.json").write_text("{}")
+    (run / "best.json").write_text('{"threshold": 0.4}')
+    monkeypatch.setattr(onepass, "reader", lambda *args: (lambda rows: ([[[], []]], set()), 0.4, 1024))
+    article = {"pmcid": "PMC1", "statement": "Ann wrote code.", "authors": ["Ann Smith", "Bo Jones"]}
+    out = tmp_path / "parts"
+    assert encoder.predict_corpus(run, [[article]], out, "cpu", total=1) == 1
+    assert encoder.predict_corpus(run, [[article]], out, "cpu", total=1) == 0
+
+    if changed == "statement":
+        article["statement"] = "Ann validated the results."
+    elif changed == "authors":
+        article["authors"].reverse()
+    elif changed == "threshold":
+        (run / "best.json").write_text('{"threshold": 0.6}')
+    elif changed == "tokenizer":
+        (checkpoint / "tokenizer.json").write_text('{"other": true}')
+
+    chunks = [] if changed == "fewer articles" else [[article]]
+    device = "cuda" if changed == "device" else "cpu"
+    batch_size = 1 if changed == "batch size" else 32
+    with pytest.raises(ValueError, match="move the old parts aside"):
+        encoder.predict_corpus(run, chunks, out, device, total=len(chunks), batch_size=batch_size)

@@ -17,6 +17,8 @@ export interface FieldNorms {
   /** Weighted share (0..1) of hand-checked articles with every role right, and how many were checked. */
   checked_exact: number | null;
   checked_articles: number;
+  checked_sample?: string | null;
+  checked_encoder?: string | null;
   min_articles: number;
   min_authors: number;
   positions: string[];
@@ -29,6 +31,14 @@ export interface FieldNorms {
 }
 
 export const NORMS = data as FieldNorms;
+
+export function normsCheckProvenance(norms: FieldNorms) {
+  // The committed archive predates explicit check metadata.
+  if (norms.checked_sample === undefined && norms.code_commit === "2cc11ccbb7305691734151500dfb6a29d965f8dd") {
+    return { sample: "oa-2026-11-human-a", encoder: "ettin-68m-onepass-b8-s2" };
+  }
+  return { sample: norms.checked_sample, encoder: norms.checked_encoder };
+}
 
 /** OpenAlex's English field names, in the file's order; the panel sorts them by their translated names. */
 export const NORM_FIELDS = Object.keys(NORMS.fields);

@@ -2,7 +2,7 @@ import { ChartLine, Info } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fieldKey } from "@/lib/field-names";
-import { NORM_FIELDS, NORMS, normRows, POSITIONS, selfPosition } from "@/lib/field-norms";
+import { NORM_FIELDS, NORMS, normRows, normsCheckProvenance, POSITIONS, selfPosition } from "@/lib/field-norms";
 import { useFormatter, useLocale, useTranslations } from "@/lib/translations";
 import { useCreditTranslators } from "@/lib/use-credit-translators";
 import { cn } from "@/lib/utils";
@@ -40,6 +40,7 @@ export function NormsPanel() {
     a.label.localeCompare(b.label, locale),
   );
   const entry = rows && field ? NORMS.fields[field] : undefined;
+  const check = normsCheckProvenance(NORMS);
   const filesDate = NORMS.files_date
     ? format.dateTime(new Date(NORMS.files_date), { dateStyle: "medium", timeZone: "UTC" })
     : "";
@@ -81,8 +82,10 @@ export function NormsPanel() {
                 <p>
                   {t("normsChecked", {
                     articles: NORMS.checked_articles,
-                    exact: format.number(NORMS.checked_exact, { style: "percent" }),
+                    exact: format.number(NORMS.checked_exact, { style: "percent", maximumFractionDigits: 1 }),
                   })}
+                  {check.sample === "oa-2026-11-human-a" && <> {t("normsCheckedScope")}</>}
+                  {check.encoder && <> {t("normsCheckedEncoder", { reader: check.encoder })}</>}
                 </p>
               )}
             </div>

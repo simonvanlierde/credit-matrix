@@ -46,6 +46,34 @@ const CORPUS: CorpusCase[] = readFileSync("census/tests/corpus.jsonl", "utf8")
   .map((line) => JSON.parse(line));
 
 describe("parity with the census parser", () => {
+  it("exposes shared initials inside a joined token for review without changing the rule reading", () => {
+    const authors = [author("Ada", "Lovelace"), author("Avery", "Lane"), author("Charles", "Darwin")];
+    const text = "A.L. C.D.: software. Charles Darwin: visualization.";
+    expect(parseStatement(text, authors)).toEqual({
+      assignments: [{ author: 2, role: "Visualization" }],
+      unresolved: ["A.L. C.D."],
+      unmatched: [
+        { token: "A.L. C.D.", candidates: [], roles: ["Software"] },
+        { token: "A.L.", candidates: [0, 1], roles: [] },
+      ],
+    });
+  });
+  it("keeps each review token once, including separate explicit roles and unknown initials", () => {
+    const authors = [author("Ada", "Lovelace"), author("Avery", "Lane"), author("Charles", "Darwin")];
+    const shared = { token: "A.L.", candidates: [0, 1], roles: [] };
+    const unknown = (token: string) => ({ token, candidates: [], roles: [] });
+    const read = (text: string) => parseStatement(text, authors).unmatched;
+    expect(read("A.L. C.D. designed the study.")).toEqual([shared]);
+    expect(read("A.L. C.D. designed the study; A.L. E.F. designed the study.")).toEqual([shared, unknown("E.F.")]);
+    expect(read("A.L. C.D. designed the study; A.L.: software.")).toEqual([{ ...shared, roles: ["Software"] }]);
+    expect(read("A.L. C.D. designed the study; E.F.: software.")).toEqual([
+      shared,
+      { ...unknown("E.F."), roles: ["Software"] },
+    ]);
+    for (const token of ["A.L. C.", "C.D. J.P."]) {
+      expect(read(`${token} designed the study.`)).toEqual([unknown(token)]);
+    }
+  });
   it("covers the whole corpus", () => {
     expect(CORPUS).toHaveLength(74);
   });
@@ -1330,6 +1358,9 @@ describe("readsAsStatement", () => {
     ["The authors jointly wrote and revised the text.", true],
     ["The authors analyzed the data.", true],
     ["The authors analysed the data.", true],
+    ["A.L. wrote the code.", true],
+    ["See A.L. wrote the code.", false],
+    ["1.2. wrote the code.", false],
     // Sentences that end in two-letter words count as sentences too.
     ["He did it. She saw us. Then go on.", true],
     // Initials count only right after a role, or right before it with nothing but separators between.

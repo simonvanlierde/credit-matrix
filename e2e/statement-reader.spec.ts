@@ -1,13 +1,20 @@
 // biome-ignore-all lint/correctness/noNodejsModules: Playwright tests run in Node.
 import { join } from "node:path";
 import process from "node:process";
-import { expect, test } from "@playwright/test";
-import { asReturningVisitor, scan } from "./helpers";
+import { expect, type Page, test } from "@playwright/test";
+import { asReturningVisitor, onScreen, scan } from "./helpers";
 
 // With READER_MODEL_DIR set for the build too (vite.config.mts), the worker reads that local export at
 // /reader-model/, which this routes to its files. The service worker would answer those requests itself.
 const local = process.env.READER_MODEL_DIR;
 if (local) test.use({ serviceWorkers: "block" });
+
+async function useLocalModel(page: Page) {
+  if (!local) return;
+  await page.route(/\/reader-model\/[0-9a-f]{12}\/(.+)$/, (route) =>
+    route.fulfill({ path: join(local, new URL(route.request().url()).pathname.split("/").slice(3).join("/")) }),
+  );
+}
 
 // Twenty contributors and a statement in their own words, which the rules cannot read.
 const AUTHORS = [
@@ -60,11 +67,7 @@ test("the model reads a 20-author statement within budget, and again from the ca
   test.skip(browserName !== "chromium", "times one real download per run");
   test.setTimeout(4 * (LOAD_BUDGET_MS + READ_BUDGET_MS) + 60_000);
   await asReturningVisitor(page);
-  if (local) {
-    await page.route(/\/reader-model\/[0-9a-f]{12}\/(.+)$/, (route) =>
-      route.fulfill({ path: join(local, new URL(route.request().url()).pathname.split("/").slice(3).join("/")) }),
-    );
-  }
+  await useLocalModel(page);
   // A one-pass read can finish between two of Playwright's polls, so the page times the worker's messages.
   await page.addInitScript(() => {
     const times: { sent: number; read?: number; done?: number }[] = [];
@@ -104,6 +107,7 @@ test("the model reads a 20-author statement within budget, and again from the ca
     await review.getByRole("button", { name: "Read with the model" }).click();
     // The rules catch "software" here, so the model checks their reading rather than standing alone.
     await expect(review.getByText(/^Checked by the model\./)).toBeVisible({ timeout: LOAD_BUDGET_MS + READ_BUDGET_MS });
+    await expect(review.getByText(/The model read only the start/)).toHaveCount(statement === LONG_STATEMENT ? 1 : 0);
     await expect(review.getByRole("listitem").filter({ hasText: "Grace Hopper" })).toContainText("Software");
     await expect(review.getByRole("listitem").filter({ hasText: "Sriniv" })).toContainText("Funding acquisition");
     const {
@@ -140,4 +144,66 @@ test("the model reads a 20-author statement within budget, and again from the ca
   // biome-ignore lint/suspicious/noConsole: the timings go to the CI log, where the line reporter hides annotations.
   console.log(`statement reader: ${JSON.stringify(timings)}`);
   expect(isolated).toBe(true);
+});
+
+test("shared initials and negated credit need explicit review with the real model", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "runs the pinned model in Chromium");
+  test.setTimeout(LOAD_BUDGET_MS + 3 * READ_BUDGET_MS);
+  await asReturningVisitor(page);
+  await useLocalModel(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.locator("#import-text").fill("Ada Lovelace\nAvery Lane\nCharles Darwin");
+  await page.getByRole("button", { name: "Import data" }).click();
+
+  const read = async (statement: string) => {
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await page.locator("#import-text").fill(statement);
+    await page.getByRole("button", { name: "Review roles" }).click();
+    const review = page.getByRole("region", { name: "Roles found in the statement" });
+    await review.getByRole("button", { name: "Read with the model" }).click();
+    await expect(review.getByText(/^Read by the model\./)).toBeVisible({ timeout: LOAD_BUDGET_MS + READ_BUDGET_MS });
+    return review;
+  };
+  const collision = await read("A.L. designed the study and wrote the analysis code.");
+  const apply = page.getByRole("button", { name: "Apply roles" });
+  await expect(apply).toBeDisabled();
+  await expect(
+    collision
+      .getByRole("listitem")
+      .filter({ hasText: /Ada Lovelace|Avery Lane/ })
+      .getByRole("button", { name: "Software" }),
+  ).toHaveCount(0);
+  await collision.getByRole("combobox", { name: "A.L." }).click();
+  await page.getByRole("option", { name: "Ada Lovelace" }).click();
+  const software = collision
+    .getByRole("listitem")
+    .filter({ hasText: "Ada Lovelace" })
+    .getByRole("button", { name: "Software" });
+  await expect(software).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+
+  const adjacent = await read("A.L. C.D. designed the study.");
+  const methodology = (name: string) =>
+    adjacent.getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: "Methodology" });
+  await expect(methodology("Charles Darwin")).toHaveAttribute("aria-pressed", "false");
+  await expect(adjacent.getByRole("button", { name: "Methodology" })).toHaveCount(1);
+  await adjacent.getByRole("combobox", { name: "A.L." }).click();
+  await page.getByRole("option", { name: "Ada Lovelace" }).click();
+  await expect(methodology("Ada Lovelace")).toHaveAttribute("aria-pressed", "false");
+  await expect(methodology("Avery Lane")).toHaveCount(0);
+  await expect(apply).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const negation = await read("Ada Lovelace did not write the analysis code. Avery Lane wrote the analysis code.");
+  const rolesOf = (name: string) => negation.getByRole("listitem").filter({ hasText: name });
+  const averySoftware = rolesOf("Avery Lane").getByRole("button", { name: "Software" });
+  await expect(averySoftware).toHaveAttribute("aria-pressed", "false");
+  await expect(apply).toBeDisabled();
+  await averySoftware.click();
+  await expect(negation.getByText(/^1 role to add for 1 contributor/)).toBeVisible();
+  await expect((await scan(page)).violations).toEqual([]);
+  await apply.click();
+  await expect(onScreen(page, "1 role added from the statement.")).toBeVisible();
 });

@@ -12,17 +12,24 @@ None of it needs torch; `onepass` imports torch and transformers from the option
 import hashlib
 import json
 import math
+import os
 import random
 import re
 import sys
+import tempfile
 import time
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 
-from census import labels
+import duckdb
+import pyarrow.parquet as pq
+
+from census import labels, modelset, runinfo
 from census.modelset import Pairs
 from census.roles import ROLE_PATTERNS
 
@@ -164,75 +171,162 @@ def _log(log: Path, record: dict[str, Any]) -> None:
         f.write(json.dumps(record) + "\n")
 
 
-Reader = Callable[[list[dict[str, Any]]], tuple[list[list[list[float]]], int]]
-"""Rows -> per article, per author, the role probabilities; and how many statements were cut."""
+Reader = Callable[[list[dict[str, Any]]], tuple[list[list[list[float]]], set[int]]]
+"""Rows -> per article, per author, the role probabilities; and indexes of statements cut to fit."""
 
 
 def predict(run: Path, items: Iterable[dict[str, Any]], out: Path, device: str, batch_size: int = 32) -> int:
-    """Write one line {"pmcid", "pairs"} per item with the run's best checkpoint and threshold, in the format
-    `run_zero_shot` writes. Returns the number of articles."""
+    """Write one line with pmcid, pairs and truncation status per item. Returns the number of articles."""
     from census import onepass
 
     read, threshold, max_length = onepass.reader(run, device, batch_size)
     rows = list(items)
     probs, cut = read(rows)
     if cut:
-        print(f"{cut} of {len(rows)} statements cut to {max_length} tokens", file=sys.stderr)
+        print(f"{len(cut)} of {len(rows)} statements cut to {max_length} tokens", file=sys.stderr)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as f:
-        for row, p in zip(rows, probs, strict=True):
-            f.write(json.dumps({"pmcid": row["pmcid"], "pairs": sorted(decode(p, threshold))}) + "\n")
+        for i, (row, p) in enumerate(zip(rows, probs, strict=True)):
+            record = {"pmcid": row["pmcid"], "pairs": sorted(decode(p, threshold)), "truncated": i in cut}
+            f.write(json.dumps(record) + "\n")
     return len(rows)
 
 
-def pair_rows(pmcids: list[str], pairs: list[Pairs]) -> dict[str, list[Any]]:
-    """Columns pmcid, author_position, role: a row per pair, and one row with no position or role for an
-    article given no role, so the file also says which articles were read."""
-    columns: dict[str, list[Any]] = {"pmcid": [], "author_position": [], "role": []}
-    for pmcid, found in zip(pmcids, pairs, strict=True):
+def pair_rows(pmcids: list[str], pairs: list[Pairs], cut: set[int]) -> dict[str, list[Any]]:
+    """A row per pair, including article truncation. An article with no pair gets a row with a null role."""
+    columns: dict[str, list[Any]] = {"pmcid": [], "author_position": [], "role": [], "truncated": []}
+    for i, (pmcid, found) in enumerate(zip(pmcids, pairs, strict=True)):
         for position, role in sorted(found) or [(None, None)]:
             columns["pmcid"].append(pmcid)
             columns["author_position"].append(position)
             columns["role"].append(role)
+            columns["truncated"].append(i in cut)
     return columns
+
+
+# Bump this when model inputs, decoding or the part schema change.
+CORPUS_VERSION = b"onepass-corpus-v3"
+
+
+def _model_fingerprint(run: Path) -> bytes:
+    checkpoint = run / "checkpoint"
+    if not checkpoint.is_dir():
+        raise ValueError(f"{run.name} has no checkpoint; supply the run that produced the predictions")
+    files = [run / "config.json", run / "best.json", *sorted(p for p in checkpoint.iterdir() if p.is_file())]
+    digest = hashlib.sha256(CORPUS_VERSION)
+    for path in files:
+        digest.update(str(path.relative_to(run)).encode() + b"\0" + runinfo.sha256(path).encode())
+    return digest.hexdigest().encode()
+
+
+def autocast_bfloat16(device: str) -> bool:
+    return device.partition(":")[0] == "cuda"
+
+
+def _inference_settings(device: str, batch_size: int) -> bytes:
+    precision = "bfloat16 autocast" if autocast_bfloat16(device) else "autocast off"
+    return json.dumps({"device": device, "precision": precision, "batch_size": batch_size}).encode()
+
+
+def _part_fingerprints(rows: list[dict[str, Any]], model: bytes, inference: bytes) -> dict[bytes, bytes]:
+    inputs = [(r["pmcid"], r["statement"], r["authors"]) for r in rows]
+    digest = hashlib.sha256(json.dumps(inputs, ensure_ascii=False, separators=(",", ":")).encode())
+    return {
+        b"model_sha256": model,
+        b"inference": inference,
+        b"inputs_sha256": digest.hexdigest().encode(),
+        b"articles": str(len(rows)).encode(),
+    }
+
+
+def _check_part(part: Path, expected: dict[bytes, bytes]) -> None:
+    metadata = pq.read_schema(part).metadata or {}
+    if any(metadata.get(key) != value for key, value in expected.items()):
+        raise ValueError(f"{part.name} has different prediction inputs; move the old parts aside and rerun prediction")
+
+
+@contextmanager
+def checked_corpus_parts(
+    con: duckdb.DuckDBPyConnection, directory: Path, run: Path, limit: int | None = None
+) -> Generator[list[str]]:
+    """Pin shard files while the caller reads the predictions checked against this model and corpus."""
+    parts = sorted(directory.glob("part-*.parquet"), key=lambda part: (len(part.name), part.name))
+    if not parts:
+        raise ValueError(f"no parts in {directory}; run census model predict --corpus --name {run.name}")
+    # Replacing a shard path must not change the file DuckDB reads after verification.
+    with tempfile.TemporaryDirectory(dir=directory, prefix=".checked-") as pinned:
+        checked = [Path(pinned) / part.name for part in parts]
+        for part, copy in zip(parts, checked, strict=True):
+            os.link(part, copy)
+
+        metadata = pq.read_schema(checked[0]).metadata or {}
+        try:
+            size = int(metadata.get(b"articles", b"0"))
+        except ValueError:
+            size = 0
+        inference = metadata.get(b"inference")
+        if size < 1 or not inference:
+            raise ValueError(
+                f"{parts[0].name} has no prediction provenance; move the old parts aside and rerun prediction"
+            )
+        model = _model_fingerprint(run)
+        for i, (part, rows) in enumerate(zip_longest(checked, modelset.free_text_chunks(con, size, limit))):
+            if part is None or rows is None or part.name != f"part-{i:05d}.parquet":
+                raise ValueError(
+                    f"parts in {directory} do not cover the current corpus; "
+                    "move the old parts aside and rerun prediction"
+                )
+            _check_part(part, _part_fingerprints(rows, model, inference))
+        yield [str(part) for part in checked]
 
 
 def predict_corpus(
     run: Path, chunks: Iterable[list[dict[str, Any]]], out: Path, device: str, total: int, batch_size: int = 32
 ) -> int:
     """Write `out/part-NNNNN.parquet` per chunk, with `pair_rows`' columns. A part already written is skipped,
-    so a stopped run resumes when given the same chunks in the same order; a ValueError if a written part holds
-    other articles than its chunk. Prints progress per part. Returns the number of articles read in this call."""
+    if its model, inference settings and ordered inputs match. Returns the number of articles read."""
     import pyarrow as pa
-    import pyarrow.parquet as pq
 
     from census import onepass
 
-    read, threshold, max_length = onepass.reader(run, device, batch_size)
+    model = _model_fingerprint(run)
+    inference = _inference_settings(device, batch_size)
     out.mkdir(parents=True, exist_ok=True)
-    schema = pa.schema([("pmcid", pa.string()), ("author_position", pa.int32()), ("role", pa.string())])
+    for existing in out.glob("part-*.parquet"):
+        _check_part(existing, {b"model_sha256": model, b"inference": inference})
+    read, threshold, max_length = onepass.reader(run, device, batch_size)
+    schema = pa.schema(
+        [("pmcid", pa.string()), ("author_position", pa.int32()), ("role", pa.string()), ("truncated", pa.bool_())]
+    )
     start, done, seen = time.monotonic(), 0, 0
+    parts: set[Path] = set()
     for n, rows in enumerate(chunks):
         seen += len(rows)
         part = out / f"part-{n:05d}.parquet"
+        parts.add(part)
+        fingerprints = _part_fingerprints(rows, model, inference)
         if part.exists():
-            # Another --chunk, or a database that changed, puts other articles under the same part number.
-            if set(pq.read_table(part, columns=["pmcid"])["pmcid"].to_pylist()) != {r["pmcid"] for r in rows}:
-                raise ValueError(
-                    f"{part} holds other articles than chunk {n}; resume with the same --chunk and database"
-                )
+            _check_part(part, fingerprints)
             continue
         probs, cut = read(rows)
-        partial = part.with_suffix(".tmp")
-        table = pa.table(pair_rows([r["pmcid"] for r in rows], [decode(p, threshold) for p in probs]), schema=schema)
-        pq.write_table(table, partial)
-        partial.rename(part)
+        table = pa.table(
+            pair_rows([r["pmcid"] for r in rows], [decode(p, threshold) for p in probs], cut),
+            schema=schema.with_metadata(fingerprints),
+        )
+        with tempfile.NamedTemporaryFile(dir=out, suffix=".tmp") as pending:
+            pq.write_table(table, pending.name)
+            try:
+                os.link(pending.name, part)
+            except FileExistsError:
+                _check_part(part, fingerprints)
         done += len(rows)
         rate = done / (time.monotonic() - start)
         left = (total - seen) / rate / 60
         print(
-            f"{part.name}: {seen} of {total} articles ({cut} cut to {max_length} tokens),"
+            f"{part.name}: {seen} of {total} articles ({len(cut)} cut to {max_length} tokens),"
             f" {rate:.0f} articles/s, {left:.0f} min left",
             flush=True,
         )
+    if extra := set(out.glob("part-*.parquet")) - parts:
+        raise ValueError(f"{min(extra).name} has no input chunk; move the old parts aside and rerun prediction")
     return done

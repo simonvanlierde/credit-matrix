@@ -126,19 +126,19 @@ describe("combine", () => {
 
   it("questions the rules' roles the model did not find, and offers the ones only it found", () => {
     expect(combine([["Conceptualization"], ["Software"]], result)).toEqual([
-      { roles: [{ role: "Conceptualization" }], suggested: ["Software"], maybe: [] },
-      { roles: [{ role: "Software", note: "doubt" }], suggested: ["Validation"], maybe: [] },
+      { roles: [{ role: "Conceptualization" }], suggested: [{ role: "Software", note: "check" }], maybe: [] },
+      { roles: [{ role: "Software", note: "doubt" }], suggested: [{ role: "Validation" }], maybe: [] },
     ]);
   });
 
-  it("lets the model's reading stand when the rules found nothing", () => {
+  it("offers model-only roles for selection when the rules found nothing", () => {
     expect(combine([[], []], result)).toEqual([
       {
-        roles: [{ role: "Conceptualization" }, { role: "Software", note: "check" }],
-        suggested: [],
+        roles: [],
+        suggested: [{ role: "Conceptualization" }, { role: "Software", note: "check" }],
         maybe: ["Validation"],
       },
-      { roles: [{ role: "Validation" }], suggested: [], maybe: [] },
+      { roles: [], suggested: [{ role: "Validation" }], maybe: [] },
     ]);
   });
 });

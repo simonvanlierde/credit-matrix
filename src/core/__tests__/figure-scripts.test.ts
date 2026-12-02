@@ -1,7 +1,7 @@
 // biome-ignore-all lint/correctness/noNodejsModules: Poppler independently checks the generated PDF.
 import { execFileSync, spawnSync } from "node:child_process";
 import { decodePDFRawStream, PDFDocument, PDFRawStream } from "pdf-lib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFigureRenderer, type FigureFace } from "../figures";
 import { createAuthor } from "../parse-authors";
 
@@ -121,8 +121,11 @@ describe("figures in every covered script", () => {
   });
 
   it("loads no script face or shaping engine for a Latin figure", async () => {
+    const requested: string[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const latin = createFigureRenderer({
       fonts: async (face) => {
+        requested.push(face);
         if (face !== "sans" && face !== "harfbuzz-subset") throw new Error(`Asked for ${face}.`);
         const { readFile } = await import("node:fs/promises");
         const { FIGURE_FONT_FILES } = await import("../figure-fonts");
@@ -132,6 +135,10 @@ describe("figures in every covered script", () => {
     const authors = [createAuthor("Ada Lovelace", { contributions: [{ role: "Software", score: 100 }] })];
     await latin.svg(authors, options);
     await latin.pdf(authors, options);
+    // A stray svg() request only warns, so check both the list and the silence.
+    expect([...new Set(requested)].sort()).toEqual(["harfbuzz-subset", "sans"]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("orders a mixed label as SVG viewers do, left to right as the base", async () => {

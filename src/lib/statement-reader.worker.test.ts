@@ -172,6 +172,15 @@ describe("the statement reader worker", () => {
     });
   });
 
+  it.each([false, true])("reports a cut statement only when it exceeds the token budget (%s)", async (truncated) => {
+    // Ada uses four tokens including the marker. [CLS] and two [SEP] use three more.
+    await handle({ id: 0, statement: "S".repeat(1017 + Number(truncated)), authors: ["Ada"] });
+    expect(ort.run.mock.calls[0]?.[0].input_ids.dims).toEqual([1, 1024]);
+    expect(last()).toHaveProperty("result");
+    if (truncated) expect(last()).toHaveProperty("result.truncated", true);
+    else expect(last()).not.toHaveProperty("result.truncated");
+  });
+
   it("reads a long byline in chunks, and puts each author's row back in byline order", async () => {
     // 300 letters each: cut at 256, so three authors fit beside the statement and the fourth goes on.
     const long = (letter: string) => letter.repeat(300);
@@ -303,6 +312,11 @@ describe("the statement reader worker", () => {
     await handle({ id: 0, statement: "S", authors: ["Ada"] });
     expect(ort.create).toHaveBeenCalledWith(new Uint8Array(MODEL), { executionProviders: ["wasm"] });
     expect(last()).toHaveProperty("result");
+    // The empty piece leaves the whole percent where it was: no progress message for it.
+    const percents = replies.flatMap((r) =>
+      "progress" in r && r.progress.phase === "download" ? [r.progress.percent] : [],
+    );
+    expect(percents).toEqual([25, 75, 100]);
   });
 
   it("stops each cancelled request between chunks, not only the last one cancelled", async () => {

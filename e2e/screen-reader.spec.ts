@@ -333,10 +333,11 @@ test.describe("screen-reader view (accessibility tree)", () => {
     await expect(article).toMatchAriaSnapshot(`
       - article:
         - heading "CRediT census" [level=2]
-        - complementary "How accurate these figures are"
-        - heading "Adoption over time" [level=3]
-        - paragraph: /^\\d+% in \\d{4} and \\d+% in \\d{4}/
-        - img "Adoption over time"
+        - complementary "Encoder agreement on held-out statements"
+        - heading "CRediT use and role recovery over time" [level=3]
+        - figure "Explicit CRediT use":
+          - paragraph: /^\\d+% in \\d{4} and \\d+% in \\d{4}/
+          - img "Explicit CRediT use"
         - heading "Roles per author" [level=4]
         - img "Roles per author"
         - group: Show as a table

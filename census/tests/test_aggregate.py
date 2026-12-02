@@ -1,9 +1,8 @@
 import json
 
-import pyarrow as pa
-import pyarrow.parquet as pq
 import pytest
 from helpers import article, contrib
+from test_readers import fake_run, write_parts
 
 from census import aggregate, cli, openalex, readers, store
 
@@ -74,7 +73,14 @@ def test_aggregate_counts_without_names(db, tmp_path):
     assert data["license"] == "https://creativecommons.org/publicdomain/zero/1.0/"
     assert [row["year"] for row in data["years"]] == [2023, 2024, 2025]
     # Four roles over the three authors with roles in PMC1.
-    assert data["years"][0] == {"year": 2023, "articles": 2, "with_roles": 1, "roles_per_author": 1.33}
+    assert data["years"][0] == {
+        "year": 2023,
+        "articles": 2,
+        "with_roles": 1,
+        "roles_per_author": 1.33,
+        "explicit_credit": 1,
+    }
+    assert "narrative_roles" not in data["years"][0]
     assert data["styles"][0] == {"year": 2023, "style": "contrib_text", "articles": 1}
     shares = {(r["role"], r["place"]): r["share"] for r in data["roles"]}
     # Five authors with roles in PMC1 and PMC3; PMC3's roleless middle author is not among them.
@@ -166,30 +172,66 @@ def test_aggregate_command_refuses_incomplete(db, tmp_path, capsys):
 
 
 def test_aggregate_counts_the_encoder_roles_of_narrative_statements(db, tmp_path):
-    parts = tmp_path / "part-00000.parquet"
+    checkpoint = fake_run(tmp_path / "run-1")
     # PMC2 is a narrative statement: style none with text. The encoder gives its first two authors roles.
-    pq.write_table(
-        pa.table({"pmcid": ["PMC2", "PMC2"], "author_position": [1, 2], "role": ["software", "software"]}), parts
-    )
-    con = store.connect(db)
-    con.execute("UPDATE articles SET statement = 'Ann and Bo wrote the code.' WHERE pmcid = 'PMC2'")
-    con.close()
+    with store.connect(db) as con:
+        con.execute("UPDATE articles SET statement = 'Ann and Bo wrote the code.' WHERE pmcid = 'PMC2'")
     assert run(db, tmp_path / "before.json", min_articles=1)["years"][0]["with_roles"] == 1
     with store.connect(db) as con:
-        readers.apply_encoder(con, str(parts), "run-1")
+        write_parts(con, tmp_path / "part-00000.parquet", checkpoint, {"PMC2": [(1, "software"), (2, "software")]})
+        readers.apply_encoder(con, tmp_path, checkpoint)
     data = run(db, tmp_path / "after.json", min_articles=1)
     assert data["encoder"] == "run-1"
-    assert data["years"][0] == {"year": 2023, "articles": 2, "with_roles": 2, "roles_per_author": 1.2}
+    assert data["years"][0] == {
+        "year": 2023,
+        "articles": 2,
+        "with_roles": 2,
+        "roles_per_author": 1.2,
+        "explicit_credit": 1,
+        "narrative_roles": 1,
+    }
+    assert data["years"][1]["narrative_roles"] == 0
     assert "paired" not in data
+    with store.connect(db) as con:
+        con.execute("UPDATE articles SET statement = 'Conceptualization: XX' WHERE pmcid = 'PMC2'")
+    # Explicit terms with an unresolved author can still go to the encoder, but this is not narrative prose.
+    recovered = run(db, tmp_path / "unmatched.json", min_articles=1)["years"][0]
+    assert recovered["with_roles"] == 2
+    assert recovered["explicit_credit"] == 1
+    assert recovered["narrative_roles"] == 0
 
 
 def test_year_series_starts_with_credit_not_narrative_roles(db, tmp_path):
-    parts = tmp_path / "part-00000.parquet"
-    pq.write_table(pa.table({"pmcid": ["PMC2"], "author_position": [1], "role": ["software"]}), parts)
+    checkpoint = fake_run(tmp_path / "run-1")
     with store.connect(db) as con:
         # A narrative statement a year before any CRediT one: its encoder roles do not start the series.
         con.execute("UPDATE articles SET statement = 'Ann wrote the code.', year = 2022 WHERE pmcid = 'PMC2'")
-        readers.apply_encoder(con, str(parts), "run-1")
+        write_parts(con, tmp_path / "part-00000.parquet", checkpoint, {"PMC2": [(1, "software")]})
+        readers.apply_encoder(con, tmp_path, checkpoint)
     data = run(db, tmp_path / "out.json", min_articles=1)
     assert data["years"][0]["year"] == 2023
     assert "with_credit" not in data["years"][0]
+
+
+@pytest.mark.parametrize(
+    ("read", "statement", "expected"),
+    [
+        (False, "Io maintained the software.", None),
+        (True, "Io maintained the software.", 0),
+        (False, "Conceptualization: XX", 0),
+    ],
+)
+def test_narrative_series_requires_coverage_of_current_prose_statements(db, tmp_path, read, statement, expected):
+    with_fields(db)
+    with store.connect(db) as con:
+        con.execute("UPDATE articles SET statement = 'Ann wrote the code.' WHERE pmcid = 'PMC2'")
+        con.execute("CREATE TABLE encoder_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR)")
+        con.execute("INSERT INTO encoder_assignments VALUES ('PMC2', 1, 'software')")
+        con.execute("INSERT INTO meta VALUES ('encoder', 'run-1')")
+        con.execute("UPDATE articles SET statement = ? WHERE pmcid = 'PMC5'", [statement])
+        if read:
+            con.execute("INSERT INTO encoder_assignments VALUES ('PMC5', NULL, NULL)")
+    data = run(db, tmp_path / "out.json", min_articles=1)
+    assert data["complete"]
+    assert data["years"][-1].get("narrative_roles") == expected
+    assert data["years"][0].get("narrative_roles") == 1

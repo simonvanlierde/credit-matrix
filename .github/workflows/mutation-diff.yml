@@ -13,6 +13,10 @@ on:
       - "src/core/share-payload.ts"
       - "src/core/parse-authors.ts"
       - "src/core/statement.ts"
+      - "src/core/author.ts"
+      - "src/core/merge-row.ts"
+      - "src/core/share-link.ts"
+      - "src/core/orcid-proof.ts"
       - ".github/workflows/mutation-diff.yml"
       - "scripts/mutation-diff.mjs"
 

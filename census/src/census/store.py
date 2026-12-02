@@ -38,6 +38,9 @@ ARTICLE_COLUMNS = {
 """Column -> type. `authors` and `orcids` run in author order (an ORCID is NULL when the article gives
 none); they stay local, the public export leaves names out."""
 
+ENCODER_STYLES = "'statement_text', 'none'"
+
+
 _ARROW_TYPES = {"VARCHAR": pa.string(), "INTEGER": pa.int32(), "VARCHAR[]": pa.list_(pa.string())}
 _ARTICLE_SCHEMA = pa.schema([(c, _ARROW_TYPES[t.split()[0]]) for c, t in ARTICLE_COLUMNS.items()])
 _ROLE_SCHEMA = pa.schema([("pmcid", pa.string()), ("author_position", pa.int32()), ("role", pa.string())])
@@ -213,6 +216,12 @@ def _write(con: duckdb.DuckDBPyConnection, batch: list[Rows], unit: Unit | None 
         # the delete is skipped; a duplicate that slips in fails the batch and `insert` retries it with replace.
         if replace or unit is None or one(con, "SELECT 1 FROM units WHERE unit = ?", [unit["unit"]]):
             ids = [r.article["pmcid"] for r in batch]
+            if one(
+                con,
+                "SELECT 1 FROM duckdb_tables() WHERE table_name = 'encoder_assignments'"
+                " AND database_name = current_database() AND schema_name = current_schema() AND NOT temporary",
+            ):
+                _invalidate_encoder(con, batch)
             for table in ("assignments", "paired", "articles"):
                 con.execute(f"DELETE FROM {table} WHERE pmcid IN (SELECT unnest(?))", [ids])
         _insert(con, "articles", _ARTICLE_SCHEMA, [[r.article.get(c) for c in ARTICLE_COLUMNS] for r in batch])
@@ -231,6 +240,26 @@ def _write(con: duckdb.DuckDBPyConnection, batch: list[Rows], unit: Unit | None 
     except duckdb.Error, pa.ArrowException:
         con.rollback()
         raise
+
+
+def _invalidate_encoder(con: duckdb.DuckDBPyConnection, batch: list[Rows]) -> None:
+    fields = ("pmcid", "statement", "authors", "style")
+    incoming = pa.table(
+        {
+            field: pa.array([r.article.get(field) for r in batch], type=_ARTICLE_SCHEMA.field(field).type)
+            for field in fields
+        }
+    )
+    con.register("_encoder_updates", incoming)
+    con.execute(f"""
+        DELETE FROM encoder_assignments e USING _encoder_updates n, articles a
+        WHERE e.pmcid = a.pmcid AND a.pmcid = n.pmcid AND (
+            a.statement IS DISTINCT FROM n.statement
+            OR coalesce(a.authors, []) IS DISTINCT FROM coalesce(n.authors, [])
+            OR (a.style IN ({ENCODER_STYLES})) IS DISTINCT FROM (n.style IN ({ENCODER_STYLES}))
+        )
+    """)
+    con.unregister("_encoder_updates")
 
 
 def _insert(con: duckdb.DuckDBPyConnection, table: str, schema: pa.Schema, rows: list[list]) -> None:

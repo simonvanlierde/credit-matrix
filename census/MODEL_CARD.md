@@ -202,7 +202,7 @@ No article in the evaluation sets below is in the training data.
 | --- | --- |
 | Base model | `jhu-clsp/ettin-encoder-68m` at `ac19ae4bc51093b31c475665ac872a936d056cc2` |
 | Started from | the per-author run `ettin-68m-both-s1` (its encoder and head), trained on the same data |
-| Articles | 166,567 (163,266 after the CC BY / CC0 filter; 164,484 chunks, 801 articles split) |
+| Articles | 166,567 CC BY / CC0 (163,266 after the dev holdout; 164,484 chunks, 801 articles split) |
 | Epochs | 1 |
 | Learning rate | 3e-5, linear decay, warm-up over the first 6% of steps |
 | Batch size | 8 chunks |

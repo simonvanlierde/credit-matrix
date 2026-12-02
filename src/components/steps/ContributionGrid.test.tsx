@@ -5,7 +5,7 @@ import { announce } from "@/lib/announce";
 import { english } from "@/lib/test-messages";
 import { IntlProvider } from "@/lib/translations";
 import { messages as en } from "@/locales/en/messages";
-import { useContributionStore } from "@/store/contribution-store";
+import { useContributionStore, useHoverStore } from "@/store/contribution-store";
 import { ContributionGrid } from "./ContributionGrid";
 
 vi.mock("@/lib/announce", () => ({ announce: vi.fn() }));
@@ -43,6 +43,7 @@ const renderGrid = () =>
 
 beforeEach(() => {
   useContributionStore.setState(initial, true);
+  useHoverStore.setState({ reviewHighlight: null, statementLink: null });
   vi.mocked(announce).mockClear();
 });
 
@@ -145,13 +146,17 @@ it("points a hovered or focused cell at its phrase, and lets go on leaving", () 
   const cell = container.querySelector<HTMLButtonElement>(`table [data-cell-key="${grace.id}:0"]`);
   if (!cell) throw new Error("expected the cell");
   fireEvent.pointerEnter(cell, { pointerType: "mouse" });
-  expect(store().statementLink).toEqual({ contributorId: grace.id, role: "Conceptualization", from: "cell" });
+  expect(useHoverStore.getState().statementLink).toEqual({
+    contributorId: grace.id,
+    role: "Conceptualization",
+    from: "cell",
+  });
   fireEvent.pointerLeave(cell, { pointerType: "mouse" });
-  expect(store().statementLink).toBeNull();
+  expect(useHoverStore.getState().statementLink).toBeNull();
   act(() => cell.focus());
-  expect(store().statementLink?.from).toBe("cell");
+  expect(useHoverStore.getState().statementLink?.from).toBe("cell");
   act(() => cell.blur());
-  expect(store().statementLink).toBeNull();
+  expect(useHoverStore.getState().statementLink).toBeNull();
 });
 
 it("leaves no mark behind after a tap, which never sends a mouse leave", () => {
@@ -165,7 +170,7 @@ it("leaves no mark behind after a tap, which never sends a mouse leave", () => {
   // iOS fires mouseenter on a tap, and no mouseleave to undo it.
   fireEvent.mouseEnter(cell);
   fireEvent.pointerEnter(cell, { pointerType: "touch" });
-  expect(store().statementLink).toBeNull();
+  expect(useHoverStore.getState().statementLink).toBeNull();
 });
 
 it("keeps a focused cell's mark when the mouse passes over another cell and leaves", () => {
@@ -182,9 +187,17 @@ it("keeps a focused cell's mark when the mouse passes over another cell and leav
   const investigation = CREDIT_ROLES.findIndex((role) => role.name === "Investigation");
   act(() => cellOf(grace, 0).focus());
   fireEvent.pointerEnter(cellOf(charles, investigation), { pointerType: "mouse" });
-  expect(store().statementLink).toEqual({ contributorId: charles.id, role: "Investigation", from: "cell" });
+  expect(useHoverStore.getState().statementLink).toEqual({
+    contributorId: charles.id,
+    role: "Investigation",
+    from: "cell",
+  });
   fireEvent.pointerLeave(cellOf(charles, investigation), { pointerType: "mouse" });
-  expect(store().statementLink).toEqual({ contributorId: grace.id, role: "Conceptualization", from: "cell" });
+  expect(useHoverStore.getState().statementLink).toEqual({
+    contributorId: grace.id,
+    role: "Conceptualization",
+    from: "cell",
+  });
 });
 
 it("leaves a modified digit or arrow to the browser, so Ctrl+0 resets zoom without clearing a cell", () => {
@@ -224,7 +237,7 @@ it("keeps the statement's mark when a cell's leave event lands after the pointer
   const phraseLink = { contributorId: charles.id, role: "Investigation" as const, from: "phrase" as const };
   act(() => store().setStatementLink(phraseLink));
   fireEvent.pointerLeave(cell, { pointerType: "mouse" });
-  expect(store().statementLink).toEqual(phraseLink);
+  expect(useHoverStore.getState().statementLink).toEqual(phraseLink);
 });
 
 it("drops the bulk Undo once the roster changes another way, so it cannot restore a stale roster", () => {

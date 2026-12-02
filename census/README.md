@@ -146,8 +146,8 @@ census's figures take the roles from the source that suits each style, defined o
 | `none` without a statement | no roles | null |
 
 `census model apply --name RUN` replaces the table `encoder_assignments` with the Parquet parts of
-`census model predict --name RUN --corpus` and records the run in `meta` as `encoder`. It refuses
-parts that miss any statement the encoder is to read. Until a run is applied, `statement_text`
+`census model predict --name RUN --corpus` and records the run in `meta` as `encoder`. It checks
+the parts against the run's checkpoint, tokenizer, settings and the database's statements and bylines. Until a run is applied, `statement_text`
 falls back to the rules and a narrative statement has no roles. `census_articles` holds the
 `articles` columns with `n_authors_with_roles` counted from `census_roles`, so the articles with roles
 and the roles per author agree. The `articles.n_authors_with_roles` column and `assignments` keep the
@@ -183,7 +183,9 @@ chosen reading were right about equally often.
 - `assignments`: one row per author and role: PMCID, author position, role slug. Tags for tagged
   styles, the rule parser's pairs otherwise.
 - `encoder_assignments` (after `census model apply`): the encoder's pairs for free-text statements;
-  an article it found no role in has one row with a null position and role.
+  an article it found no role in has one row with a null position and role. Replacing an article
+  drops its encoder rows if its statement, ordered byline or eligibility changed. The `encoder`
+  metadata names the last applied run. Check `census_articles.reader` for current coverage.
 - `openalex_assignments` (after `census openalex`): OpenAlex's CRediT roles for the articles fetched,
   mapped to author positions by byline order.
 - `journals`, `journal_keys` and the `article_fields` view (after `fields`): the field holding the
@@ -250,14 +252,20 @@ a file differs from its recorded checksum. It checks bulk files against the orig
 `inputs.csv`, so a release built from either cache verifies against the other.
 
 `census aggregate` writes the counts the app's census page shows to `public/data/census.json` (about
-10 KB, committed): research articles and those with roles per year, roles per author, styles per
-year, fields and the 20 largest publishers in the last full year, and the share of authors with
-roles holding each role by byline place. The file compares sources only when the OpenAlex cache
+10 KB, committed). Each year has a research-article total, the number with any census roles
+(`with_roles`), and the number with tags or CRediT wording the rules link to an author (`explicit_credit`).
+For a year where the encoder read all captured statements without distinctive CRediT terms,
+`narrative_roles` counts how many of those articles had roles. The key is absent when the encoder
+has not been applied or any of that year's captured prose has yet to be read. CRediT-worded statements with no rule match can still
+contribute to `with_roles` through the encoder. Older JSON contains the explicit style counts, so the
+dashboard can reconstruct explicit use. The narrative count requires the statements and encoder
+results. The file also has roles per author, styles per year, fields and the 20 largest publishers
+in the last full year, and the share of authors with roles holding each role by byline place. The file compares sources only when the OpenAlex cache
 holds a response for every research article in the displayed years that has census roles and a
 queryable DOI. Both lines use all research articles as the denominator. The second counts articles
 with roles in both sources and matching author counts. Use `--openalex-cache` to read a different
 local cache. Groups under 1,000 articles are left out, and the years start
-at the first with 1,000 articles with roles. The last full year is the one before the newest year
+at the first with 1,000 articles with explicit CRediT use. The last full year is the one before the newest year
 with 1,000 articles. It is CC0, holds no names and no article rows, and records the snapshot,
 dataset version, code commit, parser hash, encoder run and OpenAlex sources date. Like `export`,
 it refuses an incomplete database unless given `--partial`.
@@ -286,6 +294,10 @@ it the app shows no accuracy note. It holds no names and no per-article rows. Re
 ```sh
 uv run census norms --labelled data/labels/oa-2026-11-human-a.csv
 ```
+
+With a human check, the norms JSON records the applied encoder as `checked_encoder`. When the
+label file and weighting key match the November Part A sample, `checked_sample` identifies that
+sample so the app can report its scope.
 
 ## Measuring accuracy
 
@@ -351,7 +363,9 @@ the statement each article prints. An agent proposed each label and the person c
 corrected it, so the labels share the agent's reading where the person agreed. The draw and the
 steps are in `data/labels/oa-2026-11-human-README.md`.
 
-Part A is 20 articles per style from 2022 to 2026, none of them in a training or label set.
+Part A is 20 articles per style from 2022 to 2026 with a DOI and captured contribution text.
+The draw excludes articles already in label sets and excludes encoder training articles from the
+`statement_text` and `none` styles.
 Exact is the share of articles with every (author, role) pair right. The census columns are the
 census as it reads now (tagged articles from their printed text, see Who reads the roles), with the
 encoder the check was drawn with (`ettin-68m-both-s1`):
@@ -649,10 +663,16 @@ uv run census model apply --name ettin-68m-onepass-b8-s2             # make the 
 `--corpus` runs the encoder on every article whose statement is free text (styles `statement_text`
 and `contrib_text`, and narrative statements, stored as style `none` with a statement), 20,000
 articles to a Parquet part (`--chunk` changes that). Each part is
-renamed into place only once it is complete, so a stopped run starts again at the first missing
-part. Resume with the same `--chunk` and database: a part that holds other articles than its chunk
-stops the run. `--limit 1000` reads only the first 1,000 articles, into a directory of its own, to
-try a run.
+put into place only once it is complete, so a stopped run can reuse parts whose inputs still match.
+Resume with the same `--chunk`, `--device`, model run and database. Each part records inference settings
+and hashes of the model, statements and ordered bylines. `apply` and `compare` check those hashes
+against the run directory and the current database, and require matching inference settings in every part.
+Move incompatible or surplus parts aside before rerunning prediction. `--limit 1000` reads only the first
+1,000 articles into its own directory.
+
+`truncated` is true on a prediction when the encoder cut the statement to fit. JSONL prediction
+records and corpus parts keep it even when the encoder found no roles. `apply` preserves it in
+`encoder_assignments`. Use the flag to identify partial reads when auditing missed roles.
 
 `apply` loads the run into the database (see "Who reads the roles"). `compare` prints three tables and writes them to `predictions/encoder-<name>-corpus-comparison.json`:
 research articles with roles per year, the share of authors holding each role by byline position,
