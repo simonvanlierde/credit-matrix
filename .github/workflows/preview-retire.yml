@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 # Shares ci.yml's preview group, so a retire waits for a deploy in flight.
-# Never cancel: a cancelled retire would leave the preview Worker alive.
+# Never cancel a running retire: that would leave the preview Worker alive.
 concurrency:
   group: preview-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
