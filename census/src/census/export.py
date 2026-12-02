@@ -57,7 +57,7 @@ COLUMN_DESCRIPTIONS = {
     "version": "PMC article version for bucket sources, or null",
     "xml_sha256": "SHA-256 of the article XML for bucket sources, or null",
     "openalex_agrees": "True for matching author and role pairs, null without usable OpenAlex roles",
-    "author_position": "Author's position in the byline, starting at 1 and excluding consortium members",
+    "author_position": "Position in the source author list, starting at 1",
     "role": "One of the 14 CRediT role slugs, such as writing-review-editing",
     "orcid": "Bare ORCID iD as given in the article, or null",
     "statement": "Extracted contribution text or per-author notes",
@@ -130,7 +130,7 @@ journal matched no OpenAlex source. Fields are per journal, not per article.
 
 ## assignments.parquet (CC0-1.0)
 
-One row per author and role.
+One row per author and role. Positions follow the article byline and do not count consortium members.
 
 {assignment_columns}
 
@@ -138,7 +138,8 @@ One row per author and role.
 
 OpenAlex's own per-author roles (CC0), fetched by DOI. If the file contains rows, `meta.json` records
 the cache's oldest fetch date, request count and SHA-256 under `provenance.openalex_roles_*`.
-Same columns as assignments.parquet without `orcid`. Roles outside the 14 CRediT values are left out.
+Same columns as assignments.parquet without `orcid`. Positions follow OpenAlex's author order.
+Roles outside the 14 CRediT values are left out.
 
 OpenAlex's roles count as an answer only for an article whose author count there equals `n_authors`
 here; an article it has no roles for, lacks, or counts differently has no rows. `openalex_agrees` in
