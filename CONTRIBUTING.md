@@ -168,7 +168,7 @@ at the `v<version>` tag, since Typst Universe shows only the package folder.
   `statement.ts`, `author.ts`, `merge-row.ts`, `share-link.ts` and `orcid-proof.ts`). It changes the code one small edit at a time and runs the `core` tests
   against each change, to find code the tests run but do not check. The header of
   `test/mutation-baseline.txt` keeps the current score. It takes about 18 minutes with its 8
-  workers and about 95 on a CI runner, so pull requests do not run it in full; the Mutation workflow runs it weekly, and from the
+  workers and 80 to 140 on a CI runner, so pull requests do not run it in full; the Mutation workflow runs it weekly, and from the
   Actions tab with "Run workflow". `pnpm mutation:diff` mutates the selected source files that changed
   since the merge base with `origin/main` (set `MUTATION_BASE` for another base) and lists
   the survivors the baseline lacks. The Mutation diff workflow runs it on ready pull requests that
