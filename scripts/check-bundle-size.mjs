@@ -36,8 +36,6 @@ const WEBMCP_LIMIT_GZIP = 5_000;
 // The w8 model it downloads from the Hugging Face Hub, as census/model.json records it (the worker refuses a
 // file of another size or hash): 75.2 MB; int8 is 70.0 MB, fp32 275 MB. A cap on a download, not a ceiling.
 const MODEL_LIMIT = 80_000_000;
-// MODEL_FILE in src/lib/statement-reader.ts.
-const MODEL_FILE = "onnx/model_w8.onnx";
 // Every `npm i credit-matrix` downloads it; the fonts live in credit-matrix-fonts.
 const PACKAGE_LIMIT = 5_000_000;
 // A change may grow a group by up to 5% or 2 kB, whichever is larger, without the bundle-growth label.
@@ -86,9 +84,10 @@ for (const [label, limit, group] of [
   }
 }
 
-const modelBytes = JSON.parse(readFileSync(join(import.meta.dirname, "..", "census", "model.json"), "utf8")).bytes?.[
-  MODEL_FILE
-];
+// MODEL_FILE in src/lib/statement-reader.ts is the one .onnx file model.json pins by size.
+const pinnedBytes = JSON.parse(readFileSync(join(import.meta.dirname, "..", "census", "model.json"), "utf8")).bytes;
+const MODEL_FILE = Object.keys(pinnedBytes ?? {}).find((file) => file.endsWith(".onnx")) ?? "an .onnx file";
+const modelBytes = pinnedBytes?.[MODEL_FILE];
 console.log(`check-bundle-size: statement reader model: ${kb(modelBytes ?? 0)} (limit ${kb(MODEL_LIMIT)})`);
 if (!(modelBytes > 0) || modelBytes > MODEL_LIMIT) {
   console.error(`check-bundle-size: census/model.json records no ${MODEL_FILE} size, or one over its budget.`);
