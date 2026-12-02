@@ -96,6 +96,7 @@ export function StatementOutput() {
     [format, showLevels, translateRole, translateUi, outputLanguage, separateAck],
   );
   const statement = useMemo(() => generateStatement(authors, statementOptions), [authors, statementOptions]);
+  const spans = useMemo(() => statementSpans(authors, statementOptions), [authors, statementOptions]);
   const issues = useMemo(() => validateContributions(authors), [authors]);
   const hasAuthors = authors.length > 0;
   const isReady = Boolean(statement) && issues.length === 0;
@@ -299,7 +300,7 @@ export function StatementOutput() {
               settled ? "enter-fade" : ""
             }`}
           >
-            {statementSpans(authors, statementOptions).map((span, spanIndex) => {
+            {spans.map((span, spanIndex) => {
               const authorId = span.cell?.authorId ?? span.authorId;
               if (span.role) {
                 // A role's name in a by-role statement: the same popover as the grid's role label.
