@@ -169,8 +169,34 @@ def _release(
         sl.record(source, path, raw=raw, log=log)
     processed = build / "processed"
     sl.build(outputs, raw=raw, processed=processed, name=name)
+    _describe(processed / "datapackage.json", name)
     sl.release(inputs + outputs, out, raw=raw, log=log, processed=processed, name=name, external_inputs=external)
     return counts
+
+
+def _describe(path: Path, snapshot: str) -> None:
+    """Add the package-level Data Package fields; sourceledger writes only name and resources."""
+    package = json.loads(path.read_text(encoding="utf-8"))
+    licences = {}
+    for _, licence, terms in OUTPUTS.values():
+        licences.setdefault(licence, {"name": licence, "title": terms})
+    cc0 = licences.get("CC0-1.0")
+    if cc0:
+        cc0["path"] = "https://creativecommons.org/publicdomain/zero/1.0/"
+    other = licences.get(export.STATEMENT_LICENSE)
+    if other:
+        other["path"] = f"{REPO}/blob/main/census/README.md#statement-licences"
+    package |= {
+        "title": f"CRediT census {snapshot}",
+        "description": (
+            "CRediT contributor roles per author in open-access Europe PMC articles, read from their JATS XML,"
+            " with statement text from CC BY and CC0 articles only. Bare ORCIDs and author names are personal"
+            " data; see README.md for the purpose and how to ask for removal."
+        ),
+        "homepage": f"{REPO}/tree/main/census",
+        "licenses": list(licences.values()),
+    }
+    path.write_text(json.dumps(package, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def _input_id(unit: str) -> str:

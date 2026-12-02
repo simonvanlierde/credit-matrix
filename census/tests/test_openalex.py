@@ -410,6 +410,22 @@ def test_cli_all_asks_only_articles_with_census_roles_and_exits_2_when_throttled
     assert cli.main(["openalex", "--all", "--db", str(db), "--cache", str(cache)]) == 0
     assert [urllib.parse.parse_qs(urllib.parse.urlsplit(u).query)["filter"] for u in fake.urls] == [["doi:10.1/a"]]
     assert cli.main(["openalex", "--all", str(tmp_path / "set.csv"), "--db", str(db)]) == 1
+    assert "give label sheets or --all, not both" in capsys.readouterr().err
+
+
+def test_cli_asks_a_doi_id_sheet_by_its_ids_and_counts_authors_from_the_byline(api, tmp_path, capsys):
+    db, cache = tmp_path / "c.duckdb", tmp_path / "r.jsonl"
+    make_db(db, [article(1, "10.1/a", 2, [])]).close()
+    sheet = tmp_path / "set.csv"  # a DOI-id article is outside the database, so its author count comes from here
+    sheet.write_text("pmcid,authors,text\n10.1/a,1. A | 2. B,x\n10.1/zz,1. A,y\n", encoding="utf-8")
+    fake = api(WORKS)
+    assert cli.main(["openalex", str(sheet), "--db", str(db), "--cache", str(cache)]) == 0
+    asked = [urllib.parse.parse_qs(urllib.parse.urlsplit(u).query)["filter"][0] for u in fake.urls]
+    assert asked == ["doi:10.1/a|10.1/zz"]  # one request, the sheet's ids standing for DOIs
+    with duckdb.connect(str(db), read_only=True) as con:  # keyed by the DOI id, with the byline's two authors
+        rows = con.execute("SELECT DISTINCT pmcid, n_authors FROM openalex_assignments").fetchall()
+    assert rows == [("10.1/a", 2)]
+    assert "2 articles" in capsys.readouterr().out
 
 
 def test_cli_exits_2_when_another_process_holds_the_database(api, tmp_path, monkeypatch, capsys):
