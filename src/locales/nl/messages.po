@@ -1631,7 +1631,7 @@ msgid "censusParser"
 msgstr "Parserversie"
 
 msgid "censusEncoder"
-msgstr "Encoder"
+msgstr "Tekstmodel"
 
 msgid "censusOpenAlex"
 msgstr "OpenAlex-bronnen"

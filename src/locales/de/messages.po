@@ -1631,7 +1631,7 @@ msgid "censusParser"
 msgstr "Parser-Version"
 
 msgid "censusEncoder"
-msgstr "Encoder"
+msgstr "Textmodell"
 
 msgid "censusOpenAlex"
 msgstr "OpenAlex-Quellen"
