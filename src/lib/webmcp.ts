@@ -16,7 +16,7 @@ import { announce } from "@/lib/announce";
 import { applyImport, type ImportMode, readImport, type Translate } from "@/lib/apply-import";
 import { ensureHydrated, useContributionStore } from "@/store/contribution-store";
 
-export interface ModelContextToolAnnotations {
+interface ModelContextToolAnnotations {
   readOnlyHint?: boolean;
   consequentialHint?: boolean;
   untrustedContentHint?: boolean;
@@ -45,7 +45,7 @@ declare global {
 }
 
 /** The page's model context: `document.modelContext` as the WebMCP draft names it, else Chrome's origin-trial `navigator.modelContext`. */
-export function findModelContext(): ModelContext | undefined {
+function findModelContext(): ModelContext | undefined {
   const mc = document.modelContext ?? navigator.modelContext;
   return mc?.registerTool ? mc : undefined;
 }

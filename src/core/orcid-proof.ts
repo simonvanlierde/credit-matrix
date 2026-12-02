@@ -18,7 +18,7 @@ import { fetchUpstreamJson } from "./upstream-fetch";
  * reply long after. The lead is shown when the sign-in happened instead.
  */
 
-export const ORCID_ISSUER = "https://orcid.org";
+const ORCID_ISSUER = "https://orcid.org";
 /** The app's public ORCID API client. Public by design: the implicit flow has no secret. */
 export const ORCID_CLIENT_ID = "APP-B590D3O2BVA2FFUY";
 const AUTHORIZE_URL = `${ORCID_ISSUER}/oauth/authorize`;

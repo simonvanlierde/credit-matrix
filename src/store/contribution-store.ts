@@ -131,7 +131,7 @@ interface StatementLink {
 }
 
 /** A request to the contributor list to focus one person's row. */
-export interface ListFocus {
+interface ListFocus {
   authorId: string;
   orcid: boolean;
 }
@@ -312,7 +312,7 @@ interface ContributionState {
 }
 
 /** What a group holds besides its name and roles. `null` clears an optional field. */
-export interface GroupFields {
+interface GroupFields {
   alias?: string | null;
   ror?: string | null;
   members?: readonly Member[];
@@ -349,7 +349,7 @@ const belowMd = () => globalThis.matchMedia?.("(width < 48rem)").matches === tru
  * positional, so extra names beyond the three role sets are dropped rather
  * than seeded with an empty row.
  */
-export function buildSampleAuthors(names: readonly string[]): Contributor[] {
+function buildSampleAuthors(names: readonly string[]): Contributor[] {
   const roleSets: Partial<Record<CreditRoleName, number>>[] = [
     {
       Conceptualization: 100,
