@@ -31,7 +31,8 @@ dev = [
 ]
 # census release: sourceledger's record of the bulk files behind an export, and its release folder.
 release = [
-  "sourceledger>=0.7",
+  # SourceLedger 0.9.0. Use the registry again once it meets the seven-day hold.
+  "sourceledger @ https://github.com/simonvanlierde/sourceledger/archive/e287a620ba6d8e2abe2d8fd0d4e96a7b0890052b.tar.gz",
 ]
 tracking = [
   "alembic>=1.16",
@@ -50,8 +51,6 @@ train = [
 # Resolve no release younger than 7 days, as Renovate already waits, so a lock refresh or a
 # manual `uv add` cannot pull a release published hours ago.
 exclude-newer = "7 days"
-# SourceLedger 0.7 is approved for the release rehearsal; remove after 2026-12-07 14:29 UTC.
-exclude-newer-package = { sourceledger = "2026-12-01T00:00:00Z" }
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

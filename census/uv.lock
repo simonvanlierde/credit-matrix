@@ -11,9 +11,6 @@ resolution-markers = [
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P7D"
 
-[options.exclude-newer-package]
-sourceledger = "2026-12-01T00:00:00Z"
-
 [[package]]
 name = "alembic"
 version = "1.20.1"
@@ -386,11 +383,11 @@ dev = [
     { name = "pytest", specifier = ">=9.1" },
     { name = "pytest-codspeed", specifier = ">=5.0.3" },
     { name = "ruff", specifier = ">=0.17" },
-    { name = "sourceledger", specifier = ">=0.7" },
+    { name = "sourceledger", url = "https://github.com/simonvanlierde/sourceledger/archive/e287a620ba6d8e2abe2d8fd0d4e96a7b0890052b.tar.gz" },
     { name = "ty", specifier = ">=0.0.86" },
     { name = "types-lxml", specifier = ">=2026.2.16" },
 ]
-release = [{ name = "sourceledger", specifier = ">=0.7" }]
+release = [{ name = "sourceledger", url = "https://github.com/simonvanlierde/sourceledger/archive/e287a620ba6d8e2abe2d8fd0d4e96a7b0890052b.tar.gz" }]
 tracking = [
     { name = "alembic", specifier = ">=1.16" },
     { name = "mlflow-skinny", specifier = ">=3.17" },
@@ -2105,12 +2102,18 @@ wheels = [
 
 [[package]]
 name = "sourceledger"
-version = "0.7.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/3b/8e/448d4cdc87f3e758a6cdda337dc87eeda5846e03cba116443fa060775a60/sourceledger-0.7.0.tar.gz", hash = "sha256:eb0a091d2962d8d5d449cc1b0ca372dc5f8ff55a94aff78525a5c0338e4c5776", size = 70482, upload-time = "2026-11-30T14:28:35.9Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/90/c2/0f2accf8f3b29c8ae3663174c1f96bdc019a649b682437b6e2622bce7a89/sourceledger-0.7.0-py3-none-any.whl", hash = "sha256:dd5a0fb638aa8f741243b56066ffda7fdeb458113f60cdfc22903295c1930a33", size = 75155, upload-time = "2026-11-30T14:28:34.478Z" },
+version = "0.9.0"
+source = { url = "https://github.com/simonvanlierde/sourceledger/archive/e287a620ba6d8e2abe2d8fd0d4e96a7b0890052b.tar.gz" }
+sdist = { hash = "sha256:888ff1b75b5395f82c0534d3630a9a68dbe8ce9960e5b9043d07644a605a9e34" }
+
+[package.metadata]
+requires-dist = [
+    { name = "mlcroissant", marker = "extra == 'release'", specifier = ">=1.1.1" },
+    { name = "openpyxl", marker = "extra == 'xlsx'", specifier = ">=3.1" },
+    { name = "pyarrow", marker = "extra == 'parquet'", specifier = ">=23" },
+    { name = "roc-validator", marker = "extra == 'release'", specifier = ">=0.13.1" },
 ]
+provides-extras = ["xlsx", "parquet", "release"]
 
 [[package]]
 name = "sqlalchemy"
