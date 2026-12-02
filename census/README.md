@@ -1,35 +1,40 @@
 # CRediT census
 
-How published papers use CRediT roles, read from open-access JATS XML (the article format of PubMed
-Central and Europe PMC). It feeds the field norms and the "paste a statement" import in CRediT
-Matrix, and a public dataset of per-author role facts.
+The CRediT census counts how articles report who did what. It reads author roles from
+[Europe PMC’s open-access articles](https://europepmc.org/) using article tags, contribution
+statements and a model that maps prose such as “designed the study” to CRediT roles.
+Europe PMC primarily covers biomedicine. The counts describe what articles report and what the
+census can extract, not what each author actually did.
 
-A Python project, separate from the web app. You need [uv](https://docs.astral.sh/uv/) 0.13 or
-newer (it fetches Python 3.14 itself) and outbound HTTPS. The examples run from `census/`. From the
-repo root, write `uv run --project census census <command>`: data and snapshots are always read from
-and written to `census/`.
+- [Explore the charts](https://credit.duinlab.nl/census) or
+  [download the counts (JSON)](https://credit.duinlab.nl/data/census.json).
+- [See what the Parquet dataset contains](#tables), [how roles are read](#who-reads-the-roles) or
+  [how the model was evaluated](MODEL_CARD.md#evaluation).
 
-The order of use is the one `uv run census --help` prints: `run` or `bulk`, then `fields`, then
-`report`, `export`, `aggregate`, `norms`, `label` or `score`.
+The Python pipeline also supplies the field figures in CRediT Matrix’s Published practice tab.
+The app uses the same model to read pasted statements.
 
 ## Run it on a sample
 
+Install [uv](https://docs.astral.sh/uv/) 0.13 or newer. It fetches Python 3.14 if needed. These
+commands need outbound HTTPS. `run` downloads about 70 MB of inventory and article files.
+`fields` also reads journal data from OpenAlex. Run from the repo root:
+
 ```sh
-cd census
-uv run census run       # read the pinned sample from the PMC bucket into data/sample-2026-10.duckdb
-uv run census fields    # add a research field per journal, from OpenAlex
-uv run census report    # markup styles, adoption per year, roles by author position, fields
+cd census &&
+uv run census run &&
+uv run census fields --snapshot sample-2026-10 &&
+uv run census report --snapshot sample-2026-10
 ```
 
-The sample is 720 articles; the first `run` downloads the bucket inventory (about 50 MB) and the
-articles (about 20 MB, kept gzipped in `data/xml-cache/`), in under two minutes. A correct run
-ends with `inventory 2026-10-12T01-00Z: 80 contrib_text, 49 jats4r, 375 none, 84 plos_uri, 132
-statement_text`; the counts change when the parser does.
+The first command prints the style counts for the 720-article sample. The current parser reports
+`80 contrib_text, 49 jats4r, 370 none, 84 plos_uri, 137 statement_text` for inventory
+`2026-10-12T01-00Z`.
 
-`run` and `snapshot` default to `--snapshot sample-2026-10`. Every other command defaults to
-`--snapshot oa-2026-10`, so add `--snapshot sample-2026-10` to run `fields`, `report` or `export` on
-the sample. All of them take `--db <path>` (default `data/<snapshot>.duckdb`).
-`uv run census <command> --help` lists the rest.
+`run` and `snapshot` default to `sample-2026-10`. Other commands default to `oa-2026-10`, so
+pass `--snapshot sample-2026-10` to export or analyse the sample. `--db <path>` overrides the
+default database at `data/<snapshot>.duckdb`. To run a command from the repo root, use
+`uv run --project census census <command>`. Data and snapshots stay under `census/`.
 
 ### Every open-access article
 
@@ -153,13 +158,11 @@ falls back to the rules and a narrative statement has no roles. `census_articles
 and the roles per author agree. The `articles.n_authors_with_roles` column and `assignments` keep the
 first reading (tags or rules), which the tag agreement scores and the label scoring measure.
 
-Tagged articles read the printed statement because the tags and the statement often disagree, and
-readers see the statement. Among tagged articles whose statement the parser read, the two differ in
-62% of `jats4r` articles (75% at MDPI, 15% at Frontiers) and 18% of `plos_uri` ones. A language
-model compared both readings with the printed text on samples of these disagreements, shown as
-unlabelled sides A and B: an earlier sample of 29, almost all MDPI, where A was always the tags (not
-the 20 MDPI disagreements under Validation), and two of 30 drawn with seed 20261202, where the side
-was random (sheets, key and verdicts in `data/labels/printed-reader/`):
+Tags and printed statements can disagree. Among tagged articles the rules could read, they differ
+in 62% of `jats4r` articles (75% at MDPI, 15% at Frontiers) and 18% of `plos_uri` articles.
+A language model compared both readings against the printed statements. The first sample was
+mostly MDPI, with tags always shown as side A. In the two samples of 30 (seed `20261202`),
+we randomised the sides. The sheets, key and verdicts are in `data/labels/printed-reader/`.
 
 | Sample | Tags right | Parser right | Parser, else tags when it finds fewer authors |
 | --- | --- | --- | --- |
@@ -167,12 +170,11 @@ was random (sheets, key and verdicts in `data/labels/printed-reader/`):
 | `jats4r`, other publishers (30) | 17 | 10 | 23 |
 | `plos_uri` (30, 23 of them Frontiers) | 19 | 9 | 26 |
 
-The parser's errors are almost all omissions. In the two samples of 30, where it found fewer
-authors than the tags it was wrong in 33 of 34 articles. The tags' errors include roles on authors
-the statement never names, validation tagged as visualization, and authors with the same surname
-swapped. No publisher's sample
-differed clearly enough for its own rule; at Oxford University Press (9 judged) the tags and the
-chosen reading were right about equally often.
+In the two samples of 30, the parser was wrong in 33 of the 34 articles where it found roles
+for fewer authors than the tags. Tags also made mistakes: extra authors, validation marked as
+visualization and people with the same surname swapped. The samples did not support separate
+rules by publisher. At Oxford University Press (9 articles), tags and the chosen reading scored
+about the same.
 
 ## Tables
 
@@ -260,14 +262,16 @@ For a year where the encoder read all captured statements without distinctive CR
 has not been applied or any of that year's captured prose has yet to be read. CRediT-worded statements with no rule match can still
 contribute to `with_roles` through the encoder. Older JSON contains the explicit style counts, so the
 dashboard can reconstruct explicit use. The narrative count requires the statements and encoder
-results. The file also has roles per author, styles per year, fields and the 20 largest publishers
-in the last full year, and the share of authors with roles holding each role by byline place. The file compares sources only when the OpenAlex cache
+results. The file includes roles per author and reporting styles by year, plus counts by field and for the
+20 largest publishers in the latest full year. It also compares roles by author position across
+all years. The file compares sources only when the OpenAlex cache
 holds a response for every research article in the displayed years that has census roles and a
 queryable DOI. Both lines use all research articles as the denominator. The second counts articles
 with roles in both sources and matching author counts. Use `--openalex-cache` to read a different
-local cache. Groups under 1,000 articles are left out, and the years start
-at the first with 1,000 articles with explicit CRediT use. The last full year is the one before the newest year
-with 1,000 articles. It is CC0, holds no names and no article rows, and records the snapshot,
+local cache. Years and fields with fewer than 1,000 research articles are left out. The series
+starts at the first qualifying year with at least 1,000 explicit-use articles. The focus year is
+the year before the latest with at least 1,000 research articles. The CC0 file contains no names
+or article rows. It records the snapshot,
 dataset version, code commit, parser hash, encoder run and OpenAlex sources date. Like `export`,
 it refuses an incomplete database unless given `--partial`.
 
@@ -302,20 +306,18 @@ sample so the app can report its scope.
 
 ## Measuring accuracy
 
-`census report` includes the rule parser's agreement with publisher tags (`paired_scores`). To
-measure accuracy, hand labels:
+`census report` compares the rule parser with publisher tags (`paired_scores`). To measure
+accuracy, score against labelled articles instead:
 
 ```sh
-uv run census label --per-style 50   # blind sample to data/labels/<snapshot>.csv
-# fill the gold column, e.g. "1: conceptualization, software; 2: writing - review & editing; all: validation"
-uv run census score data/labels/sample-2026-10.csv
+uv run census label --snapshot sample-2026-10 --per-style 50
+# Fill the gold column, e.g. "1: conceptualization, software; 2: writing - review & editing; all: validation".
+uv run census score --snapshot sample-2026-10 data/labels/sample-2026-10.csv
 ```
 
-`label` samples articles whose roles were read from free text and leaves the parser's output out of
-the file, so a label is not anchored to its guess. It also leaves out the style (the parser's verdict
-on the text) and shuffles the rows. `score` prints precision, recall and F1 over
-(author, role) pairs, and the share of articles exactly right with a 95% interval, per style. It
-takes the style from the database, not the CSV.
+`label` samples articles with free-text roles, shuffles the rows and hides the parser's roles and
+style labels. `score` looks up styles in the database. For each style it prints pair-level
+precision, recall and F1, plus the share of exact matches with a 95% interval.
 
 OpenAlex publishes per-author CRediT roles (CC0). To score them beside the census:
 
@@ -495,9 +497,9 @@ census ran (parser hash `0246f5bf4117`, before the parser fixes in #357 and #358
 
 Over five encoder seeds, `narrative` F1 is 0.917 to 0.923 and `credit` 0.968 to 0.972.
 
-On statements that use CRediT wording, the parser is precise but misses about a sixth of the pairs,
-so the census role counts are low by about that much. It reads no roles from prose. The census page
-quotes the 261, 0.832 and 0.988 above.
+On this set, the rule parser missed about one in six pairs in CRediT-worded statements. That
+result is for the rule parser, not the published census, which uses the encoder for article-wide
+free-text statements.
 
 ## Training a statement parser
 

@@ -93,9 +93,6 @@ operating systems behave.
 [Biome's accessibility rules](https://biomejs.dev/linter/javascript/rules/#a11y) also check code changes
 for errors such as missing alt text and invalid ARIA attributes.
 
-Tests guard this statement's sections, conformance status, email contact and review date.
-They fail if a review is more than 400 days old.
-
 Passing these checks does not mean we have found every problem. We have not checked spoken output
 with NVDA, JAWS or VoiceOver, or tested with people who rely on screen readers, switch access or
 voice control. We have not used the app in Firefox or Safari by hand, or tested Windows High Contrast

@@ -1,12 +1,10 @@
 # CLI reference
 
-`credit-matrix` reads a contributor file in any format CRediT Matrix imports. It prints a CRediT
-statement, an export, or a link that asks one contributor to check their roles. The examples all use
-[the example file](#the-example-file) and show real output.
+Use `credit-matrix` to turn a [contributor file](#input) into a statement, convert it to another
+format, or ask a co-author to check their roles. The examples use [the example file](#the-example-file).
 
-The CLI is for scripts and tools. If you write a manuscript by hand, the
-[app](https://credit.duinlab.nl) does the same jobs without a terminal. An agent in the user's browser
-uses the app's WebMCP tools instead: see [Interfaces](interface.md#webmcp).
+Use the [web app](https://credit.duinlab.nl) to do the same work without a terminal, or its
+[WebMCP tools](interface.md#webmcp) from a browser agent.
 
 ## Install and run
 
@@ -140,7 +138,7 @@ through shell quoting.
 
 ## Input
 
-Every command takes a `<file>`: a path, or `-` for standard input.
+`statement`, `convert` and `ask` take a file path or `-` for standard input.
 
 ```sh
 cat contributors.json | credit-matrix statement -

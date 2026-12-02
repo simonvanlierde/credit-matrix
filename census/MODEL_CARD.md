@@ -17,17 +17,22 @@ tags:
 
 # CRediT statement reader (Ettin-68M)
 
-This model reads an author contribution statement and says which of the 14
-[CRediT](https://credit.niso.org/) roles each author holds. It reads statements written with the
-CRediT role names and statements written in the authors' own words ("A.B. designed the study").
-It is the browser model of the
-[CRediT census](https://github.com/simonvanlierde/credit-matrix/tree/main/census) in
-[CRediT Matrix](https://github.com/simonvanlierde/credit-matrix).
-It is [Ettin-68M](https://huggingface.co/jhu-clsp/ettin-encoder-68m) (revision
-`ac19ae4bc51093b31c475665ac872a936d056cc2`), fine-tuned on 166,567 statements, and it reads every
-author of a statement in one pass.
-Source paths below are in the
-[census code](https://github.com/simonvanlierde/credit-matrix/tree/main/census/src/census).
+Give the model an English contribution statement and its byline. It returns the
+[CRediT](https://credit.niso.org/) roles reported for each author. It reads role names such as
+“Conceptualization” and plain wording such as “A.B. designed the study”. Check the results before
+using them in a contribution statement. The model cannot tell what an author did beyond the text.
+
+On 200 held-out statements, it scored 0.97 F1 for author–role pairs in CRediT-worded
+statements and 0.96 in prose, against labels produced by language models. It matched every pair
+in 71% of articles with CRediT wording and 61% with prose. See [evaluation](#evaluation) and
+[limitations](#limitations), including weaker results on prose outside Europe PMC.
+
+The [CRediT census](https://github.com/simonvanlierde/credit-matrix/tree/main/census) and
+[CRediT Matrix](https://credit.duinlab.nl/) use this model. It is
+[Ettin-68M](https://huggingface.co/jhu-clsp/ettin-encoder-68m), revision
+`ac19ae4bc51093b31c475665ac872a936d056cc2`, fine-tuned on 163,266 articles after the development
+holdout. Source paths are relative to the
+[`census/` directory](https://github.com/simonvanlierde/credit-matrix/tree/main/census).
 
 | | |
 | --- | --- |
@@ -40,13 +45,12 @@ Source paths below are in the
 | `config.json` sha256 | `d9f7523bcc0248102608c85d698876886fbf45ce93c75176ae70edd241ca77d3` |
 | `best.json` sha256 | `529baba95800ccb09a1168bbfab9519f268b4c1b00a8cfd71cf096bce00b678d` |
 
-`census/model.json` in the source repository holds the same names and hashes, and a test fails
-when this card and that file disagree.
+See [How to use](#how-to-use) for a runnable ONNX example. The hashes also appear in
+[`census/model.json`](https://github.com/simonvanlierde/credit-matrix/blob/main/census/model.json).
 
 ## What it does
 
-The model reads a statement once for all its authors. The input lists the authors, each after a
-marker token, then the statement:
+The input lists the authors, each after a marker token, then the statement:
 
 ```text
 [CLS] [unused0] Marie Curie (M.C., MC, Curie M); author 1 of 3 [unused0] Ada Lovelace (A.L., AL, Lovelace A); author 2 of 3 [unused0] ... [SEP] <statement> [SEP]
@@ -161,8 +165,8 @@ on 92% of narrative and 98% of CRediT test articles.
 
 ## Labels: definition B
 
-The labels follow "definition B" ([labelling/README.md](labelling/README.md) and
-[labelling/definition-b.md](labelling/definition-b.md)). An author holds a role when the statement
+The labels follow "definition B" ([labelling protocol](https://github.com/simonvanlierde/credit-matrix/blob/main/census/labelling/README.md) and
+[labelling rules](https://github.com/simonvanlierde/credit-matrix/blob/main/census/labelling/definition-b.md)). An author holds a role when the statement
 says so, either with the CRediT name ("Conceptualization: A.B.") or in its own words ("A.B.
 designed the study" is methodology). The mapping from common wording to roles follows the 2026
 CRediT role examples (Hosseini et al., [doi:10.5281/zenodo.18421449](https://doi.org/10.5281/zenodo.18421449)).
@@ -185,9 +189,7 @@ not published.
 | Statements with ICMJE pledge wording, read by Gemma 4 26B | 540 | the reading, which gives pledges no role |
 | Total | 166,567 | |
 
-The fourth row is self-distillation: five seeds of an earlier run each read 40,000 statements that
-no labeller had seen, and a pair counts when three of them agree. Frontiers (55,167) and MDPI
-(51,526) give most of the articles.
+Frontiers (55,167 articles) and MDPI (51,526) supply most of the training data.
 
 The split holds out every twentieth group of identical statements, in publisher and year order,
 so no statement text sits on both sides. Its sha256 is
@@ -227,7 +229,7 @@ general view. "Exact" is the share of articles whose pairs are all right. Interv
 bootstrap intervals over articles (2,000 resamples).
 
 Three runs of a large language model labelled each gold set blind, and a fourth settled the rows
-where all three differed ([labelling/README.md](labelling/README.md)).
+where all three differed ([labelling protocol](https://github.com/simonvanlierde/credit-matrix/blob/main/census/labelling/README.md)).
 
 ### Test set (headline)
 
@@ -250,9 +252,8 @@ used:
 `test200b` was scored once for this model, after it was chosen on gold500b.
 
 The rule parser reads only CRediT names, so it finds nothing in narrative statements by design.
-The three labellers agreed exactly with each other on 85% to 91% of narrative articles and 94% to
-96% of CRediT articles. The model's exact scores (61% and 71%) sit well below that: it gets most
-pairs right, but often one pair per article wrong.
+The labellers agreed on every pair more often than the model did: in 85% to 91% of narrative
+articles and 94% to 96% of CRediT articles.
 
 ### Outside biomedicine
 
@@ -339,8 +340,8 @@ per-author int8 model took 2.5 to 2.7 s and 21.6 to 24.0 s. The model loads in 2
 ## Licence
 
 The weights are released under the MIT licence, the same as Ettin. The training text is CC BY 4.0
-or CC0 articles from the Europe PMC open-access subset; the weights do not contain that text, and
-no training text is published with them.
+or CC0 articles from the Europe PMC open-access subset. The model repository does not ship the
+training text.
 
 ## How to cite
 

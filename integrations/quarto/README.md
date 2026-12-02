@@ -17,21 +17,17 @@ For plain Pandoc, use the same Lua file as in the [Pandoc guide](../pandoc/READM
 
 ## Use
 
-Enable the filter in the front matter of `paper.qmd`:
-
-```yaml
-filters:
-  - credit-matrix
-```
-
-Add authors and roles to the same front matter. Use the example below, or copy your
-Quarto YAML from the app. Contribution levels are kept; a yes/no export omits them.
+Add the filter and author roles to the front matter of `paper.qmd`. If you copy author YAML
+from CRediT Matrix or the live example, add `filters: [credit-matrix]` beside `author:`.
+The filter keeps any contribution levels.
 
 <!-- live: quarto -->
 
 ```yaml
 ---
 title: My paper
+filters:
+  - credit-matrix
 author:
   - name: Marie Curie
     roles:

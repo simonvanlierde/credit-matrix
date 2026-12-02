@@ -333,15 +333,14 @@ test.describe("screen-reader view (accessibility tree)", () => {
     await expect(article).toMatchAriaSnapshot(`
       - article:
         - heading "CRediT census" [level=2]
-        - complementary "Encoder agreement on held-out statements"
-        - heading "CRediT use and role recovery over time" [level=3]
+        - heading "CRediT use by year" [level=3]
         - figure "Explicit CRediT use":
           - paragraph: /^\\d+% in \\d{4} and \\d+% in \\d{4}/
           - img "Explicit CRediT use"
         - heading "Roles per author" [level=4]
         - img "Roles per author"
         - group: Show as a table
-        - heading "How roles are marked up" [level=3]
+        - heading "How articles report CRediT roles" [level=3]
         - figure /^JATS4R role tags/:
           - paragraph: /in \\d{4}/
           - img "JATS4R role tags"
@@ -358,12 +357,13 @@ test.describe("screen-reader view (accessibility tree)", () => {
                 - columnheader "All authors"
         - region "How the census reads statements":
           - heading "How the census reads statements" [level=3]
+          - complementary "How well does the model read statements?"
           - paragraph:
-            - link "The census code (opens in new tab)"
-            - link "The model card (opens in new tab)"
+            - link "Census methods and code (opens in new tab)"
+            - link "Model card and evaluation (opens in new tab)"
         - heading "About these data" [level=3]
         - paragraph:
-          - link "Download the counts (JSON)"
+          - link "Download chart data (JSON)"
     `);
     // The chart drawings stay out of the reading order; the summary and the table give the numbers.
     await article.getByText("Show as a table").first().click();

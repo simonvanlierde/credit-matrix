@@ -1070,7 +1070,7 @@ msgid "tabNorms"
 msgstr "Published practice"
 
 msgid "normsIntro"
-msgstr "How often published papers in a field give each role, by author position. This is context, not advice: what is common elsewhere says nothing about what your co-authors did."
+msgstr "See how often authors in your field get each role. These figures do not suggest roles for your team."
 
 msgid "normsField"
 msgstr "Your field"
@@ -1079,7 +1079,7 @@ msgid "normsFieldPlaceholder"
 msgstr "Choose a field"
 
 msgid "normsEmpty"
-msgstr "Choose your field to see the shares. The app does not know your paper's field, and nothing here changes your grid."
+msgstr "Choose a field to see its figures. This does not change your draft."
 
 msgid "normsFieldGone"
 msgstr "Your saved field, <name>{field}</name>, has no data in this snapshot. Choose a field to see the shares."
@@ -1427,7 +1427,7 @@ msgid "errStatementNoRoles"
 msgstr "No CRediT roles could be matched to the contributors in this draft. Check that the statement names them as the draft does, by name or initials."
 
 msgid "censusAboutLink"
-msgstr "CRediT census: how papers use CRediT"
+msgstr "Explore the CRediT census"
 
 msgid "censusBack"
 msgstr "Back to CRediT Matrix"
@@ -1436,52 +1436,52 @@ msgid "censusTitle"
 msgstr "CRediT census"
 
 msgid "censusHeadline"
-msgstr "In {year}, the census found explicit CRediT use in {share} of open-access research articles in Europe PMC."
+msgstr "In {year}, {share} of open-access research articles in the census used CRediT explicitly."
 
 msgid "censusLead"
-msgstr "The census reads author roles from the markup and contribution statements of {articles} open-access articles in Europe PMC."
+msgstr "We searched {articles} open-access articles in Europe PMC for author roles. The charts cover research articles, including preprints, mostly in biomedicine."
 
 msgid "censusAccuracyTitle"
-msgstr "Encoder agreement on held-out statements"
+msgstr "How well does the model read statements?"
 
 msgid "censusAccuracy"
-msgstr "On {articles} held-out statements, {reader}’s author–role pairs agreed with language-model reference labels at F1 {worded} for CRediT wording and {narrative} for prose."
+msgstr "On {articles} separate test statements, {reader} scored {worded} F1 for author–role pairs in CRediT wording and {narrative} in prose. The reference labels came from language models, not people."
 
 msgid "censusIncomplete"
-msgstr "This snapshot is incomplete: some source files were not read, or some journals have no field yet."
+msgstr "This snapshot is incomplete. Some source files or journal fields are missing."
 
 msgid "censusAdoptionTitle"
-msgstr "CRediT use and role recovery over time"
+msgstr "CRediT use by year"
 
 msgid "censusAdoptionCaption"
-msgstr "Share of research articles in each year. Explicit use counts role tags and CRediT wording the rules link to an author. Recovery from prose counts articles where the encoder found roles in statements without distinctive CRediT terms. The dashed segment marks the partial year {year}."
+msgstr "Shares of research articles. Explicit use counts tags and CRediT wording linked to authors. The prose chart counts articles where the model found roles without distinctive CRediT wording. The dashed segment marks partial data for {year}."
 
 msgid "censusExplicit"
 msgstr "Explicit CRediT use"
 
 msgid "censusNarrative"
-msgstr "Roles recovered from prose"
+msgstr "Roles found in prose"
 
 msgid "censusNarrativeUnavailable"
-msgstr "This snapshot has no complete count for roles recovered from prose."
+msgstr "This snapshot does not have a complete count for prose statements."
 
 msgid "censusCompareTitle"
-msgstr "OpenAlex beside the census"
+msgstr "Overlap with OpenAlex"
 
 msgid "censusCompareCaption"
-msgstr "Share of all research articles with CRediT roles, by publication year. The second line counts articles with roles in both sources and matching author counts. We looked up {queried} of {eligible} eligible articles in OpenAlex. Eligible articles have census roles and a queryable DOI. OpenAlex data (CC0), fetched from {date}."
+msgstr "Both lines use all research articles that year. The overlap requires roles in both sources and the same author count, not the same roles. We looked up {queried} of {eligible} articles with census roles and a queryable DOI. OpenAlex data is CC0. Earliest lookup: {date}."
 
 msgid "censusSeriesCensus"
-msgstr "Census"
+msgstr "Articles with roles in the census"
 
 msgid "censusSeriesOpenAlex"
-msgstr "Roles recorded by both the census and OpenAlex"
+msgstr "Articles with roles in both sources"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Roles per author"
 
 msgid "censusRolesPerAuthorCaption"
-msgstr "Average number of roles per author, counting only authors with at least one role, by publication year."
+msgstr "Average by publication year, counting only authors with at least one role."
 
 msgid "censusShowTable"
 msgstr "Show as a table"
@@ -1508,25 +1508,25 @@ msgid "censusShare"
 msgstr "Share"
 
 msgid "censusStylesTitle"
-msgstr "How roles are marked up"
+msgstr "How articles report CRediT roles"
 
 msgid "censusStylesCaption"
-msgstr "Share of research articles per year, by where their roles were read from. Each article counts once, under the first of the four below that it uses. Statements in prose have no role markup and are not shown, though the model reads roles from them. All four charts use the same scale. {year} is still being published, so its stretch is dashed."
+msgstr "Shares of research articles. Each article counts under its first matching format below. The charts share a scale and exclude prose without distinctive CRediT wording. Data for {year} is partial."
 
 msgid "censusStyleJats4r"
 msgstr "JATS4R role tags"
 
 msgid "censusStyleJats4rNote"
-msgstr "Each author's roles tagged with the CRediT vocabulary, following JATS4R, the group that recommends how journal articles are tagged"
+msgstr "Roles tagged with the CRediT vocabulary, following JATS4R recommendations"
 
 msgid "censusStylePlosUri"
 msgstr "Role URL tags"
 
 msgid "censusStylePlosUriNote"
-msgstr "Each author's roles tagged with a CRediT web address, as PLOS does"
+msgstr "Roles tagged with CRediT web addresses, as in PLOS journals"
 
 msgid "censusStyleStatement"
-msgstr "Contribution statement"
+msgstr "Statement using CRediT terms"
 
 msgid "censusStyleStatementNote"
 msgstr "One paragraph naming authors by initials or name"
@@ -1541,7 +1541,7 @@ msgid "censusFieldsTitle"
 msgstr "By field"
 
 msgid "censusFieldsCaption"
-msgstr "Share of research articles from {year} with CRediT roles, by the journal's field in OpenAlex, an open index of scholarly works. Fields are per journal, not per article. Europe PMC is biomedical by design, so other fields are thinly covered. Fields with fewer than 1,000 articles are left out."
+msgstr "Share of {year} research articles with roles, grouped by the journal’s OpenAlex field. Fields with fewer than 1,000 articles are not shown."
 
 msgid "censusFieldAgriculturalAndBiologicalSciences"
 msgstr "Agricultural and Biological Sciences"
@@ -1601,7 +1601,7 @@ msgid "censusPublishersTitle"
 msgstr "By publisher"
 
 msgid "censusPublishersCaption"
-msgstr "Share of research articles from {year} with CRediT roles, for the {count} publishers with the most research articles in Europe PMC's open-access subset that year. Publisher names are as the articles give them."
+msgstr "Share of {year} research articles with roles, for the {count} publishers with the most research articles that year. Names come from the articles."
 
 msgid "censusOfArticles"
 msgstr "of {count, plural, one {# article} other {# articles}}"
@@ -1610,7 +1610,7 @@ msgid "censusRolesTitle"
 msgstr "Roles by place in the byline"
 
 msgid "censusRolesCaption"
-msgstr "For each role, the share of authors with at least one role who hold it. Only articles with roles and three or more authors count."
+msgstr "Across all years, shares among authors with at least one role. Only research articles with roles and at least three authors count."
 
 msgid "censusRole"
 msgstr "Role"
@@ -1631,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "About these data"
 
 msgid "censusMethod"
-msgstr "Counts cover research articles, including preprints. Groups with fewer than 1,000 articles are left out. The series starts at the first year with 1,000 articles with explicit CRediT use."
+msgstr "The series starts at the first year with at least 1,000 articles using CRediT explicitly. It shows years with at least 1,000 research articles."
 
 msgid "censusSnapshot"
 msgstr "Snapshot"
@@ -1652,22 +1652,22 @@ msgid "censusOpenAlex"
 msgstr "OpenAlex sources"
 
 msgid "censusDownload"
-msgstr "Download the counts (JSON)"
+msgstr "Download chart data (JSON)"
 
 msgid "censusHowTitle"
 msgstr "How the census reads statements"
 
 msgid "censusHowRules"
-msgstr "The current reader prefers a tagged article’s printed statement when the rules find at least as many authors with roles as the tags. It also reads free-text role lists beside each author."
+msgstr "For tagged articles, we use the printed statement if the rules find roles for at least as many authors as the tags do. Otherwise we use the tags. Rules also read role lists beside each author."
 
 msgid "censusHowModel"
-msgstr "The fine-tuned Ettin-68M encoder reads other free-text statements, including prose such as “designed the study”. The parser and encoder versions below identify the readers used for these counts."
+msgstr "The Ettin-68M model reads other statements, including wording like “designed the study”."
 
 msgid "censusHowCode"
-msgstr "The census code"
+msgstr "Census methods and code"
 
 msgid "censusHowModelCard"
-msgstr "The model card"
+msgstr "Model card and evaluation"
 
 msgid "doiRolesImported"
 msgstr "Imported CRediT roles. Check these assignments before applying them; the record supplies no contribution levels."
