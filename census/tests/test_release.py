@@ -85,6 +85,11 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
         "bulk-PMC1_PMC2": {"bytes": len(b"<bulk file one>"), "sha256": hashlib.sha256(b"<bulk file one>").hexdigest()}
     }
     assert release.verify(out, cache) == []
+    assert package["title"] == "CRediT census t" and package["homepage"].endswith("/census")
+    assert [lic["name"] for lic in package["licenses"]] == ["CC0-1.0", "LicenseRef-CC-BY-CC0-as-published"]
+    card = " ".join((out / "data/readme.md").read_text().split())
+    assert "ORCID iDs, and statement text may name authors. Both are personal data under the GDPR." in card
+    assert "request removal of an ORCID or name" in card
     # One byte of one input changes, and verify says which.
     (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file ONE>")
     [problem] = release.verify(out, cache)

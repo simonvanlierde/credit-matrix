@@ -50,11 +50,11 @@ covers biomedicine. A missing assignment does not establish that an author had n
 Start with `articles.parquet`. Join on `pmcid` to get census roles, OpenAlex roles or
 statement text where available. `meta.json` lists row counts, versions and sources.
 
-The article and role tables contain no author names. `assignments.parquet` includes public
-ORCID iDs when available. They are personal data under the GDPR and are included for research
-on contribution practices. To request removal, use the
-[project issue tracker](https://github.com/simonvanlierde/credit-matrix/issues). Statement text
-may name authors, as in the source article.
+The article and role tables contain no author names. `assignments.parquet` may include public
+ORCID iDs, and statement text may name authors. Both are personal data under the GDPR. We
+include them from public scholarly metadata for research on contribution practices. To request
+removal of an ORCID or name, use the
+[project issue tracker](https://github.com/simonvanlierde/credit-matrix/issues).
 
 ## articles.parquet (CC0-1.0)
 

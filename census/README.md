@@ -82,8 +82,9 @@ parser never matched. A parser that reads more of the body needs the originals, 
   stratified by publisher and year from Europe PMC's search, and never overwrites one that exists.
 - **The inventory:** `run` reads each article's newest version as of one daily inventory of the
   [PMC Open Access Subset on AWS](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/). The date is pinned
-  in `snapshots/<name>.inventory` and in the database; `--inventory latest` reads a newer one into
-  a new database.
+  in `snapshots/<name>.inventory` and in the database. A pinned snapshot refuses any other date, so
+  `--inventory latest` works only for a snapshot without that file, read into a new database (or
+  with `--fresh`). Its first run that does not stop writes the file.
 - **The parser:** the database records a hash of the parsing code (`roles.py`, `statement.py`,
   `jats.py` and `rows.py`, without comments and docstrings, so rewording them keeps the database
   valid) and a schema version derived from the table definitions. A run refuses a
@@ -224,15 +225,15 @@ dataset to `data/export/<snapshot>/`:
   source licence and style. The text names authors as the source does.
 - `meta.json`: dataset and file-schema versions, export date, code commit and hashes, whether the
   run was complete, counts, licences per file, and the pins from `meta`.
-- `README.md`: a column table for each file, the licences, and how to ask for an ORCID's removal.
+- `README.md`: a column table for each file, the licences, and how to ask for an ORCID's or a name's removal.
 
-Bare ORCIDs are personal data under the GDPR; they are published for research on contribution
-practices. Export refuses a database with unfinished units or no fields unless told it is partial,
+Bare ORCIDs and the author names in statement text are personal data under the GDPR; they are published for
+research on contribution practices. Export refuses a database with unfinished units or no fields unless told it is partial,
 and replaces the previous export only once the new one is written.
 
 `census release` writes the same export as a [sourceledger](https://github.com/simonvanlierde/sourceledger)
 release folder (`data/release/<snapshot>`): the export's files under `data/`, with `datapackage.json`
-and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256, and the size and sha256 of
+(with a title, description, homepage and the licences the files carry) and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256, and the size and sha256 of
 the `census trim` copy when the release read one) and
 `attribution.md`. The bulk files stay in `--cache`, either `data/bulk` or its `census trim` copies in
 `data/bulk-trim`. SourceLedger records the byte count and SHA-256 hash of each file it read in
