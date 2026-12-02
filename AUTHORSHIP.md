@@ -1,48 +1,44 @@
 # Software authorship
 
-This policy covers CRediT Matrix itself. It does not determine who is an author of
-a paper or dataset that uses CRediT Matrix. A CRediT role in a paper does not
-automatically qualify someone as a software author. This policy also does not
-change copyright, licensing, or any applicable institutional requirements.
+This policy covers authorship of CRediT Matrix itself, not of papers or datasets
+made with it. A CRediT role on a paper does not make someone a software author.
+This policy does not change copyright, licensing, or institutional rules.
 
 ## What qualifies
 
-We credit people for their work on the project. Software authorship requires a
-substantial contribution in at least one of these areas:
+Software authorship requires a substantial contribution in at least one of these
+areas:
 
 - **Design.** Define a core workflow, architecture, or set of requirements that
-  materially shapes the software.
-- **Implementation.** Deliver an important capability or a substantial body of
-  code, tests, documentation, translations, metadata, or release tooling.
-- **Maintenance.** Take sustained responsibility for the software through review,
-  releases, compatibility work, or fixes that keep a significant part usable.
-- **Continuity.** Put arrangements in place that materially improve the
-  project's ability to keep operating, such as a working maintenance handover.
+  shapes how the software works.
+- **Implementation.** Build a main feature, or write a substantial body of code,
+  tests, docs, translations, metadata, or release tooling.
+- **Maintenance.** Keep the software working over time through code review,
+  releases, compatibility work, or fixes.
+- **Continuity.** Set up arrangements that keep the project running if a
+  maintainer steps back, such as a working handover.
 
-A contribution can qualify without a code commit. A series of smaller changes
-can qualify together. Commit counts, titles, funding alone, and routine
-dependency updates do not determine authorship. Useful work below the threshold
-still deserves acknowledgement.
+A contribution can qualify without a code commit, and a series of smaller
+changes can qualify together. Commit counts, titles, funding alone, and routine
+dependency updates do not qualify someone as an author. I still acknowledge
+useful work below this bar.
 
-## How we record credit
+## Recording credit
 
-We assess authorship for each release. A contribution still counts in later
-releases if the release continues to depend on that work. If it no longer
-does, we revisit the author list for future releases without changing the
-credit in archived releases. The project keeps past authors visible in those
-archives.
+I review authorship for each release. A contribution stays on the author list in
+later releases as long as the release still depends on it. If a later release no
+longer depends on that work, I update the author list for future releases.
+Archived releases keep their original author lists.
 
-The maintainer reviews proposed credit against the criteria above and confirms
-with each proposed author how they want to be listed. The release's
-[CITATION.cff](CITATION.cff) records its authors. The corresponding Zenodo
-version carries the same author list. We acknowledge other contributors, with
-their agreement, in release notes or project acknowledgements and cite upstream
-work separately.
+Before a release, I check proposed credit against the criteria above and confirm
+with each author how they want to be listed. The release's
+[CITATION.cff](CITATION.cff) and its Zenodo archive list the authors. With their
+agreement, I acknowledge other contributors in the release notes or
+[README](README.md#acknowledgements), and cite upstream work separately.
 
-To propose or correct credit, open an issue or contact the maintainer privately
-through [GitHub](https://github.com/simonvanlierde). Describe the contribution
-and, where possible, link to the work. The maintainer explains the decision. If
-the maintainer's own credit is disputed, they ask an uninvolved reviewer for a
-second assessment.
+To propose or correct credit, open an issue or contact me privately through
+[GitHub](https://github.com/simonvanlierde). Describe the contribution and link
+to the work where you can. I explain each decision. If someone disputes my own
+credit, I ask an uninvolved reviewer for a second opinion.
 
 This policy adapts the [ReSA research software authorship recommendations](https://www.researchsoft.org/tf-authorship-contribution/authorship/).
