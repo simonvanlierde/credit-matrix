@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/simonvanlierde/credit-matrix/main/conformance/names/people.schema.json",
-  "title": "Shared structured-name cases, version 4",
+  "title": "Shared structured-name cases, version 5",
   "description": "Hand-written name cases shared by CRediT Matrix, citesync and codemeta-drift. README.md holds each field's contract.",
   "type": "object",
-  "required": ["version", "cases", "orcid_cases", "name_parts", "display_splits"],
+  "required": ["version", "cases", "orcid_cases", "name_parts", "display_splits", "codemeta_partial"],
   "additionalProperties": false,
   "properties": {
-    "version": { "const": 4 },
+    "version": { "const": 5 },
     "cases": {
       "type": "array",
       "items": {
@@ -91,6 +91,40 @@
           "ambiguous": {
             "const": true,
             "description": "The split is a fact about the person that the display string does not show."
+          }
+        }
+      }
+    },
+    "codemeta_partial": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "input", "expected"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "input": {
+            "description": "A CodeMeta Person with a full name and exactly one name part.",
+            "type": "object",
+            "required": ["type", "name"],
+            "oneOf": [{ "required": ["givenName"] }, { "required": ["familyName"] }],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "const": "Person" },
+              "name": { "type": "string", "minLength": 1 },
+              "givenName": { "type": "string", "minLength": 1 },
+              "familyName": { "type": "string", "minLength": 1 }
+            }
+          },
+          "expected": {
+            "type": "object",
+            "required": ["name", "givenName", "familyName"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "givenName": { "type": ["string", "null"], "minLength": 1 },
+              "familyName": { "type": ["string", "null"], "minLength": 1 }
+            }
           }
         }
       }
