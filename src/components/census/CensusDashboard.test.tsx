@@ -25,16 +25,16 @@ describe("CensusDashboard", () => {
       styles: [{ year: year.year, style: "jats4r", articles: 8 }],
       openalex_roles_fetched: null,
     });
-    expect(html).toContain("explicit CRediT use in 8%");
-    expect(html).toContain("This snapshot has no complete count for roles recovered from prose.");
-    expect(html).not.toContain(">Roles recovered from prose<");
+    expect(html).toContain("8% of open-access research articles in the census used CRediT explicitly");
+    expect(html).toContain("This snapshot does not have a complete count for prose statements.");
+    expect(html).not.toContain(">Roles found in prose<");
     expect(html).not.toContain("NaN%");
-    expect(html).not.toContain("OpenAlex beside the census");
+    expect(html).not.toContain("Overlap with OpenAlex");
   });
 
   it("identifies the benchmarked run independently of the snapshot's encoder", () => {
     const html = render({ ...census, encoder: "unscored-corpus-run" });
-    expect(html).toContain("ettin-68m-onepass-b8-s2’s author–role pairs agreed");
+    expect(html).toContain("ettin-68m-onepass-b8-s2 scored");
     expect(html).toContain("unscored-corpus-run");
   });
 
@@ -44,10 +44,10 @@ describe("CensusDashboard", () => {
       years: [{ ...year, explicit_credit: 9, narrative_roles: 0 }],
       focus_year: year.year,
     });
-    expect(html).toContain("explicit CRediT use in 9%");
-    expect(html).toContain(">Roles recovered from prose<");
+    expect(html).toContain("9% of open-access research articles in the census used CRediT explicitly");
+    expect(html).toContain(">Roles found in prose<");
     expect(html).toContain("0% in 2020");
-    expect(html).not.toContain("This snapshot has no complete count");
+    expect(html).not.toContain("This snapshot does not have a complete count");
   });
 
   it("hides older and partial comparisons without proof of complete coverage", () => {
@@ -58,8 +58,8 @@ describe("CensusDashboard", () => {
         openalex_roles_fetched: "2026-01-15",
         openalex_lookups: lookups,
       });
-      expect(html).toContain("CRediT use and role recovery over time");
-      expect(html).not.toContain("OpenAlex beside the census");
+      expect(html).toContain("CRediT use by year");
+      expect(html).not.toContain("Overlap with OpenAlex");
     }
   });
 
@@ -70,9 +70,9 @@ describe("CensusDashboard", () => {
       openalex_roles_fetched: "2026-01-15",
       openalex_lookups: { eligible: 12, queried: 12 },
     });
-    expect(html).toContain("OpenAlex beside the census, as a table");
-    expect(html).toContain("Roles recorded by both the census and OpenAlex: 0% in 2020");
-    expect(html).toContain("12 of 12 eligible articles");
-    expect(html).toContain("fetched from 2026-01-15");
+    expect(html).toContain("Overlap with OpenAlex, as a table");
+    expect(html).toContain("Articles with roles in both sources: 0% in 2020");
+    expect(html).toContain("12 of 12 articles with census roles and a queryable DOI");
+    expect(html).toContain("Earliest lookup: 2026-01-15");
   });
 });

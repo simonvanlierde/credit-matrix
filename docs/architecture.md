@@ -75,10 +75,11 @@ package or its CLI; the Pandoc and Quarto Lua filter and the Typst package reimp
 wording, and their tests check it against `src/core`. RO-Crate, CodeMeta and figures are guides to
 the CLI's exports. The Python tests run with `pnpm test:integrations`.
 
-[`census`](../census/README.md) is a separate uv project that reads open-access JATS articles. Its
-`norms` command writes [`src/data/field-norms.json`](../src/data/field-norms.json), which the norms
-panel shows. [`statement.ts`](../src/core/statement.ts) is a port of the census statement parser,
-and a parity test runs both over the same corpus.
+The [census pipeline](../census/README.md) reads open-access JATS articles. `census aggregate`
+writes the [data for the census page](../public/data/census.json). `census norms` writes the
+[field counts](../src/data/field-norms.json) for the Published practice tab.
+[`statement.ts`](../src/core/statement.ts) ports the rule parser to TypeScript. A test runs both
+parsers on the same corpus.
 
 ## Documentation
 

@@ -6,7 +6,7 @@ import data from "../../../public/data/census.json";
 
 export const metadata = {
   title: "CRediT census · CRediT Matrix",
-  description: `Explicit CRediT use and contributor roles read from ${(data.articles / 1e6).toFixed(1)} million open-access articles in Europe PMC.`,
+  description: `See how open-access research articles report author contributions. We searched ${(data.articles / 1e6).toFixed(1)} million Europe PMC articles for roles.`,
   alternates: { canonical: "/census" },
 };
 

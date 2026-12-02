@@ -1070,7 +1070,7 @@ msgid "tabNorms"
 msgstr "已发表论文的做法"
 
 msgid "normsIntro"
-msgstr "某一领域已发表论文中，各作者位次被赋予每种角色的频率。这只是背景信息，不是建议：其他论文中的常见做法与您的合著者实际做了什么无关。"
+msgstr "查看本领域的作者有多大比例承担各项角色。这些数据仅供参考，不会为您的团队推荐角色。"
 
 msgid "normsField"
 msgstr "您的领域"
@@ -1079,7 +1079,7 @@ msgid "normsFieldPlaceholder"
 msgstr "选择领域"
 
 msgid "normsEmpty"
-msgstr "选择您的领域即可查看比例。本应用不知道您论文的领域，这里的任何操作都不会改变您的网格。"
+msgstr "选择学科即可查看相应数据。您的草稿不会改变。"
 
 msgid "normsFieldGone"
 msgstr "您保存的领域“<name>{field}</name>”在此快照中没有数据。请选择一个领域以查看比例。"
@@ -1427,7 +1427,7 @@ msgid "errStatementNoRoles"
 msgstr "无法将任何 CRediT 角色匹配到本草稿的贡献者。请检查声明是否以与草稿相同的姓名或缩写称呼他们。"
 
 msgid "censusAboutLink"
-msgstr "CRediT 普查：论文如何使用 CRediT"
+msgstr "查看 CRediT 普查结果"
 
 msgid "censusBack"
 msgstr "返回 CRediT Matrix"
@@ -1436,52 +1436,52 @@ msgid "censusTitle"
 msgstr "CRediT 普查"
 
 msgid "censusHeadline"
-msgstr "{year} 年，普查在 Europe PMC 的开放获取研究论文中发现，{share} 明确使用了 CRediT。"
+msgstr "{year} 年，普查收录的开放获取研究论文中，{share} 明确使用了 CRediT。"
 
 msgid "censusLead"
-msgstr "普查从 Europe PMC 的 {articles} 篇开放获取论文的标记和贡献声明中读取作者角色。"
+msgstr "我们在 Europe PMC 的 {articles} 篇开放获取论文中查找了作者角色记录。图表涵盖研究论文，包括预印本，其中大部分属于生物医学领域。"
 
 msgid "censusAccuracyTitle"
-msgstr "编码器在留出声明上的一致程度"
+msgstr "模型解读贡献声明的准确度如何？"
 
 msgid "censusAccuracy"
-msgstr "在 {articles} 份留出声明上，{reader} 提取的作者与角色组合和语言模型参考标注的 F1 一致度，在使用 CRediT 术语的声明中为 {worded}，在叙述性声明中为 {narrative}。"
+msgstr "我们用 {articles} 份独立的测试声明评估了 {reader} 对作者与角色对应关系的识别效果。使用 CRediT 术语的声明中，F1 分数为 {worded}，用日常语言描述贡献的声明中为 {narrative}。参考标注均由语言模型生成。"
 
 msgid "censusIncomplete"
-msgstr "此快照不完整：部分源文件未读取，或有期刊尚无学科领域。"
+msgstr "这批数据尚不完整，缺少部分源文件或期刊的学科信息。"
 
 msgid "censusAdoptionTitle"
-msgstr "明确使用 CRediT 及提取角色的历年变化"
+msgstr "历年 CRediT 使用情况"
 
 msgid "censusAdoptionCaption"
-msgstr "各年研究论文的比例。明确使用包括角色标签，以及规则可以关联到作者的 CRediT 术语。叙述提取统计编码器在没有 CRediT 特有术语的声明中找到角色的论文。虚线表示尚未统计完整的 {year} 年。"
+msgstr "图中比例以各年的研究论文总数为分母。用标签或 CRediT 术语标明作者角色，均算作明确使用。叙述性声明图统计模型在没有 CRediT 特有术语的表述中读出角色的论文。虚线表示 {year} 年的数据尚不完整。"
 
 msgid "censusExplicit"
 msgstr "明确使用 CRediT"
 
 msgid "censusNarrative"
-msgstr "从叙述性声明提取的角色"
+msgstr "从叙述中识别出的角色"
 
 msgid "censusNarrativeUnavailable"
-msgstr "此快照未完整统计从叙述性声明提取的角色。"
+msgstr "这批数据中，叙述性声明的统计尚不完整。"
 
 msgid "censusCompareTitle"
-msgstr "OpenAlex 与普查对照"
+msgstr "与 OpenAlex 的重合情况"
 
 msgid "censusCompareCaption"
-msgstr "按出版年份统计具有 CRediT 角色的论文占全部研究论文的比例。第二条线统计两个来源均记录了角色且作者人数一致的论文。符合条件的 {eligible} 篇论文中，已在 OpenAlex 查询 {queried} 篇。符合条件的论文在普查中有角色记录，并且 DOI 可查询。OpenAlex 数据（CC0）自 {date} 起获取。"
+msgstr "两条线均以当年的研究论文总数为分母。只要两个来源都记录了角色且作者人数一致，就计入重合部分，具体角色可以不同。普查中有角色记录且可通过 DOI 查询的论文共 {eligible} 篇，我们在 OpenAlex 查询了其中 {queried} 篇。OpenAlex 数据采用 CC0，最早的查询日期为 {date}。"
 
 msgid "censusSeriesCensus"
-msgstr "普查"
+msgstr "普查中有角色记录的论文"
 
 msgid "censusSeriesOpenAlex"
-msgstr "普查与 OpenAlex 均记录的角色"
+msgstr "两个来源均有角色记录的论文"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "每位作者的角色数"
 
 msgid "censusRolesPerAuthorCaption"
-msgstr "拥有角色的作者平均担任的角色数，按出版年份。"
+msgstr "按发表年份计算平均值，仅统计有至少一个角色记录的作者。"
 
 msgid "censusShowTable"
 msgstr "以表格显示"
@@ -1508,25 +1508,25 @@ msgid "censusShare"
 msgstr "比例"
 
 msgid "censusStylesTitle"
-msgstr "角色的标记方式"
+msgstr "论文如何记录 CRediT 角色"
 
 msgid "censusStylesCaption"
-msgstr "每年研究论文的比例，按角色读取的来源区分。每篇论文只计一次，归入下列四种中它最先符合的一种。叙述性声明没有角色标记，因此不在图中，不过模型会从中读取角色。四幅图使用同一刻度。{year} 年的论文仍在陆续发表，因此该段以虚线表示。"
+msgstr "各图显示相应格式的论文占研究论文的比例。每篇论文只计入下列格式中最先匹配的一类。各图使用同一刻度，不含未使用 CRediT 特有术语的叙述性声明。{year} 年的数据尚不完整。"
 
 msgid "censusStyleJats4r"
 msgstr "JATS4R 角色标记"
 
 msgid "censusStyleJats4rNote"
-msgstr "按 JATS4R（为期刊论文标记方式提供建议的小组）的建议，用 CRediT 词表标记每位作者的角色"
+msgstr "按 JATS4R 的建议，用 CRediT 词表标记角色"
 
 msgid "censusStylePlosUri"
 msgstr "角色网址标记"
 
 msgid "censusStylePlosUriNote"
-msgstr "像 PLOS 那样，用 CRediT 网址标记每位作者的角色"
+msgstr "用 CRediT 网址标记角色，PLOS 期刊采用这种方式"
 
 msgid "censusStyleStatement"
-msgstr "贡献声明"
+msgstr "使用 CRediT 术语的贡献声明"
 
 msgid "censusStyleStatementNote"
 msgstr "以姓名缩写或姓名提及作者的一段文字"
@@ -1541,7 +1541,7 @@ msgid "censusFieldsTitle"
 msgstr "按学科领域"
 
 msgid "censusFieldsCaption"
-msgstr "{year} 年标明 CRediT 角色的研究论文比例，按期刊在 OpenAlex（一个开放的学术作品索引）中的学科领域。学科领域按期刊划分，而非按论文。Europe PMC 本身以生物医学为主，其他领域覆盖较少。少于 1,000 篇论文的领域未列出。"
+msgstr "按期刊在 OpenAlex 中的学科分类，统计 {year} 年有角色记录的研究论文比例。研究论文不足 1,000 篇的学科未列出。"
 
 msgid "censusFieldAgriculturalAndBiologicalSciences"
 msgstr "农业与生物科学"
@@ -1601,7 +1601,7 @@ msgid "censusPublishersTitle"
 msgstr "按出版商"
 
 msgid "censusPublishersCaption"
-msgstr "在 Europe PMC 的开放获取论文中，{year} 年标明 CRediT 角色的研究论文比例，列出当年研究论文最多的 {count} 家出版商，名称按论文所写。"
+msgstr "在这批数据中，按 {year} 年研究论文数量选出前 {count} 家出版商，分别统计其研究论文中有角色记录的比例。出版商名称取自论文。"
 
 msgid "censusOfArticles"
 msgstr "共 {count, plural, other {# 篇}}"
@@ -1610,7 +1610,7 @@ msgid "censusRolesTitle"
 msgstr "按署名位置的角色"
 
 msgid "censusRolesCaption"
-msgstr "在至少有一个角色的作者中，担任各角色的作者比例，范围为有角色且作者不少于三人的论文。"
+msgstr "汇总所有年份，统计有角色记录的作者中分别有多少比例承担各项角色。仅纳入有角色记录且至少有三位作者的研究论文。"
 
 msgid "censusRole"
 msgstr "角色"
@@ -1631,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "关于这些数据"
 
 msgid "censusMethod"
-msgstr "统计涵盖研究论文，包括预印本。少于 1,000 篇论文的分组不计。时间序列从明确使用 CRediT 的论文达到 1,000 篇的首年开始。"
+msgstr "从明确使用 CRediT 的论文首次达到 1,000 篇的年份开始，仅显示研究论文不少于 1,000 篇的年份。"
 
 msgid "censusSnapshot"
 msgstr "快照"
@@ -1652,22 +1652,16 @@ msgid "censusOpenAlex"
 msgstr "OpenAlex 来源"
 
 msgid "censusDownload"
-msgstr "下载统计数据（JSON）"
+msgstr "下载图表数据（JSON）"
 
 msgid "censusHowTitle"
 msgstr "普查如何读取贡献声明"
 
-msgid "censusHowRules"
-msgstr "对于带标签的论文，如果规则从论文发表的声明中识别出有角色的作者数量不少于标签中的数量，当前读取方法会优先采用声明。它也读取每位作者旁的自由文本角色列表。"
-
-msgid "censusHowModel"
-msgstr "经过微调的 Ettin-68M 编码器读取其他自由文本声明，包括“设计了研究”等表述。下方版本说明了这些统计使用的解析器和编码器。"
-
 msgid "censusHowCode"
-msgstr "普查代码"
+msgstr "普查方法与代码"
 
 msgid "censusHowModelCard"
-msgstr "模型卡"
+msgstr "模型卡与评估结果"
 
 msgid "doiRolesImported"
 msgstr "已导入 CRediT 角色。应用前请核对这些分配；该记录未提供贡献等级。"

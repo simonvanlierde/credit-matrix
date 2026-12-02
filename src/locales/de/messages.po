@@ -1070,7 +1070,7 @@ msgid "tabNorms"
 msgstr "Publikationspraxis"
 
 msgid "normsIntro"
-msgstr "Wie oft veröffentlichte Artikel eines Fachgebiets jede Rolle vergeben, nach Autorenposition. Das ist Kontext, kein Rat: Was anderswo üblich ist, sagt nichts darüber, was Ihre Mitautorinnen und Mitautoren getan haben."
+msgstr "Sehen Sie, wie häufig Autorinnen und Autoren in Ihrem Fachgebiet die einzelnen Rollen erhalten. Die Zahlen geben keine Rollenverteilung für Ihr Team vor."
 
 msgid "normsField"
 msgstr "Ihr Fachgebiet"
@@ -1079,7 +1079,7 @@ msgid "normsFieldPlaceholder"
 msgstr "Fachgebiet wählen"
 
 msgid "normsEmpty"
-msgstr "Wählen Sie Ihr Fachgebiet, um die Anteile zu sehen. Die App kennt das Fachgebiet Ihres Artikels nicht, und nichts hier ändert Ihr Raster."
+msgstr "Wählen Sie ein Fachgebiet, um die Zahlen zu sehen. Ihr Entwurf bleibt dabei unverändert."
 
 msgid "normsFieldGone"
 msgstr "Ihr gespeichertes Fachgebiet, <name>{field}</name>, hat in diesem Datenstand keine Daten. Wählen Sie ein Fachgebiet, um die Anteile zu sehen."
@@ -1427,7 +1427,7 @@ msgid "errStatementNoRoles"
 msgstr "Keine CRediT-Rolle ließ sich den Mitwirkenden in diesem Entwurf zuordnen. Prüfen Sie, ob die Erklärung sie so nennt wie der Entwurf, mit Namen oder Initialen."
 
 msgid "censusAboutLink"
-msgstr "CRediT-Zensus: wie Artikel CRediT nutzen"
+msgstr "Zum CRediT-Zensus"
 
 msgid "censusBack"
 msgstr "Zurück zu CRediT Matrix"
@@ -1436,52 +1436,52 @@ msgid "censusTitle"
 msgstr "CRediT-Zensus"
 
 msgid "censusHeadline"
-msgstr "Für {year} fand die Erhebung in {share} der frei zugänglichen Forschungsartikel in Europe PMC eine ausdrückliche Verwendung von CRediT."
+msgstr "Im Jahr {year} verwendeten {share} der frei zugänglichen Forschungsartikel im Zensus CRediT ausdrücklich."
 
 msgid "censusLead"
-msgstr "Die Erhebung liest Rollen aus den Tags und Beitragserklärungen von {articles} frei zugänglichen Artikeln in Europe PMC."
+msgstr "Wir haben {articles} frei zugängliche Artikel in Europe PMC nach Angaben zu den Rollen der Autorinnen und Autoren durchsucht. Die Diagramme zeigen Forschungsartikel einschließlich Preprints, vorwiegend aus der Biomedizin."
 
 msgid "censusAccuracyTitle"
-msgstr "Übereinstimmung des Encoders auf zurückgehaltenen Erklärungen"
+msgstr "Wie gut erkennt das Modell Rollen in Beitragserklärungen?"
 
 msgid "censusAccuracy"
-msgstr "Für {articles} zurückgehaltene Erklärungen wurden die Autor-Rollen-Paare von {reader} mit Sprachmodell-Referenzlabels verglichen. Der F1-Wert beträgt {worded} für CRediT-Begriffe und {narrative} für Fließtext."
+msgstr "In einem separaten Test mit {articles} Erklärungen erreichte {reader} bei der Zuordnung von Rollen zu Personen einen F1-Wert von {worded} für CRediT-Begriffe und {narrative} für Fließtext. Die Referenzzuordnungen stammen von Sprachmodellen, nicht von Menschen."
 
 msgid "censusIncomplete"
-msgstr "Dieser Stand ist unvollständig: Einige Quelldateien wurden nicht gelesen, oder Zeitschriften haben noch kein Fachgebiet."
+msgstr "Dieser Datenstand ist unvollständig. Es fehlen Quelldateien oder Angaben zum Fachgebiet von Zeitschriften."
 
 msgid "censusAdoptionTitle"
-msgstr "CRediT-Nutzung und Rollen aus Text im Zeitverlauf"
+msgstr "CRediT-Nutzung nach Jahr"
 
 msgid "censusAdoptionCaption"
-msgstr "Anteil der Forschungsartikel je Jahr. Als ausdrückliche Nutzung zählen Rollen-Tags und CRediT-Begriffe, die die Regeln einer Person zuordnen. Als Rollen aus Fließtext zählen Artikel, in denen der Encoder Rollen ohne charakteristische CRediT-Begriffe findet. Die gestrichelte Strecke zeigt das noch unvollständige Jahr {year}."
+msgstr "Anteile an allen Forschungsartikeln des jeweiligen Jahres. Als ausdrückliche Nutzung zählen Rollen-Tags und CRediT-Begriffe, die einer Person zugeordnet sind. Das Diagramm zum Fließtext zählt Artikel, in denen das Modell Rollen ohne charakteristische CRediT-Begriffe erkannt hat. Der gestrichelte Abschnitt kennzeichnet die unvollständigen Daten für {year}."
 
 msgid "censusExplicit"
 msgstr "Ausdrückliche CRediT-Nutzung"
 
 msgid "censusNarrative"
-msgstr "Rollen aus Fließtext"
+msgstr "Im Fließtext erkannte Rollen"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Für diesen Datenstand liegt keine vollständige Zählung der aus Fließtext ermittelten Rollen vor."
+msgstr "Für Erklärungen im Fließtext liegen in diesem Datenstand keine vollständigen Zahlen vor."
 
 msgid "censusCompareTitle"
-msgstr "OpenAlex neben dem Zensus"
+msgstr "Überschneidung mit OpenAlex"
 
 msgid "censusCompareCaption"
-msgstr "Anteil aller Forschungsartikel mit CRediT-Rollen nach Erscheinungsjahr. Die zweite Linie zählt Artikel mit Rollen in beiden Quellen und gleicher Autorenzahl. Wir haben {queried} von {eligible} geeigneten Artikeln in OpenAlex abgefragt. Geeignete Artikel haben Rollen im Zensus und einen abfragbaren DOI. OpenAlex-Daten (CC0), abgerufen ab {date}."
+msgstr "Beide Linien zeigen Anteile an allen Forschungsartikeln des jeweiligen Jahres. Ein Artikel zählt zur Schnittmenge, wenn beide Quellen Rollen angeben und die Zahl der Autorinnen und Autoren übereinstimmt. Die Rollen können sich unterscheiden. Von {eligible} Artikeln mit Rollen im Zensus und einem für die Abfrage geeigneten DOI haben wir {queried} in OpenAlex abgefragt. Für die OpenAlex-Daten gilt CC0. Erste Abfrage am {date}."
 
 msgid "censusSeriesCensus"
-msgstr "Zensus"
+msgstr "Artikel mit Rollen im Zensus"
 
 msgid "censusSeriesOpenAlex"
-msgstr "Rollen in Zensus und OpenAlex"
+msgstr "Artikel mit Rollen in beiden Quellen"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rollen pro Autor:in"
 
 msgid "censusRolesPerAuthorCaption"
-msgstr "Durchschnittliche Zahl der Rollen pro Autor:in (nur Autor:innen mit mindestens einer Rolle), nach Erscheinungsjahr."
+msgstr "Durchschnitt nach Erscheinungsjahr. Es zählen nur Personen mit mindestens einer Rolle."
 
 msgid "censusShowTable"
 msgstr "Als Tabelle zeigen"
@@ -1508,25 +1508,25 @@ msgid "censusShare"
 msgstr "Anteil"
 
 msgid "censusStylesTitle"
-msgstr "Wie Rollen ausgezeichnet sind"
+msgstr "Wie Artikel CRediT-Rollen angeben"
 
 msgid "censusStylesCaption"
-msgstr "Anteil der Forschungsartikel pro Jahr, nach der Quelle, aus der ihre Rollen gelesen wurden. Jeder Artikel zählt einmal, unter der ersten der vier unten, die er verwendet. Erklärungen in Prosa haben keine Rollenauszeichnung und sind nicht abgebildet, obwohl das Modell Rollen aus ihnen liest. Alle vier Diagramme verwenden dieselbe Skala. {year} wird noch veröffentlicht, daher ist dieser Abschnitt gestrichelt."
+msgstr "Anteile an allen Forschungsartikeln. Jeder Artikel zählt beim ersten passenden Format in der unten gezeigten Reihenfolge. Die Diagramme verwenden dieselbe Skala. Fließtext ohne charakteristische CRediT-Begriffe bleibt hier unberücksichtigt. Die Daten für {year} sind unvollständig."
 
 msgid "censusStyleJats4r"
 msgstr "JATS4R-Rollen-Tags"
 
 msgid "censusStyleJats4rNote"
-msgstr "Rollen jeder Autorin und jedes Autors mit dem CRediT-Vokabular ausgezeichnet, wie von JATS4R empfohlen (der Gruppe für Auszeichnungsempfehlungen bei Zeitschriftenartikeln)"
+msgstr "Rollen-Tags mit CRediT-Begriffen nach den Empfehlungen von JATS4R"
 
 msgid "censusStylePlosUri"
 msgstr "Rollen-URL-Tags"
 
 msgid "censusStylePlosUriNote"
-msgstr "Rollen jeder Autorin und jedes Autors mit einer CRediT-Webadresse ausgezeichnet, wie bei PLOS"
+msgstr "Rollen-Tags mit CRediT-Webadressen wie in den Zeitschriften von PLOS"
 
 msgid "censusStyleStatement"
-msgstr "Beitragserklärung"
+msgstr "Erklärung mit CRediT-Begriffen"
 
 msgid "censusStyleStatementNote"
 msgstr "Ein Absatz, der Autor:innen mit Initialen oder Namen nennt"
@@ -1541,7 +1541,7 @@ msgid "censusFieldsTitle"
 msgstr "Nach Fachgebiet"
 
 msgid "censusFieldsCaption"
-msgstr "Anteil der Forschungsartikel aus {year} mit CRediT-Rollen, nach dem Fachgebiet der Zeitschrift in OpenAlex, einem offenen Verzeichnis wissenschaftlicher Arbeiten. Fachgebiete gelten pro Zeitschrift, nicht pro Artikel. Europe PMC ist von Haus aus biomedizinisch, andere Fachgebiete sind daher dünn vertreten. Fachgebiete mit weniger als 1.000 Artikeln fehlen."
+msgstr "Anteil der Forschungsartikel aus {year} mit Rollenangaben, nach dem Fachgebiet der Zeitschrift in OpenAlex. Die Grafik zeigt Fachgebiete mit mindestens 1.000 Artikeln."
 
 msgid "censusFieldAgriculturalAndBiologicalSciences"
 msgstr "Agrar- und Biowissenschaften"
@@ -1601,7 +1601,7 @@ msgid "censusPublishersTitle"
 msgstr "Nach Verlag"
 
 msgid "censusPublishersCaption"
-msgstr "Anteil der Forschungsartikel aus {year} mit CRediT-Rollen für die {count} Verlage mit den meisten Forschungsartikeln im Open-Access-Bestand von Europe PMC in diesem Jahr. Die Verlagsnamen entsprechen den Angaben in den Artikeln."
+msgstr "Anteil der Forschungsartikel aus {year} mit Rollenangaben bei den {count} Verlagen mit den meisten Forschungsartikeln in diesem Jahr. Die Verlagsnamen stammen aus den Artikeln."
 
 msgid "censusOfArticles"
 msgstr "von {count, plural, one {# Artikel} other {# Artikeln}}"
@@ -1610,7 +1610,7 @@ msgid "censusRolesTitle"
 msgstr "Rollen nach Platz in der Autorenzeile"
 
 msgid "censusRolesCaption"
-msgstr "Anteil der Personen mit mindestens einer Rolle, die jede Rolle innehaben, in Artikeln mit Rollen und drei oder mehr Autor:innen."
+msgstr "Anteil der Personen mit der jeweiligen Rolle über alle Jahre hinweg. Es zählen nur Personen mit mindestens einer Rolle in Forschungsartikeln mit Rollenangaben und mindestens drei Autorinnen und Autoren."
 
 msgid "censusRole"
 msgstr "Rolle"
@@ -1631,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "Über diese Daten"
 
 msgid "censusMethod"
-msgstr "Die Zahlen umfassen Forschungsartikel einschließlich Preprints. Gruppen mit weniger als 1.000 Artikeln bleiben außen vor. Die Reihe beginnt im ersten Jahr mit 1.000 Artikeln, die CRediT ausdrücklich verwenden."
+msgstr "Die Zeitreihe beginnt mit dem ersten Jahr, in dem mindestens 1.000 Artikel CRediT ausdrücklich verwendeten. Sie zeigt Jahre mit mindestens 1.000 Forschungsartikeln."
 
 msgid "censusSnapshot"
 msgstr "Stand"
@@ -1652,22 +1652,16 @@ msgid "censusOpenAlex"
 msgstr "OpenAlex-Quellen"
 
 msgid "censusDownload"
-msgstr "Zahlen herunterladen (JSON)"
+msgstr "Diagrammdaten herunterladen (JSON)"
 
 msgid "censusHowTitle"
 msgstr "Wie der Zensus Erklärungen liest"
 
-msgid "censusHowRules"
-msgstr "Bei Artikeln mit Rollen-Tags bevorzugt der aktuelle Leser die veröffentlichte Erklärung, wenn die Regeln dort mindestens ebenso viele Personen mit Rollen finden wie in den Tags. Er liest auch Rollenlisten im Freitext neben den Namen."
-
-msgid "censusHowModel"
-msgstr "Der angepasste Encoder Ettin-68M liest andere Freitexterklärungen, etwa „entwarf die Studie“. Unten stehen die für diese Zahlen verwendeten Versionen des Parsers und Encoders."
-
 msgid "censusHowCode"
-msgstr "Der Code des Zensus"
+msgstr "Methoden und Code des Zensus"
 
 msgid "censusHowModelCard"
-msgstr "Die Modellkarte"
+msgstr "Modellkarte und Auswertung"
 
 msgid "doiRolesImported"
 msgstr "CRediT-Rollen importiert. Prüfen Sie diese Zuordnungen, bevor Sie sie übernehmen; der Datensatz enthält keine Beitragsstufen."
