@@ -115,6 +115,8 @@ A metadata error stops the script before staging files or updating Quarto. Some 
 package version fields may already have changed. Fix the reported file, then run `pnpm run version`
 to finish syncing the current version without another version bump.
 
+Review the release credit against the metadata with the [release credit check](scripts/release-credit/README.md).
+
 Before tagging, review the whole change since the previous tag, then run `pnpm verify`,
 `pnpm mutation`, `pnpm validate:jats` and `pnpm validate:crossref`. List the entry points bounded by `MAX_AUTHORS` or
 `MAX_IMPORT_BYTES` (`grep -rln 'MAX_AUTHORS\|MAX_IMPORT_BYTES' src/core`) and check each has a case in
