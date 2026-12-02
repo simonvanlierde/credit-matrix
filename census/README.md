@@ -55,8 +55,8 @@ about 9,000 articles), 16 files at a time, each downloaded once and parsed as it
 database or one without fields.
 
 `uv run census trim` copies the bulk files into `data/bulk-trim/` (about 28 GB), keeping only what the
-parser reads: front matter, back matter without references, and the body sections the statement search
-can pick. It keeps a copy only when it parses to the same rows as its original, and lists each copy in
+parser reads: front matter, back matter without references, and the body sections and paragraphs the
+statement search can pick. It keeps a copy only when it parses to the same rows as its original, and lists each copy in
 `data/bulk-trim/trimmed.csv` with its original's size and sha256, so `census bulk --cache data/bulk-trim`
 and `census release --cache data/bulk-trim` (with or without `--verify`) still check the pinned originals. It never writes to
 `data/bulk/`. A rerun checks the requested snapshot's pins and rebuilds missing or damaged copies
@@ -114,6 +114,15 @@ Publishers mark roles up in four ways. The extractor takes the strongest one an 
 
 A role URL that is malformed ("contributor-roles/formal analysis/") is read from its term or text
 and keeps its tagged style. Members of a consortium author are not counted as authors.
+
+The statement search reads sections and notes titled as one ("Author contributions", "CRediT
+authorship contribution statement", "Contributors", ...). After those, back matter first, it reads a
+paragraph that opens with such a heading itself, as case reports print it under "DISCLOSURES" ("Author
+contributions: A.B. wrote ..."), with the heading dropped. Such a paragraph counts in the body, back
+matter and front-matter notes, not in an abstract, a reference list, a reply or a sub-article other
+than a translation. A bare "Contributions" counts only outside the body. A notice about another article
+(`article-type="correction"`, `"retraction"` and the like) gets no such paragraph read: its roles belong
+to that article.
 
 Statements are parsed by rules (`src/census/statement.py`). The parser splits a statement into
 clauses and pairs authors with roles inside each, so a clause with no CRediT wording ("C.D. drew the
