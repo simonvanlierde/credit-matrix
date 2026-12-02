@@ -43,6 +43,7 @@ const renderGrid = () =>
 
 beforeEach(() => {
   useContributionStore.setState(initial, true);
+  useHoverStore.setState({ reviewHighlight: null, statementLink: null });
   vi.mocked(announce).mockClear();
 });
 

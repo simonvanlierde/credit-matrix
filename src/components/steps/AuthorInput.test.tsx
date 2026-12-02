@@ -55,6 +55,7 @@ function addById(orcid: string) {
 
 beforeEach(() => {
   useContributionStore.setState(initial, true);
+  useHoverStore.setState({ reviewHighlight: null, statementLink: null });
   // jsdom has no element scrolling; leaving a name field rewinds it.
   HTMLElement.prototype.scrollTo = vi.fn();
 });

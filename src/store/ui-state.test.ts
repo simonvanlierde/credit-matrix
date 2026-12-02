@@ -9,7 +9,10 @@ const initial = useContributionStore.getState();
 const store = () => useContributionStore.getState();
 
 describe("workspace view state", () => {
-  beforeEach(() => useContributionStore.setState(initial, true));
+  beforeEach(() => {
+    useContributionStore.setState(initial, true);
+    useHoverStore.setState({ reviewHighlight: null, statementLink: null });
+  });
 
   it("keeps the inspector tab, review highlight, settled cells and self marker", () => {
     store().setInspectorTab("team");
