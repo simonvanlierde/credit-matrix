@@ -11,7 +11,7 @@ vulnerability as [SECURITY.md](SECURITY.md) says, not in an issue.
 
 ## Getting set up
 
-**Prerequisites:** Node ≥ 26, pnpm 12.
+**Prerequisites:** Node ≥ 26, pnpm 12, and [uv](https://docs.astral.sh/uv/) (`pnpm verify` and the pre-commit hook run Python tools through it).
 
 ```bash
 git clone https://github.com/simonvanlierde/credit-matrix
@@ -200,6 +200,8 @@ at the `v<version>` tag, since Typst Universe shows only the package folder.
   `pnpm verify` includes these builds and checks the Python extension and tests with Ruff and ty.
 - **Quarto**: the rendered Quarto test (`integrations/quarto/credit-matrix.test.ts`) needs `quarto`
   on your `PATH` and is skipped without it. CI installs Quarto, so it always runs there.
+- **Real author names**: the two real-name tests in `src/core/__tests__/shared-names.test.ts` are skipped until
+  `uv run --script conformance/names/fetch_real_names.py` has filled the cache. CI runs it and sets `REQUIRE_REAL_NAMES=1`.
 - **One behaviour, defined in core**: wording, role names, levels and initials are defined once, in
   `src/core`. An integration that can run JavaScript calls the package or its CLI (MyST, Sphinx, the
   Quarto heatmap). One that cannot (the Typst package, the Quarto statement in Lua) reads data
@@ -273,7 +275,7 @@ subdomain. The sitemap to submit is `https://credit.duinlab.nl/sitemap.xml`.
 
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/). commitlint checks
   them in a `commit-msg` hook.
-- The lefthook hooks format staged files when you commit, and run `pnpm verify` when you push.
+- The lefthook hooks format staged files when you commit. When you push, they run the `pnpm verify` checks in two parallel chains, and skip them when the pushed commits change only Markdown, `docs/` or `LICENSE`.
 - Keep each PR to one change. Say what it changes and how you checked it.
 - Sign off every commit, as the next section says.
 
