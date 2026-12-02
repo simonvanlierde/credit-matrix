@@ -34,7 +34,13 @@
     "Pandoc",
     "Sphinx",
     "Jupyter Book",
-    "LaTeX"
+    "LaTeX",
+    "cli",
+    "credit-taxonomy",
+    "jats",
+    "quarto-extension",
+    "vite",
+    "web-component"
   ],
   "related_identifiers": [
     {
