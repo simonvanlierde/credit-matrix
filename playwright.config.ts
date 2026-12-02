@@ -16,6 +16,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // The JSON file feeds the CI step that annotates tests that passed only on retry.
+  reporter: process.env.CI ? [["dot"], ["json", { outputFile: "test-results/results.json" }]] : "list",
   use: {
     baseURL: baseUrl,
     trace: "on-first-retry",
