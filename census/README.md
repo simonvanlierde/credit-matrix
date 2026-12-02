@@ -146,8 +146,8 @@ census's figures take the roles from the source that suits each style, defined o
 | `none` without a statement | no roles | null |
 
 `census model apply --name RUN` replaces the table `encoder_assignments` with the Parquet parts of
-`census model predict --name RUN --corpus` and records the run in `meta` as `encoder`. It refuses
-parts that miss any statement the encoder is to read. Until a run is applied, `statement_text`
+`census model predict --name RUN --corpus` and records the run in `meta` as `encoder`. It checks
+the parts against the run's checkpoint, tokenizer, settings and the database's statements and bylines. Until a run is applied, `statement_text`
 falls back to the rules and a narrative statement has no roles. `census_articles` holds the
 `articles` columns with `n_authors_with_roles` counted from `census_roles`, so the articles with roles
 and the roles per author agree. The `articles.n_authors_with_roles` column and `assignments` keep the
@@ -183,7 +183,9 @@ chosen reading were right about equally often.
 - `assignments`: one row per author and role: PMCID, author position, role slug. Tags for tagged
   styles, the rule parser's pairs otherwise.
 - `encoder_assignments` (after `census model apply`): the encoder's pairs for free-text statements;
-  an article it found no role in has one row with a null position and role.
+  an article it found no role in has one row with a null position and role. Replacing an article
+  drops its encoder rows if its statement, ordered byline or eligibility changed. The `encoder`
+  metadata names the last applied run. Check `census_articles.reader` for current coverage.
 - `openalex_assignments` (after `census openalex`): OpenAlex's CRediT roles for the articles fetched,
   mapped to author positions by byline order.
 - `journals`, `journal_keys` and the `article_fields` view (after `fields`): the field holding the
@@ -630,10 +632,16 @@ uv run census model apply --name ettin-68m-onepass-b8-s2             # make the 
 `--corpus` runs the encoder on every article whose statement is free text (styles `statement_text`
 and `contrib_text`, and narrative statements, stored as style `none` with a statement), 20,000
 articles to a Parquet part (`--chunk` changes that). Each part is
-renamed into place only once it is complete, so a stopped run starts again at the first missing
-part. Resume with the same `--chunk` and database: a part that holds other articles than its chunk
-stops the run. `--limit 1000` reads only the first 1,000 articles, into a directory of its own, to
-try a run.
+put into place only once it is complete, so a stopped run can reuse parts whose inputs still match.
+Resume with the same `--chunk`, `--device`, model run and database. Each part records inference settings
+and hashes of the model, statements and ordered bylines. `apply` and `compare` check those hashes
+against the run directory and the current database, and require matching inference settings in every part.
+Move incompatible or surplus parts aside before rerunning prediction. `--limit 1000` reads only the first
+1,000 articles into its own directory.
+
+`truncated` is true on a prediction when the encoder cut the statement to fit. JSONL prediction
+records and corpus parts keep it even when the encoder found no roles. `apply` preserves it in
+`encoder_assignments`. Use the flag to identify partial reads when auditing missed roles.
 
 `apply` loads the run into the database (see "Who reads the roles"). `compare` prints three tables and writes them to `predictions/encoder-<name>-corpus-comparison.json`:
 research articles with roles per year, the share of authors holding each role by byline position,
