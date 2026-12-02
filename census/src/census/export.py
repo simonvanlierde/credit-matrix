@@ -204,7 +204,7 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
         counts = {}
         for table, query in queries.items():
             path = tmp / f"{table}.parquet"
-            con.execute(f"COPY ({query}) TO '{path}' (FORMAT parquet)")
+            con.execute(f"COPY ({query}) TO '{path}' (FORMAT parquet, COMPRESSION zstd)")
             (counts[table],) = store.one(con, f"SELECT count(*) FROM read_parquet('{path}')") or (0,)
         if not counts["openalex_assignments"]:
             provenance = {key: value for key, value in provenance.items() if not key.startswith("openalex_roles_")}
