@@ -58,7 +58,7 @@ export function useAddContributors() {
     if (renamedDuringLookup(id, orcid)) return { id, error: null };
     // A refused write (the row went with a draft switch mid-lookup) leaves the
     // row named after its iD, so it is a failure, not a success.
-    if (!updateAuthorName(id, result.displayName)) {
+    if (!updateAuthorName(id, result.displayName, result.parts)) {
       return { id, error: t("annOrcidLookupsFailed", { count: 1, ids: orcid }) };
     }
     return { id, error: null };
@@ -103,7 +103,7 @@ export function useAddContributors() {
       const result = await fetchOrcidName(orcid);
       if (!("code" in result) && renamedDuringLookup(id, orcid)) return;
       // A refused write leaves the row named after its iD, same as a failed lookup.
-      if ("code" in result || !updateAuthorName(id, result.displayName)) failed.push(orcid);
+      if ("code" in result || !updateAuthorName(id, result.displayName, result.parts)) failed.push(orcid);
     });
 
     const addedCount = acceptedTokens.length - rejected.length - badChecksum.length;

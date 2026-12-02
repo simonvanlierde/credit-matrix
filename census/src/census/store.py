@@ -2,6 +2,7 @@
 
 import ast
 import hashlib
+import json
 import sys
 from pathlib import Path
 from typing import NotRequired, TypedDict
@@ -84,7 +85,7 @@ _PARSER_FILES = ("roles.py", "statement.py", "jats.py", "rows.py")
 def parser_version(src: Path) -> str:
     """Hash of the parser files in `src` as Python parses them, without comments and bare strings
     (docstrings), so rewording one keeps the version. `ast.dump` can differ between Python versions,
-    so a Python upgrade changes it too."""
+    so a Python upgrade changes it too. Shared name parts are hashed as JSON values."""
     digest = hashlib.sha256()
     for name in _PARSER_FILES:
         tree = ast.parse((src / name).read_text(encoding="utf-8"))
@@ -93,6 +94,9 @@ def parser_version(src: Path) -> str:
                 if isinstance(block := getattr(node, field, None), list):
                     setattr(node, field, [s for s in block if not _is_bare_string(s)])
         digest.update(ast.dump(tree).encode())
+    digest.update(
+        json.dumps(json.loads((src / "name-parts.json").read_text(encoding="utf-8")), sort_keys=True).encode()
+    )
     return digest.hexdigest()[:12]
 
 

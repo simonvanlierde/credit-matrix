@@ -63,7 +63,7 @@ function organizationToXml(group: Group, first: boolean): string {
 
 function personToXml(author: Person, first: boolean): string {
   // Crossref wants a single name in <surname>.
-  const surname = author.surname || author.name.trim();
+  const surname = author.surname || givenNamesOf(author);
   const given = author.surname ? givenNamesOf(author) : "";
   const lines = [
     ...(given ? [`<given_name>${escapeXml(given)}</given_name>`] : []),

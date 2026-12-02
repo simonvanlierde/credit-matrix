@@ -25,10 +25,11 @@ export default {
     "src/core/parse-authors.ts",
     "src/core/statement.ts",
   ],
-  // The statement tests read the census corpus, and the heatmap option tests read the Typst
-  // library, so census/tests and integrations/typst stay in the sandbox.
+  // The core reads the shared name data in census/src, statement tests read the census corpus,
+  // and heatmap option tests read the Typst library, so these paths stay in the sandbox.
   ignorePatterns: [
     "census/*",
+    "!census/src",
     "!census/tests",
     "integrations/*",
     "!integrations/typst",

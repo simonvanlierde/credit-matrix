@@ -64,6 +64,28 @@ afterEach(() => {
 });
 
 describe("adding a contributor by ORCID iD", () => {
+  it.each(["single", "batch"])(
+    "keeps the registry's compound surname and all given names in a %s lookup",
+    async (mode) => {
+      vi.mocked(lookupOrcidPerson).mockResolvedValue({
+        ok: true,
+        firstName: "Josiah Quincy Albert",
+        surname: "Carberry Lane",
+        displayName: "Josiah Quincy Albert Carberry Lane",
+      });
+      renderList();
+      if (mode === "single") addById(ROSALIND);
+      else fireEvent.paste(addField(), { clipboardData: { getData: () => `${ROSALIND}, Ada Lovelace` } });
+      await waitFor(() =>
+        expect(authors()[0]).toMatchObject({
+          firstName: "Josiah",
+          middleName: "Quincy Albert",
+          surname: "Carberry Lane",
+        }),
+      );
+    },
+  );
+
   it("drops the seeded row and restores the iD when the lookup fails", async () => {
     const resolve = deferLookups();
     renderList();

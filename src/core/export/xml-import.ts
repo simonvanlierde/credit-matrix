@@ -218,13 +218,14 @@ export function readPerson(
   const surname = squash(text.surname);
   const displayName = [given, surname, squash(text.suffix)].filter(Boolean).join(" ");
   if (!displayName) return null;
-  // Same split as `parseNameParts` makes for its comma branch: first token first name, second middle name.
-  const [first = "", middle = ""] = nameWords(given);
+  const [first = "", ...middle] = nameWords(given);
   const orcid = normalizeOrcid(squash(text.orcid));
   try {
     return createAuthor(displayName, {
       ...overrides,
-      ...(given && surname ? { firstName: first, middleName: middle, surname } : {}),
+      firstName: first,
+      middleName: middle.join(" "),
+      surname,
       ...(orcid && isValidOrcid(orcid) ? { orcid } : {}),
     });
   } catch {

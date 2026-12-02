@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_AUTHORS, MAX_GROUP_MEMBERS, MAX_IMPORT_BYTES } from "../author";
+import { MAX_AUTHORS, MAX_GROUP_MEMBERS, MAX_IMPORT_BYTES, type Person } from "../author";
+import { fromCrossrefContributors, toCrossrefContributors } from "../export/crossref";
 import { escapeXml } from "../export/escape-xml";
-import { toJats4rXml } from "../export/xml";
+import { fromJson, toJson } from "../export/json";
+import { givenNamesOf, suffixOf, toJats4rXml } from "../export/xml";
 import { fromJats4rXml, readPerson, XmlParseError } from "../export/xml-import";
 import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors";
 
@@ -9,6 +11,216 @@ import { createAuthor, normalizeRoster, parseAuthorText } from "../parse-authors
 // linkedom's here (see setup.ts), so this exercises the same entry point the
 // web app calls.
 describe("fromJats4rXml (DOMParser entry point)", () => {
+  it.each(["Josiah Jr. ", " Josiah Jr. ", "Josiah Jr.\t", "Josiah  Jr."])(
+    "exports a separate suffix after a whitespace edit to %j",
+    (name) => {
+      const author = { ...createAuthor("Josiah Jr.", { firstName: "Josiah", middleName: "", surname: "" }), name };
+      expect(givenNamesOf(author)).toBe("Josiah");
+      expect(suffixOf(author)).toBe("Jr.");
+      const xml = toJats4rXml([author]);
+      expect(xml).toContain("<given-names>Josiah</given-names>");
+      expect(xml).toContain("<suffix>Jr.</suffix>");
+    },
+  );
+  it("removes a comma suffix without consuming a final word that also fits the stored surname", () => {
+    const author = normalizeRoster([
+      createAuthor("Carberry Jr., Carberry Carberry", {
+        firstName: "Carberry",
+        middleName: "Jr",
+        surname: "Carberry",
+      }),
+    ])[0];
+    if (author?.kind !== "person") throw new Error("expected person");
+    expect(suffixOf(author)).toBe("Jr.");
+    expect(givenNamesOf(author)).not.toContain("Jr");
+  });
+  it.each([
+    { given: "Josiah Quincy", expected: "Josiah Quincy" },
+    { given: "Josiah Quincy Albert", expected: "Josiah Quincy Albert" },
+    { given: "Josiah  Quincy Albert", expected: "Josiah Quincy Albert" },
+  ])("exports every pasted inverted given name in $given", ({ given, expected }) => {
+    const author = normalizeRoster([createAuthor(`Carberry Jr., ${given}`)])[0];
+    if (author?.kind !== "person") throw new Error("expected person");
+    expect(suffixOf(author)).toBe("Jr.");
+    expect(givenNamesOf(author)).toBe(expected);
+    expect(toJats4rXml([author])).toContain(`<given-names>${expected}</given-names>`);
+  });
+  it("keeps word boundaries when the supplied surname differs from an inverted display", () => {
+    expect(
+      givenNamesOf(
+        createAuthor("Car berry, Josiah Quincy", {
+          firstName: "Josiah",
+          middleName: "",
+          surname: "Carberry",
+        }),
+      ),
+    ).toBe("Josiah");
+  });
+  it.each(
+    [
+      { given: "Josiah, Quincy", middleName: "Quincy", surname: "" },
+      { given: "Josiah, Quincy", middleName: "Quincy", surname: "Carberry Lane" },
+      { given: "Josiah Jr., Quincy", middleName: "Jr Quincy", surname: "" },
+      { given: "Josiah Jr., Quincy", middleName: "Jr Quincy", surname: "Carberry Lane" },
+      { given: "Josiah Quincy", middleName: "Quincy", surname: "Carberry Jr., Lane" },
+    ].flatMap((parts) => ["", "Jr."].map((suffix) => ({ ...parts, suffix }))),
+  )(
+    "keeps commas inside publisher-supplied parts $given / $surname / $suffix",
+    ({ given, middleName, surname, suffix }) => {
+      const source = `<article><front><article-meta><contrib-group><contrib><name><given-names>${given}</given-names><surname>${surname}</surname><suffix>${suffix}</suffix></name></contrib></contrib-group></article-meta></front></article>`;
+      const roster = normalizeRoster(fromJats4rXml(source));
+      expect(roster[0]).toMatchObject({ firstName: "Josiah", middleName, surname });
+      expect(suffixOf(roster[0] as Person)).toBe(suffix);
+      expect(normalizeRoster(fromJats4rXml(toJats4rXml(roster)))[0]).toMatchObject({
+        firstName: "Josiah",
+        middleName,
+        surname,
+      });
+    },
+  );
+
+  it.each([
+    { name: "Carberry Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },
+    { name: "CarberryJosiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },
+    {
+      name: "Carberry Lane Josiah Quincy Albert III",
+      firstName: "Josiah",
+      middleName: "Quincy Albert",
+      surname: "Carberry Lane",
+      suffix: "III",
+    },
+    { name: "Jr Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Jr", suffix: "Jr." },
+    { name: "Carberry Jr Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry Jr", suffix: "Jr." },
+    { name: "Carberry Jr Jr.", firstName: "", middleName: "", surname: "Carberry Jr", suffix: "Jr." },
+    { name: "Josiah Jr Jr.", firstName: "Josiah", middleName: "Jr", surname: "", suffix: "Jr." },
+    { name: "Josiah Jr Jr.", firstName: "Josiah Jr", middleName: "", surname: "", suffix: "Jr." },
+    { name: "Carberry Josiah Jr Jr.", firstName: "Josiah Jr", middleName: "", surname: "Carberry", suffix: "Jr." },
+    {
+      name: "Carberry Josiah Quincy Jr Jr.",
+      firstName: "Josiah",
+      middleName: "Quincy Jr",
+      surname: "Carberry",
+      suffix: "Jr.",
+    },
+    { name: "Carberry, Josiah Jr.", firstName: "Josiah", middleName: "", surname: "Carberry", suffix: "Jr." },
+    { name: "Carberry Jr. Jr., Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", suffix: "Jr." },
+    {
+      name: "Carberry Jr., Josiah Quincy III",
+      firstName: "Josiah",
+      middleName: "Quincy",
+      surname: "Carberry Jr.",
+      suffix: "III",
+    },
+    { name: "Carberry Jr., Josiah III", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", suffix: "III" },
+    {
+      name: "Carberry Jr., Josiah Quincy Jr.",
+      firstName: "Josiah",
+      middleName: "Quincy",
+      surname: "Carberry Jr.",
+      suffix: "Jr.",
+    },
+    {
+      name: "Carberry Jr., Josiah Quincy Jr.",
+      firstName: "Josiah Quincy",
+      middleName: "",
+      surname: "Carberry Jr.",
+      suffix: "Jr.",
+    },
+    {
+      name: "Carberry Jr., Josiah Quincy III",
+      firstName: "Josiah Quincy",
+      middleName: "",
+      surname: "Carberry Jr.",
+      suffix: "III",
+    },
+    {
+      name: "Carberry Jr., Josiah Jr. Jr.",
+      firstName: "Josiah Jr.",
+      middleName: "",
+      surname: "Carberry Jr.",
+      suffix: "Jr.",
+    },
+    {
+      name: "Carberry Jr., Josiah Jr. III",
+      firstName: "Josiah Jr.",
+      middleName: "",
+      surname: "Carberry Jr.",
+      suffix: "III",
+    },
+    {
+      name: "Carberry Lane Jr., Josiah Quincy Albert",
+      firstName: "Josiah",
+      middleName: "Quincy Albert",
+      surname: "Carberry Lane",
+      suffix: "Jr.",
+    },
+  ])("keeps supplied parts and a separate suffix in $name", ({ name, suffix, ...parts }) => {
+    const roster = normalizeRoster(fromJson(toJson([createAuthor(name, parts)])).authors);
+    expect(roster[0]).toMatchObject(parts);
+    const xml = toJats4rXml(roster);
+    expect(xml).toContain(`<suffix>${suffix}</suffix>`);
+    const [rebuilt] = normalizeRoster(fromJats4rXml(xml));
+    if (rebuilt?.kind !== "person") throw new Error("expected person");
+    expect(rebuilt.surname).toBe(parts.surname);
+    expect(givenNamesOf(rebuilt)).toBe([parts.firstName, parts.middleName].filter(Boolean).join(" "));
+    expect(suffixOf(rebuilt)).toBe(suffix);
+    const crossref = toCrossrefContributors(roster);
+    expect(fromCrossrefContributors(crossref)[0]?.name).toBe(
+      [parts.firstName, parts.middleName, parts.surname, suffix].filter(Boolean).join(" "),
+    );
+  });
+
+  it.each([
+    { name: ", Josiah, Jr.", firstName: "Josiah Jr", middleName: "", surname: "", given: ", Josiah, Jr." },
+    { name: "Josiah Jr", firstName: "Josiah Jr", middleName: "", surname: "", given: "Josiah Jr" },
+    {
+      name: "Josiah Quincy Jr.",
+      firstName: "Josiah",
+      middleName: "Quincy Jr",
+      surname: "",
+      given: "Josiah Quincy Jr.",
+    },
+    { name: "Josiah Carberry Jr.", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
+    { name: "Carberry Josiah Jr", firstName: "Josiah Jr", middleName: "", surname: "Carberry", given: "Josiah Jr" },
+    {
+      name: "Carberry Lane Josiah Quincy Jr",
+      firstName: "Josiah",
+      middleName: "Quincy Jr",
+      surname: "Carberry Lane",
+      given: "Josiah Quincy Jr",
+    },
+    { name: "Carberry Jr. Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
+    { name: "Carberry Jr., Josiah", firstName: "Josiah", middleName: "", surname: "Carberry Jr.", given: "Josiah" },
+    { name: "Carberry, Josiah Jr", firstName: "Josiah Jr", middleName: "", surname: "Carberry", given: "Josiah Jr" },
+    { name: "Carberry, Josiah, Jr.", firstName: "Josiah Jr", middleName: "", surname: "Carberry", given: "Josiah Jr" },
+    { name: "Carberry, Josiah, Jr.", firstName: "Josiah", middleName: "Jr", surname: "Carberry", given: "Josiah Jr" },
+    { name: "Jr, Josiah, Jr.", firstName: "Jr", middleName: "Josiah", surname: "Jr", given: "Jr, Josiah," },
+    {
+      name: "Carberry Lane, Josiah Quincy Jr",
+      firstName: "Josiah",
+      middleName: "Quincy Jr",
+      surname: "Carberry Lane",
+      given: "Josiah Quincy Jr",
+    },
+  ])("keeps a suffix word inside its supplied part in $name", ({ name, given, ...parts }) => {
+    const roster = normalizeRoster(fromJson(toJson([createAuthor(name, parts)])).authors);
+    expect(roster[0]).toMatchObject(parts);
+    const author = roster[0];
+    if (author?.kind !== "person") throw new Error("expected person");
+    expect(suffixOf(author)).toBe("");
+    const xml = toJats4rXml(roster);
+    expect(xml).not.toContain("<suffix>");
+    expect(xml).toContain(`<given-names>${given}</given-names>`);
+    const [rebuilt] = normalizeRoster(fromJats4rXml(xml));
+    if (rebuilt?.kind !== "person") throw new Error("expected person");
+    expect(rebuilt.surname).toBe(parts.surname);
+    expect(givenNamesOf(rebuilt)).toBe(given);
+    expect(suffixOf(rebuilt)).toBe("");
+    const crossref = toCrossrefContributors(roster);
+    expect(crossref).not.toContain("<suffix>");
+    expect(fromCrossrefContributors(crossref)[0]?.name).toBe([given, parts.surname].filter(Boolean).join(" "));
+  });
+
   it("round-trips through the browser-facing parser", () => {
     const authors = parseAuthorText("Grace Hopper");
     const [grace] = authors;
@@ -68,6 +280,33 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
   const jats = (name: string) =>
     `<article><front><article-meta><contrib-group><contrib contrib-type="author"><string-name>${name}</string-name></contrib></contrib-group></article-meta></front></article>`;
 
+  it.each([
+    ["", "Carberry Lane", "Jr.", "C"],
+    ["", "Carberry", "Jr.", "C"],
+    ["Josiah", "", "Jr.", "J"],
+    ["Josiah", "", "Jr", "J"],
+    ["", "Carberry Lane Jr.", "", "C"],
+  ])(
+    "round-trips partial JATS name parts %s / %s / %s through a roster rebuild",
+    (given, surname, suffix, initials) => {
+      const source = jats(
+        [
+          given && `<given-names>${given}</given-names>`,
+          surname && `<surname>${surname}</surname>`,
+          suffix && `<suffix>${suffix}</suffix>`,
+        ]
+          .filter(Boolean)
+          .join(""),
+      );
+      const parts = { firstName: given, surname, initials };
+      const roster = normalizeRoster(fromJats4rXml(source));
+      expect(roster[0]).toMatchObject(parts);
+      const roundTrip = toJats4rXml(roster);
+      if (suffix) expect(roundTrip).toContain(`<suffix>${suffix}</suffix>`);
+      expect(normalizeRoster(fromJats4rXml(roundTrip))[0]).toMatchObject(parts);
+    },
+  );
+
   it("keeps a compound JATS surname when a suffix follows it", () => {
     const [maria] = normalizeRoster(
       fromJats4rXml(jats("<given-names>Maria</given-names><surname>Garcia Lopez</surname><suffix>Jr.</suffix>")),
@@ -75,9 +314,11 @@ describe("fromJats4rXml (DOMParser entry point)", () => {
     expect(maria?.surname).toBe("Garcia Lopez");
   });
 
-  it("reads run-together JATS initials as two given names", () => {
-    const [marie] = normalizeRoster(fromJats4rXml(jats("<given-names>M.S.</given-names><surname>Curie</surname>")));
-    expect(marie).toMatchObject({ firstName: "M", middleName: "S", initials: "MSC" });
+  it("keeps all run-together JATS initials and the supplied compound surname", () => {
+    const [author] = normalizeRoster(
+      fromJats4rXml(jats("<given-names>J.R.R.</given-names><surname>Carberry Lane</surname><suffix>Júnior</suffix>")),
+    );
+    expect(author).toMatchObject({ firstName: "J", middleName: "R R", surname: "Carberry Lane" });
   });
 
   it.each([
@@ -492,9 +733,14 @@ describe("fromJats4rXml reading", () => {
     expect(ann?.name).toBe("Ann Jr.");
   });
 
-  it("parses the name itself when only one part is given", () => {
+  it("keeps a multiword surname when no given name is supplied", () => {
     const [grace] = fromJats4rXml(contrib("<name><surname>Grace Ann Hopper</surname></name>"));
-    expect(grace).toMatchObject({ name: "Grace Ann Hopper", firstName: "Grace", middleName: "Ann", surname: "Hopper" });
+    expect(grace).toMatchObject({
+      name: "Grace Ann Hopper",
+      firstName: "",
+      middleName: "",
+      surname: "Grace Ann Hopper",
+    });
   });
 
   it("keeps an ORCID iD padded with spaces and drops one with a bad check digit", () => {
@@ -526,6 +772,21 @@ describe("fromJats4rXml reading", () => {
 });
 
 describe("readPerson", () => {
+  it.each([
+    { given: undefined, firstName: "", middleName: "" },
+    { given: null, firstName: "", middleName: "" },
+    { given: "", firstName: "", middleName: "" },
+    { given: "!!!", firstName: "", middleName: "" },
+    { given: "\t Josiah\nQuincy  Albert\r ", firstName: "Josiah", middleName: "Quincy Albert" },
+    { given: "& Josiah & Quincy & Albert &", firstName: "Josiah", middleName: "Quincy Albert" },
+  ])("keeps the name parts after cleaning given names: $given", ({ given, firstName, middleName }) => {
+    expect(readPerson({ given, surname: "Carberry Lane" }, {})).toMatchObject({
+      firstName,
+      middleName,
+      surname: "Carberry Lane",
+    });
+  });
+
   it("returns null, not undefined, for a nameless or unusable person", () => {
     expect(readPerson({}, {})).toBeNull();
     expect(readPerson({ given: " ", surname: null }, {})).toBeNull();

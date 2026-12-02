@@ -1854,6 +1854,10 @@ export declare const DOI_INPUT_REGEX: RegExp;
 interface DoiAuthor {
   name: string;
   orcid?: string;
+  /** Publisher-supplied parts; absent when the source provides only a display name. */
+  firstName?: string;
+  middleName?: string;
+  surname?: string;
   /** Deposited CRediT roles, with no inferred contribution level. Confirm before applying. */
   roles?: CreditRoleName[];
 }

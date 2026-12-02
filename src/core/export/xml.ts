@@ -3,7 +3,7 @@
 import type { Contributor, Group, Person } from "../author";
 import { activeContributions, isAllBinary, isGroup, isPerson, normalizeOrcid, scoreToLevel } from "../author";
 import { getRoleByName } from "../credit-roles";
-import { cleanNamePart, isSuffix, splitCommaSuffix } from "../parse-authors";
+import { cleanNamePart, isSuffix, namePartsFit, splitCommaSuffix } from "../parse-authors";
 import { escapeXml } from "./escape-xml";
 import { GENERATOR_NOTE } from "./generator-note";
 
@@ -74,8 +74,9 @@ export function givenNamesOf(author: Person): string {
   // The suffix goes in its own element, whichever order the name is in.
   const suffix = suffixOf(author);
   const [unsuffixed, commaSuffix] = splitCommaSuffix(author.name);
-  const words = (suffix === commaSuffix ? unsuffixed : author.name).trim().split(/\s+/);
-  if (suffix && suffix !== commaSuffix) words.pop();
+  let words = author.name.trim().split(/\s+/);
+  if (suffix && words.at(-1) === suffix && namePartsFit(words.slice(0, -1).join(" "), author)) words.pop();
+  else if (suffix && suffix === commaSuffix) words = unsuffixed.trim().split(/\s+/);
   const name = words.join(" ");
   const { surname } = author;
   // A mononym or an ORCID placeholder: the whole name, so it re-imports as is.
@@ -98,15 +99,25 @@ export function givenNamesOf(author: Person): string {
 
 /**
  * The generational suffix of the name ("Jr." in "Martin King Jr.", "King Jr., Martin"
- * or "King, Martin, Jr."), unless the surname already ends in it ("Jr", or
- * "King Jr." from another tool).
+ * or "King, Martin, Jr."), unless the supplied name parts already account for it.
  */
 export function suffixOf(author: Person): string {
   const [unsuffixed, commaSuffix] = splitCommaSuffix(author.name);
-  if (commaSuffix) return wordsOf(unsuffixed.split(",")[0] ?? "") === wordsOf(author.surname) ? commaSuffix : "";
   const words = author.name.trim().split(/\s+/);
   const last = words.at(-1) ?? "";
-  return words.length > 2 && isSuffix(last) && wordsOf(last) !== wordsOf(author.surname).split(" ").at(-1) ? last : "";
+  if (!commaSuffix && (words.length < 2 || !isSuffix(last))) return "";
+  const given = [author.firstName, author.middleName].map(wordsOf).filter(Boolean).join(" ");
+  const family = wordsOf(author.surname);
+  const named = wordsOf(author.name);
+  if (
+    named === [given, family].filter(Boolean).join(" ") ||
+    (given.length > 0 &&
+      family.length > 0 &&
+      named.replaceAll(" ", "") === [family, given].join("").replaceAll(" ", ""))
+  )
+    return "";
+  if (words.length > 1 && isSuffix(last) && namePartsFit(words.slice(0, -1).join(" "), author)) return last;
+  return commaSuffix && wordsOf(unsuffixed.split(",")[0] ?? "") === family ? commaSuffix : "";
 }
 
 function wordsOf(text: string): string {
