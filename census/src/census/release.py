@@ -191,7 +191,7 @@ def _describe(path: Path, snapshot: str) -> None:
         "description": (
             "CRediT contributor roles per author in open-access Europe PMC articles, read from their JATS XML,"
             " with statement text from CC BY and CC0 articles only. Bare ORCIDs and author names are personal"
-            " data; see README.md for the purpose and how to ask for removal."
+            " data; see data/readme.md for the purpose and how to ask for removal."
         ),
         "homepage": f"{REPO}/tree/main/census",
         "licenses": list(licences.values()),
