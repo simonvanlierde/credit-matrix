@@ -24,6 +24,7 @@ from lxml import etree
 from census.jats import _CANDIDATE_TAGS, _CON_ID_RE, _TITLE_WORD_RE
 from census.net import replacing
 from census.rows import parse_file
+from census.runinfo import sha256
 from census.store import PARSER_VERSION
 
 MANIFEST = "trimmed.csv"
@@ -92,11 +93,6 @@ def trim_file(src: Path, dest: Path) -> None:
             while parent is not None and article.getprevious() is not None:
                 del parent[0]
         out.write(b"</articles>")
-
-
-def sha256(path: Path) -> str:
-    with path.open("rb") as fh:
-        return hashlib.file_digest(fh, "sha256").hexdigest()
 
 
 def trim_unit(src: Path, out: Path, pinned: str) -> dict[str, str]:
