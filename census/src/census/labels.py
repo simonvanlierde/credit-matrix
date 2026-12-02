@@ -23,7 +23,6 @@ from pathlib import Path
 
 import duckdb
 
-from census import store
 from census.roles import clean, find_roles
 
 # Styles read from free text, which is where parsing can go wrong. jats4r and plos_uri are machine tags.
@@ -363,12 +362,16 @@ def _labelled(path: Path) -> list[dict[str, str]]:
     return [r for r in read_rows(path) if r["gold"].strip()]
 
 
-def _article(con: duckdb.DuckDBPyConnection, pmcid: str) -> tuple[int, str, str]:
-    """Author count, publisher and style of an article in the database."""
-    found = store.one(con, "SELECT n_authors, publisher, style FROM articles WHERE pmcid = ?", [pmcid])
-    if found is None:
+def _articles(con: duckdb.DuckDBPyConnection, pmcids: list[str]) -> dict[str, tuple[int, str, str]]:
+    """Author count, publisher and style of each article in the database, by pmcid."""
+    sql = "SELECT pmcid, n_authors, publisher, style FROM articles WHERE pmcid IN (SELECT unnest(?))"
+    return {p: (n or 0, pub or "(no publisher)", style) for p, n, pub, style in con.execute(sql, [pmcids]).fetchall()}
+
+
+def _article(articles: dict[str, tuple[int, str, str]], pmcid: str) -> tuple[int, str, str]:
+    if pmcid not in articles:
         raise ValueError(f"{pmcid}: not in this database")
-    return found[0] or 0, found[1] or "(no publisher)", found[2]
+    return articles[pmcid]
 
 
 def _gold(row: dict[str, str], n_authors: int) -> set[tuple[int, str]]:
@@ -432,17 +435,21 @@ def score(
     if key.exists():
         with key.open(newline="", encoding="utf-8-sig") as f:
             strata = {r["pmcid"]: (r["publisher"], float(r["weight"])) for r in csv.DictReader(f)}
+    rows = _labelled(path)
+    ids = [r["pmcid"] for r in rows]
+    info = _articles(con, ids)
+    assigned: dict[str, set[tuple[int, str]]] = defaultdict(set)
+    if predictions is None:
+        sql = "SELECT pmcid, author_position, role FROM assignments WHERE pmcid IN (SELECT unnest(?))"
+        for pmcid, position, role in con.execute(sql, [ids]).fetchall():
+            assigned[pmcid].add((position, role))
     articles = []
-    for row in _labelled(path):
-        n_authors, publisher, style = _article(con, row["pmcid"])
+    for row in rows:
+        n_authors, publisher, style = _article(info, row["pmcid"])
         if strata and row["pmcid"] not in strata:
             raise ValueError(f"{row['pmcid']}: not in {key}")
         publisher, weight = strata.get(row["pmcid"], (publisher, 1.0))
-        if predictions is None:
-            sql = "SELECT author_position, role FROM assignments WHERE pmcid = ?"
-            predicted = set(con.execute(sql, [row["pmcid"]]).fetchall())
-        else:
-            predicted = predictions.get(row["pmcid"], set())
+        predicted = assigned[row["pmcid"]] if predictions is None else predictions.get(row["pmcid"], set())
         gold = _gold(row, n_authors)
         if by == "role":
             articles += [
@@ -460,10 +467,11 @@ def agreement(con: duckdb.DuckDBPyConnection, first: Path, second: Path) -> tupl
     `score` row."""
     a = {r["pmcid"]: r for r in _labelled(first) if r.get("overlap") == "1"}
     c = [0.0] * 7
-    for row in _labelled(second):
-        if row["pmcid"] in a:
-            n_authors, _, _ = _article(con, row["pmcid"])
-            _add(c, _gold(row, n_authors), _gold(a[row["pmcid"]], n_authors))
+    rows = [r for r in _labelled(second) if r["pmcid"] in a]
+    info = _articles(con, [r["pmcid"] for r in rows])
+    for row in rows:
+        n_authors, _, _ = _article(info, row["pmcid"])
+        _add(c, _gold(row, n_authors), _gold(a[row["pmcid"]], n_authors))
     if not c[6]:
         raise ValueError(f"{first} and {second} share no labelled overlap article")
     return _rates(*c)
