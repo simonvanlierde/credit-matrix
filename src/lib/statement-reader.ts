@@ -51,7 +51,7 @@ export function authorText(name: string, position: number, of: number): string {
 }
 
 /** One input of the model: some of the byline's authors (indexes from 0), each marked, then the statement. */
-export interface Chunk {
+interface Chunk {
   authors: number[];
   ids: number[];
   /** Where each author's marker sits in `ids`: the model gives one row of logits per marker. */

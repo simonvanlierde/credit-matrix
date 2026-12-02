@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type ReaderProgress, type ReaderResult, readStatement } from "./statement-reader";
 
-export type ModelReading =
+type ModelReading =
   | { status: "loading"; progress?: ReaderProgress }
   | { status: "done"; result: ReaderResult }
   | { status: "failed" };
