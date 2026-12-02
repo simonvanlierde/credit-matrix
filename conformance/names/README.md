@@ -30,6 +30,13 @@ The fields have separate contracts:
   and `family`; each consumer folds `suffix` as its own contract says. Whether a particle drops is a
   fact about the person, not the string ("von Humboldt" drops, "van Leeuwenhoek" does not).
   A split marked `ambiguous` ("Ramón y Cajal") is not readable from the string, and the shared tests skip it.
+- `codemeta_partial` are CodeMeta people with a `name` and only one of `givenName` and `familyName`, with
+  the expected NFC `name`, `givenName` and `familyName` (`null` when absent). A reader compares whole words:
+  it applies NFC, splits on whitespace and keeps case. When `name` starts with `givenName`, the other words are
+  the family name. When `name` ends with `familyName`, the words before it are the given name; failing that,
+  when it starts with `familyName` (family first, "Hua Luogeng"), the words after it are. Otherwise `name`
+  stays as written and only the supplied part is kept: a given name at the end does not count, nor does part
+  of an unspaced word (`吳` in `吳健雄`). A person with both parts keeps them, and one with no `name` joins them.
 
 The tests validate each fixture against its versioned JSON Schema.
 

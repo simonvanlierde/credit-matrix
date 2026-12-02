@@ -50,7 +50,7 @@ const read = (name: string) =>
   JSON.parse(readFileSync(new URL(`../../../conformance/names/${name}`, import.meta.url), "utf8"));
 
 describe("shared structured-name corpus", () => {
-  it("reads the supported corpus version", () => expect(corpus.version).toBe(4));
+  it("reads the supported corpus version", () => expect(corpus.version).toBe(5));
   for (const name of ["people", "real-names-v2"]) {
     it(`matches ${name}.schema.json`, () => {
       const validate = new Ajv({ allErrors: true }).compile(read(`${name}.schema.json`));
