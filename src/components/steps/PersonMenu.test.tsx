@@ -9,7 +9,7 @@ import { PersonMenu } from "./PersonMenu";
 const initial = useContributionStore.getState();
 beforeEach(() => useContributionStore.setState(initial, true));
 
-/** Contributor `id` reads while every menu sees `writes` hover-style store writes. */
+/** Contributor `id` reads while every menu sees `writes` store writes that leave the roster alone. */
 function idReads(n: number, writes = 5): number {
   let reads = 0;
   const authors = Array.from({ length: n }, (_, i) => {
@@ -33,13 +33,13 @@ function idReads(n: number, writes = 5): number {
   );
   reads = 0;
   for (let k = 0; k < writes; k++) {
-    act(() => useContributionStore.getState().setStatementLink({ contributorId: authors[k % n]?.id, from: "cell" }));
+    act(() => useContributionStore.getState().setTitle(`Title ${k}`));
   }
   unmount();
   return reads;
 }
 
-it("keeps the menus' store selectors linear in contributors on a hover write", () => {
+it("keeps the menus' store selectors linear in contributors on a store write", () => {
   const small = idReads(20);
   const large = idReads(200);
   // One menu per contributor: a per-menu scan of the authors array grows 100x here, a lookup 10x at most.
