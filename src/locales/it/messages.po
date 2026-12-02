@@ -1657,12 +1657,6 @@ msgstr "Scarica i dati dei grafici (JSON)"
 msgid "censusHowTitle"
 msgstr "Come il censimento legge le dichiarazioni"
 
-msgid "censusHowRules"
-msgstr "Per gli articoli con tag, usiamo la dichiarazione pubblicata se le regole individuano ruoli per un numero di autori pari o superiore a quello indicato dai tag. Altrimenti usiamo i tag. Le regole leggono anche gli elenchi di ruoli accanto a ciascun autore."
-
-msgid "censusHowModel"
-msgstr "Il modello Ettin-68M legge le altre dichiarazioni, comprese espressioni come «ha progettato lo studio»."
-
 msgid "censusHowCode"
 msgstr "Metodi e codice del censimento"
 

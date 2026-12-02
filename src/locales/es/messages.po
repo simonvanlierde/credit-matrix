@@ -1657,12 +1657,6 @@ msgstr "Descargar los datos de los gráficos (JSON)"
 msgid "censusHowTitle"
 msgstr "Cómo lee el censo las declaraciones"
 
-msgid "censusHowRules"
-msgstr "En los artículos con etiquetas, usamos la declaración publicada si las reglas encuentran roles para tantos autores como las etiquetas o más. En caso contrario, usamos las etiquetas. Las reglas también leen las listas de roles que aparecen junto a cada autor."
-
-msgid "censusHowModel"
-msgstr "El modelo Ettin-68M lee las demás declaraciones, incluidas expresiones como «diseñó el estudio»."
-
 msgid "censusHowCode"
 msgstr "Métodos y código del censo"
 

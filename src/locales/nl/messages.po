@@ -1657,12 +1657,6 @@ msgstr "Grafiekgegevens downloaden (JSON)"
 msgid "censusHowTitle"
 msgstr "Hoe de census verklaringen leest"
 
-msgid "censusHowRules"
-msgstr "Bij artikelen met roltags gebruiken we de gepubliceerde bijdrageverklaring als de regels daarin voor minstens evenveel auteurs rollen vinden als de tags vermelden. Anders gebruiken we de tags. De regels lezen ook rollenlijsten bij afzonderlijke auteursnamen."
-
-msgid "censusHowModel"
-msgstr "Het model Ettin-68M leest de overige verklaringen, ook bij formuleringen als ‘ontwierp het onderzoek’."
-
 msgid "censusHowCode"
 msgstr "Methode en code van de census"
 

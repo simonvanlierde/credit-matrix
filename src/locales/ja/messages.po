@@ -1657,12 +1657,6 @@ msgstr "グラフのデータをダウンロード（JSON）"
 msgid "censusHowTitle"
 msgstr "センサスが貢献声明を読み取る仕組み"
 
-msgid "censusHowRules"
-msgstr "タグ付きの論文では、掲載された貢献声明からルールで役割を読み取れた著者の数を、タグで役割を示した著者の数と比べます。同数以上なら声明を使い、それより少なければタグを使います。著者ごとの役割一覧もルールで読み取ります。"
-
-msgid "censusHowModel"
-msgstr "それ以外の貢献声明は Ettin-68M モデルで読み取ります。「研究を設計した」といった自由記述も対象です。"
-
 msgid "censusHowCode"
 msgstr "センサスの調査方法とコード"
 

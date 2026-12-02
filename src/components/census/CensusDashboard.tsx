@@ -399,8 +399,6 @@ export function CensusDashboard({ data }: { data: CensusData }) {
           <h3 id="census-how" className="font-headline text-xl font-semibold text-on-surface">
             {t("censusHowTitle")}
           </h3>
-          <p className="max-w-[80ch] text-pretty">{t("censusHowRules")}</p>
-          <p className="max-w-[80ch] text-pretty">{t("censusHowModel")}</p>
           <aside
             aria-labelledby="census-accuracy"
             className="flex max-w-[80ch] gap-3 rounded-lg border border-outline bg-surface-container-low p-4 text-sm"

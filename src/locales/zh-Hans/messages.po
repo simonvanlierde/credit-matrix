@@ -1657,12 +1657,6 @@ msgstr "下载图表数据（JSON）"
 msgid "censusHowTitle"
 msgstr "普查如何读取贡献声明"
 
-msgid "censusHowRules"
-msgstr "论文带有角色标签时，我们先用规则读取发表的贡献声明。如果读出角色的作者人数不少于标签标明的人数，就采用声明的结果，否则采用标签。每位作者名下的角色列表也由规则读取。"
-
-msgid "censusHowModel"
-msgstr "其他贡献声明由 Ettin-68M 模型读取，包括“设计了研究”这样的表述。"
-
 msgid "censusHowCode"
 msgstr "普查方法与代码"
 

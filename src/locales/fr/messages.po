@@ -1657,12 +1657,6 @@ msgstr "Télécharger les données des graphiques (JSON)"
 msgid "censusHowTitle"
 msgstr "Comment le recensement lit les déclarations"
 
-msgid "censusHowRules"
-msgstr "Pour les articles balisés, nous utilisons la déclaration publiée si les règles y trouvent des rôles pour au moins autant d’auteurs que les balises. Sinon, nous utilisons les balises. Les règles lisent aussi les listes de rôles associées à chaque nom."
-
-msgid "censusHowModel"
-msgstr "Le modèle Ettin-68M lit les autres déclarations, y compris les formulations comme « a conçu l’étude »."
-
 msgid "censusHowCode"
 msgstr "Méthodes et code du recensement"
 

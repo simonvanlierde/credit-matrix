@@ -47,15 +47,10 @@ Or use the same logic elsewhere:
 - the [Typst package](integrations/typst/README.md), to print the statement, a role table and the
   heatmap in a Typst document, from inline roles or the app's JSON export
 
-## CRediT census
-
-[Explore the census](https://credit.duinlab.nl/census) to see how Europe PMC papers report roles
-by year, field, publisher and author position. The [census docs](census/README.md) explain what
-these counts cover, how to rerun the analysis and what the dataset contains.
-
 ## Docs
 
-[Guides for each writing tool](https://credit.duinlab.nl/docs) · [Architecture](docs/architecture.md) ·
+[Guides for each writing tool](https://credit.duinlab.nl/docs) ·
+[Census methods and data](census/README.md) · [Architecture](docs/architecture.md) ·
 [CLI reference](docs/cli.md) · [Interfaces](docs/interface.md) · [Deploying](docs/deploy.md) ·
 [Accessibility statement](docs/accessibility.md) · [JATS conformance suite](conformance/README.md) ·
 [Design decisions](docs/adr/) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

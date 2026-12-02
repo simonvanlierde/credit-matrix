@@ -1657,12 +1657,6 @@ msgstr "Diagrammdaten herunterladen (JSON)"
 msgid "censusHowTitle"
 msgstr "Wie der Zensus Erklärungen liest"
 
-msgid "censusHowRules"
-msgstr "Bei Artikeln mit Rollen-Tags verwenden wir die veröffentlichte Beitragserklärung, wenn die Regeln darin für mindestens ebenso viele Personen Rollen finden wie die Tags. Andernfalls verwenden wir die Tags. Die Regeln lesen auch Rollenlisten neben den einzelnen Namen."
-
-msgid "censusHowModel"
-msgstr "Das Modell Ettin-68M liest die übrigen Erklärungen, auch bei Formulierungen wie „hat die Studie konzipiert“."
-
 msgid "censusHowCode"
 msgstr "Methoden und Code des Zensus"
 

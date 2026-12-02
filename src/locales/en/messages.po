@@ -1657,12 +1657,6 @@ msgstr "Download chart data (JSON)"
 msgid "censusHowTitle"
 msgstr "How the census reads statements"
 
-msgid "censusHowRules"
-msgstr "For tagged articles, we use the printed statement if the rules find roles for at least as many authors as the tags do. Otherwise we use the tags. Rules also read role lists beside each author."
-
-msgid "censusHowModel"
-msgstr "The Ettin-68M model reads other statements, including wording like “designed the study”."
-
 msgid "censusHowCode"
 msgstr "Census methods and code"
 

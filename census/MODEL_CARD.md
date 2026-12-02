@@ -218,10 +218,6 @@ No article in the evaluation sets below is in the training data.
 
 Every setting is in `run.json` beside the weights (`onepass.Config`).
 
-**Energy.** Not metered. At about 0.5 kW, the 555 s of this run are about 0.08 kWh (0.02 kg CO2e
-at 0.27 kg per kWh), on top of the 0.23 kWh of the run it started from. Choosing the recipe took
-three one-pass runs of similar size.
-
 ## Evaluation
 
 All scores count (author, role) pairs pooled over articles, against definition-B gold in the
@@ -294,11 +290,6 @@ statements an earlier labelling marked as having no CRediT roles.
 | int8 ONNX (not shipped) | 0.922 | 0.418 | 0.972 | 0.747 |
 | previous per-author model, PyTorch | 0.930 | 0.506 | 0.976 | 0.808 |
 | rule parser | 0.069 | | 0.903 | |
-
-Paired against the per-author model on gold500b (2,000 bootstrap resamples), CRediT exact changes
-by -0.011 (95% interval -0.038 to +0.015) for seed 1 and -0.008 (-0.034 to +0.019) for seed 2, and
-CRediT F1 by -0.004 and -0.001. Against the per-author int8 copy the app loaded, seed 2's w8 copy
-changes CRediT exact by +0.004 (-0.019 to +0.031) and narrative exact by +0.029 (-0.017 to +0.071).
 
 ### int8 against w8
 
