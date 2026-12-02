@@ -8,7 +8,7 @@ import { toCsv } from "../export/csv";
 import { toJson } from "../export/json";
 import { toTenzing } from "../export/tenzing";
 import { toJats4rXml } from "../export/xml";
-import { detectFormat, importAny } from "../import";
+import { completeNameParts, detectFormat, importAny } from "../import";
 import { createAuthor } from "../parse-authors";
 
 const people = [
@@ -195,6 +195,58 @@ it.each(partialNames)("completes one supplied name part from the full name: $id"
     givenName: [a?.firstName, a?.middleName].filter(Boolean).join(" ") || null,
     familyName: a?.surname || null,
   }).toEqual(expected);
+});
+
+it.each([
+  ["a blank given name", "Ada Lovelace", "  ", undefined, { given: "  ", family: undefined }],
+  [
+    "a given name only partly at the start",
+    "Ada Lovelace",
+    "Ada Mary",
+    undefined,
+    { given: "Ada Mary", family: undefined },
+  ],
+  [
+    "the whole name as the given name",
+    "Ada Lovelace",
+    "Ada Lovelace",
+    undefined,
+    { given: "Ada Lovelace", family: undefined },
+  ],
+  [
+    "a two-word family name at the end",
+    "Fernando de Castro",
+    undefined,
+    "de Castro",
+    { given: "Fernando", family: "de Castro" },
+  ],
+  [
+    "a family name only partly at the end",
+    "Fernando de Castro",
+    undefined,
+    "da Castro",
+    { given: undefined, family: "da Castro" },
+  ],
+  ["a family name at the end and the start", "Ada Ada", undefined, "Ada", { given: "Ada", family: "Ada" }],
+  [
+    "an NFD part against an NFC name",
+    "\u00c9milie Ch",
+    "E\u0301milie",
+    undefined,
+    { given: "E\u0301milie", family: "Ch" },
+  ],
+  ["spaces around and between words", "  Ada   Lovelace ", " Ada ", undefined, { given: " Ada ", family: "Lovelace" }],
+])("completes the missing name part: %s", (_case, name, given, family, expected) => {
+  expect(completeNameParts(name, given, family)).toEqual(expected);
+});
+
+it("reads a CodeMeta name part only when it is a string", async () => {
+  const [a] = (
+    await importAny(
+      codemetaOf({ author: [{ type: "Person", name: "Ada Lovelace", givenName: "Ada", familyName: 42 }] }),
+    )
+  ).authors;
+  expect([a?.firstName, a?.surname]).toEqual(["Ada", "Lovelace"]);
 });
 
 it("accepts exactly the size cap and refuses one byte more, for the file and for converted metadata", async () => {

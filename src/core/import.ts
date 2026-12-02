@@ -217,7 +217,7 @@ function readPeople(
     const organization = (person["@type"] ?? person.type) === "Organization";
     const orcid = typeof id === "string" && isValidOrcid(id) ? normalizeOrcid(id) : undefined;
     const parts = completeNameParts(
-      typeof person.name === "string" ? person.name : "",
+      name,
       typeof person.givenName === "string" ? person.givenName : undefined,
       typeof person.familyName === "string" ? person.familyName : undefined,
     );
@@ -246,15 +246,17 @@ function readPeople(
  * after a leading given name, or those before a trailing family name, else after a leading one.
  * Anything else, such as "吳" in "吳健雄", stays unsplit. The shared `codemeta_partial` cases hold the contract.
  */
-function completeNameParts(name: string, given?: string, family?: string): { given?: string; family?: string } {
-  if ((given === undefined) === (family === undefined)) return { given, family };
-  const words = (text: string) => text.normalize("NFC").trim().split(/\s+/).filter(Boolean);
+export function completeNameParts(name: string, given?: string, family?: string): { given?: string; family?: string } {
+  const part = given ?? family;
+  if (part === undefined || (given !== undefined && family !== undefined)) return { given, family };
+  const words = (text: string) => Array.from(text.normalize("NFC").matchAll(/\S+/g), ([word]) => word);
+  const known = words(part);
+  if (known.length === 0) return { given, family };
   const all = words(name);
-  const part = words(given ?? family ?? "");
-  const startsWith = part.length > 0 && part.every((word, i) => all[i] === word);
-  const endsWith = part.length > 0 && part.every((word, i) => all[all.length - part.length + i] === word);
+  const at = (start: number) => known.every((word, i) => all[start + i] === word);
   const rest = (from: number, to?: number) => all.slice(from, to).join(" ") || undefined;
-  if (given !== undefined) return { given, family: startsWith ? rest(part.length) : undefined };
-  if (endsWith) return { given: rest(0, all.length - part.length), family };
-  return { given: startsWith ? rest(part.length) : undefined, family };
+  const end = all.length - known.length;
+  if (given !== undefined) return { given, family: at(0) ? rest(known.length) : undefined };
+  if (at(end)) return { given: rest(0, end), family };
+  return { given: at(0) ? rest(known.length) : undefined, family };
 }
