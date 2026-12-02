@@ -22,9 +22,12 @@ commit-msg:
 
 pre-push:
     commands:
+        # Serial on purpose: the package build rewrites src/core/dist while vitest reads it.
+        # Pushes that change only docs/ or LICENSE skip it; READMEs stay in, since tests read them.
         verify:
+            glob: "*"
+            exclude: ["docs/**", "LICENSE"]
             run: pnpm verify
-            root: .
         census:
             # "census/**/*.ext" would skip files directly in census/ (uv.lock, pyproject.toml).
             glob: "census/{**/*.py,*.toml,*.lock}"
