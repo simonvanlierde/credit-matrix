@@ -383,18 +383,36 @@ jobs:
       # in the rest merge with CI fully green.
       #
       # Workers are left at Playwright's default (half the runner's cores).
-      # Against a production build the suite runs 62s serially and 46s on two
-      # workers, and the one test that failed under load was an unscoped
-      # locator, not a shared-state problem: `retries: 2` covers the rest.
-      # Retries also hide flakes, so watch the report's "flaky" lines: a test
-      # that starts passing only on retry is a bare locator racing the
-      # announce() duplicate (see e2e/happy-path.spec.ts's onScreen helper),
-      # not noise to ignore.
+      # `retries: 2` covers load-induced failures but also hides flakes, so the
+      # step after the run emits a warning annotation per test that passed only
+      # on retry: that is a bare locator racing the announce() duplicate (see
+      # e2e/happy-path.spec.ts's onScreen helper), not noise to ignore.
       - name: Run Playwright suite
         env:
           CI: true
           BROWSER: ${{ matrix.browser }}
         run: pnpm exec playwright test --project="$BROWSER"
+
+      - name: Annotate flaky tests
+        if: always()
+        # The Playwright image has no jq, so this walks the JSON report with node.
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = "test-results/results.json";
+            if (!fs.existsSync(path)) process.exit(0);
+            const walk = (node) => {
+              for (const spec of node.specs ?? []) {
+                for (const test of spec.tests ?? []) {
+                  if (test.status === "flaky") {
+                    console.log(`::warning file=e2e/${spec.file}::Flaky on ${test.projectName}: ${spec.title} passed only on retry`);
+                  }
+                }
+              }
+              for (const suite of node.suites ?? []) walk(suite);
+            };
+            walk(JSON.parse(fs.readFileSync(path, "utf8")));
+          ' || true
 
       # trace: "on-first-retry" is already set, so failures produce traces;
       # without this step they were thrown away and every red run had to be
