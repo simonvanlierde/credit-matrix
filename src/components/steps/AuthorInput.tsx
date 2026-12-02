@@ -46,7 +46,7 @@ import { useTranslations } from "@/lib/translations";
 import { useClaimLock } from "@/lib/use-claim-lock";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useSettled } from "@/lib/use-settled";
-import { type Ask, useContributionStore } from "@/store/contribution-store";
+import { type Ask, useContributionStore, useHoverStore } from "@/store/contribution-store";
 import { GroupFields } from "./GroupFields";
 import { OrcidLine, useOrcidLine } from "./OrcidLine";
 import { detectOrcid } from "./orcid";
@@ -446,7 +446,7 @@ function useAuthorLink(authorId: string | undefined) {
   const setStatementLink = useContributionStore((s) => s.setStatementLink);
   const link = () => authorId && setStatementLink({ contributorId: authorId, from: "author" });
   const clear = () => {
-    if (useContributionStore.getState().statementLink?.from === "author") setStatementLink(null);
+    if (useHoverStore.getState().statementLink?.from === "author") setStatementLink(null);
   };
   return {
     onPointerEnter: (event: React.PointerEvent) => event.pointerType === "mouse" && link(),
@@ -461,7 +461,7 @@ function useAuthorLink(authorId: string | undefined) {
  * and the trigger for the same person menu. Named by the person; Radix adds the popup state.
  */
 function RailChip({ author }: { author: Contributor }) {
-  const linked = useContributionStore((s) => s.statementLink?.contributorId === author.id);
+  const linked = useHoverStore((s) => s.statementLink?.contributorId === author.id);
   const linkHandlers = useAuthorLink(author.id);
   return (
     <PersonMenu
@@ -521,7 +521,7 @@ const AuthorRow = memo(function AuthorRowInner({
   const rowLocked = locked && !isClaimed;
   const isSelf = useContributionStore((s) => author !== undefined && s.selfId === author.id);
   // True while this person is hovered anywhere else (grid cell, statement name or phrase).
-  const linked = useContributionStore((s) => author !== undefined && s.statementLink?.contributorId === author.id);
+  const linked = useHoverStore((s) => author !== undefined && s.statementLink?.contributorId === author.id);
   const linkHandlers = useAuthorLink(author?.id);
   // Down once their answer is in, up again on a re-ask.
   const asked = useContributionStore(

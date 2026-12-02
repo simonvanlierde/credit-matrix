@@ -5,7 +5,7 @@ import { docFiles } from "@/docs/pages";
 import { english } from "@/lib/test-messages";
 import { IntlProvider } from "@/lib/translations";
 import { messages as en } from "@/locales/en/messages";
-import { useContributionStore } from "@/store/contribution-store";
+import { useContributionStore, useHoverStore } from "@/store/contribution-store";
 import { useGuide } from "@/store/guide-store";
 import { StatementOutput } from "./StatementOutput";
 
@@ -33,6 +33,7 @@ const renderStatement = () =>
 
 beforeEach(() => {
   useContributionStore.setState(initial, true);
+  useHoverStore.setState({ reviewHighlight: null, statementLink: null });
   useGuide.setState({ copied: false, dismissed: false });
 });
 
@@ -77,12 +78,12 @@ it("points the phrase under the pointer at its cell", () => {
   const phrase = container.querySelector(`[data-author="${grace.id}"][data-role="Software"]`);
   if (!phrase) throw new Error("expected Grace's Software phrase");
   fireEvent.pointerOver(phrase);
-  expect(store().statementLink).toEqual({ contributorId: grace.id, role: "Software", from: "phrase" });
+  expect(useHoverStore.getState().statementLink).toEqual({ contributorId: grace.id, role: "Software", from: "phrase" });
   expect(container.querySelector("[data-linked]")?.textContent).toBe("Software");
   const paragraph = phrase.closest("p");
   if (!paragraph) throw new Error("expected the statement");
   fireEvent.pointerLeave(paragraph);
-  expect(store().statementLink).toBeNull();
+  expect(useHoverStore.getState().statementLink).toBeNull();
 });
 
 it("keeps a phrase's text node in place as its mark comes and goes, so a selection being dragged holds", () => {
@@ -112,7 +113,7 @@ it("links a contributor's name in the statement to their sidebar row and column"
   const name = container.querySelector(`[data-author="${grace.id}"]:not([data-role])`);
   if (!name) throw new Error("expected Grace's name span");
   fireEvent.pointerOver(name);
-  expect(store().statementLink).toEqual({ contributorId: grace.id, from: "name" });
+  expect(useHoverStore.getState().statementLink).toEqual({ contributorId: grace.id, from: "name" });
   expect(name.hasAttribute("data-linked")).toBe(true);
   // Her phrases take the mark too.
   expect(
@@ -121,7 +122,7 @@ it("links a contributor's name in the statement to their sidebar row and column"
   const paragraph = name.closest("p");
   if (!paragraph) throw new Error("expected the statement");
   fireEvent.pointerLeave(paragraph);
-  expect(store().statementLink).toBeNull();
+  expect(useHoverStore.getState().statementLink).toBeNull();
 });
 
 it("marks a role's phrase for everyone, and no names, while its label in the grid is hovered", () => {
@@ -140,7 +141,7 @@ it("leaves no mark behind after a tap on a phrase, which never sends a leave", (
   const phrase = container.querySelector("[data-author][data-role]");
   if (!phrase) throw new Error("expected a phrase");
   fireEvent.pointerOver(phrase, { pointerType: "touch" });
-  expect(store().statementLink).toBeNull();
+  expect(useHoverStore.getState().statementLink).toBeNull();
 });
 
 it("marks the getting-started copy step once the statement is copied", async () => {

@@ -20,7 +20,12 @@ import { useDark } from "@/lib/use-dark";
 import { useHeatmapSettings } from "@/lib/use-heatmap-settings";
 import { useSettled } from "@/lib/use-settled";
 import { download } from "@/lib/utils";
-import { DEFAULT_STATEMENT_OPTIONS, useAskSummary, useContributionStore } from "@/store/contribution-store";
+import {
+  DEFAULT_STATEMENT_OPTIONS,
+  useAskSummary,
+  useContributionStore,
+  useHoverStore,
+} from "@/store/contribution-store";
 import { useGuide } from "@/store/guide-store";
 import { EXPORT_BUTTON, ICON_TOOL_BUTTON } from "./grid-shared";
 import { HeatmapExports } from "./HeatmapExports";
@@ -51,7 +56,7 @@ export function StatementOutput() {
   const yesNo = useContributionStore((s) => s.inputMode === "toggle");
   const heatmapSettings = useHeatmapSettings(!yesNo);
   const openReview = useContributionStore((s) => s.openReview);
-  const statementLink = useContributionStore((s) => s.statementLink);
+  const statementLink = useHoverStore((s) => s.statementLink);
   const setStatementLink = useContributionStore((s) => s.setStatementLink);
   // The linked phrase takes its contributor's hue, matching their cell.
   const contributorHue = useContributorHue(statementLink?.contributorId);
@@ -133,7 +138,7 @@ export function StatementOutput() {
 
   // Only the statement's own mark: a cell may have taken over before this leave event lands.
   function clearPhraseLink() {
-    const from = useContributionStore.getState().statementLink?.from;
+    const from = useHoverStore.getState().statementLink?.from;
     if (from === "phrase" || from === "name" || from === "role") setStatementLink(null);
   }
 

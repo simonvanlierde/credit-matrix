@@ -6,7 +6,7 @@ import { announce } from "@/lib/announce";
 import { english } from "@/lib/test-messages";
 import { IntlProvider } from "@/lib/translations";
 import { messages as en } from "@/locales/en/messages";
-import { useContributionStore } from "@/store/contribution-store";
+import { useContributionStore, useHoverStore } from "@/store/contribution-store";
 import { AuthorList } from "./AuthorInput";
 
 vi.mock("@/lib/announce", () => ({ announce: vi.fn() }));
@@ -452,9 +452,9 @@ describe("collapsed rail", () => {
     const chip = screen.getByRole("button", { name: "Katherine Johnson" });
 
     fireEvent.pointerEnter(chip, { pointerType: "mouse" });
-    expect(useContributionStore.getState().statementLink).toEqual({ contributorId: katherine.id, from: "author" });
+    expect(useHoverStore.getState().statementLink).toEqual({ contributorId: katherine.id, from: "author" });
     fireEvent.pointerLeave(chip, { pointerType: "mouse" });
-    expect(useContributionStore.getState().statementLink).toBeNull();
+    expect(useHoverStore.getState().statementLink).toBeNull();
 
     // A link from the grid or statement marks the chip too.
     act(() => useContributionStore.getState().setStatementLink({ contributorId: katherine.id, from: "cell" }));
