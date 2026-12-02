@@ -223,15 +223,15 @@ dataset to `data/export/<snapshot>/`:
   source licence and style. The text names authors as the source does.
 - `meta.json`: dataset and file-schema versions, export date, code commit and hashes, whether the
   run was complete, counts, licences per file, and the pins from `meta`.
-- `README.md`: a column table for each file, the licences, and how to ask for an ORCID's removal.
+- `README.md`: a column table for each file, the licences, and how to ask for an ORCID's or a name's removal.
 
-Bare ORCIDs are personal data under the GDPR; they are published for research on contribution
-practices. Export refuses a database with unfinished units or no fields unless told it is partial,
+Bare ORCIDs and the author names in statement text are personal data under the GDPR; they are published for
+research on contribution practices. Export refuses a database with unfinished units or no fields unless told it is partial,
 and replaces the previous export only once the new one is written.
 
 `census release` writes the same export as a [sourceledger](https://github.com/simonvanlierde/sourceledger)
 release folder (`data/release/<snapshot>`): the export's files under `data/`, with `datapackage.json`
-and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256, and the size and sha256 of
+(with a title, description, homepage and the licences the files carry) and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256, and the size and sha256 of
 the `census trim` copy when the release read one) and
 `attribution.md`. The bulk files stay in `--cache`, either `data/bulk` or its `census trim` copies in
 `data/bulk-trim`. SourceLedger records the byte count and SHA-256 hash of each file it read in

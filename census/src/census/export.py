@@ -49,8 +49,9 @@ The role tables (articles, assignments) hold no author names; PMCID and DOI lead
 source. statements.parquet holds the statement text of CC BY and CC0 articles, adapted as described
 under its heading, and names authors as the source does.
 
-Bare ORCIDs are personal data under the GDPR. They are published from public scholarly metadata for
-research on contribution practices. To have an ORCID removed, open an issue at
+Bare ORCIDs, and the author names that statement text carries, are personal data under the GDPR. They are
+published from public scholarly metadata for research on contribution practices. To have an ORCID or a name
+removed, open an issue at
 https://github.com/simonvanlierde/credit-matrix/issues.
 
 ## articles.parquet (CC0-1.0)
