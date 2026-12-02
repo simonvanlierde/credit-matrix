@@ -216,7 +216,12 @@ function readPeople(
     const id = person["@id"] ?? person.id;
     const organization = (person["@type"] ?? person.type) === "Organization";
     const orcid = typeof id === "string" && isValidOrcid(id) ? normalizeOrcid(id) : undefined;
-    const given = typeof person.givenName === "string" ? person.givenName.trim().split(/\s+/) : [];
+    const parts = completeNameParts(
+      typeof person.name === "string" ? person.name : "",
+      typeof person.givenName === "string" ? person.givenName : undefined,
+      typeof person.familyName === "string" ? person.familyName : undefined,
+    );
+    const given = parts.given?.trim().split(/\s+/) ?? [];
     if (organization) {
       const ror = typeof id === "string" ? normalizeRor(id) : "";
       const alias = typeof person.alternateName === "string" ? person.alternateName.trim() : "";
@@ -229,13 +234,27 @@ function readPeople(
     return tryCreateAuthor(name, {
       contributorType,
       ...(orcid ? { orcid } : {}),
-      ...(typeof person.givenName === "string" || typeof person.familyName === "string"
-        ? {
-            firstName: given[0] ?? "",
-            middleName: given.slice(1).join(" "),
-            surname: typeof person.familyName === "string" ? person.familyName : "",
-          }
+      ...(parts.given !== undefined || parts.family !== undefined
+        ? { firstName: given[0] ?? "", middleName: given.slice(1).join(" "), surname: parts.family ?? "" }
         : {}),
     }).filter(keep);
   });
+}
+
+/**
+ * Fills the missing one of `given` and `family` from `name` by whole words (NFC, case kept): the words
+ * after a leading given name, or those before a trailing family name, else after a leading one.
+ * Anything else, such as "吳" in "吳健雄", stays unsplit. The shared `codemeta_partial` cases hold the contract.
+ */
+function completeNameParts(name: string, given?: string, family?: string): { given?: string; family?: string } {
+  if ((given === undefined) === (family === undefined)) return { given, family };
+  const words = (text: string) => text.normalize("NFC").trim().split(/\s+/).filter(Boolean);
+  const all = words(name);
+  const part = words(given ?? family ?? "");
+  const startsWith = part.length > 0 && part.every((word, i) => all[i] === word);
+  const endsWith = part.length > 0 && part.every((word, i) => all[all.length - part.length + i] === word);
+  const rest = (from: number, to?: number) => all.slice(from, to).join(" ") || undefined;
+  if (given !== undefined) return { given, family: startsWith ? rest(part.length) : undefined };
+  if (endsWith) return { given: rest(0, all.length - part.length), family };
+  return { given: startsWith ? rest(part.length) : undefined, family };
 }

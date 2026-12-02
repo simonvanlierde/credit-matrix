@@ -182,6 +182,21 @@ it("keeps structured name parts, and only for people", async () => {
   expect(person?.orcid).toBe("0000-0002-1825-0097");
 });
 
+const partialNames: {
+  id: string;
+  input: object;
+  expected: { name: string; givenName: string | null; familyName: string | null };
+}[] = JSON.parse(readFileSync("conformance/names/people.json", "utf8")).codemeta_partial;
+
+it.each(partialNames)("completes one supplied name part from the full name: $id", async ({ input, expected }) => {
+  const [a] = (await importAny(codemetaOf({ author: [input] }))).authors;
+  expect({
+    name: a?.name,
+    givenName: [a?.firstName, a?.middleName].filter(Boolean).join(" ") || null,
+    familyName: a?.surname || null,
+  }).toEqual(expected);
+});
+
 it("accepts exactly the size cap and refuses one byte more, for the file and for converted metadata", async () => {
   const pad = (n: number) => `${codemeta}${" ".repeat(n - new TextEncoder().encode(codemeta).length)}`;
   expect((await importAny(pad(MAX_IMPORT_BYTES))).authors).toHaveLength(2);
