@@ -188,26 +188,7 @@ export function CensusDashboard({ data }: { data: CensusData }) {
             </p>
           )}
           <p className="max-w-[80ch] text-on-surface-variant">{t("censusLead", { articles: count(data.articles) })}</p>
-          <aside
-            aria-labelledby="census-accuracy"
-            className="flex max-w-[80ch] gap-3 rounded-lg border border-outline bg-surface-container-low p-4 text-sm"
-          >
-            <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-            <div className="space-y-1">
-              <p id="census-accuracy" className="font-semibold text-on-surface">
-                {t("censusAccuracyTitle")}
-              </p>
-              <p className="text-pretty text-on-surface-variant">
-                {t("censusAccuracy", {
-                  reader: CHECKED.run,
-                  articles: count(CHECKED.articles),
-                  worded: score(CHECKED.worded),
-                  narrative: score(CHECKED.narrative),
-                })}
-              </p>
-              {!data.complete && <p className="font-semibold text-on-surface">{t("censusIncomplete")}</p>}
-            </div>
-          </aside>
+          {!data.complete && <p className="font-semibold text-on-surface">{t("censusIncomplete")}</p>}
         </header>
 
         <Section title={t("censusAdoptionTitle")} caption={t("censusAdoptionCaption", { year: partialYear ?? "" })}>
@@ -418,8 +399,25 @@ export function CensusDashboard({ data }: { data: CensusData }) {
           <h3 id="census-how" className="font-headline text-xl font-semibold text-on-surface">
             {t("censusHowTitle")}
           </h3>
-          <p className="max-w-[80ch] text-pretty">{t("censusHowRules")}</p>
-          <p className="max-w-[80ch] text-pretty">{t("censusHowModel")}</p>
+          <aside
+            aria-labelledby="census-accuracy"
+            className="flex max-w-[80ch] gap-3 rounded-lg border border-outline bg-surface-container-low p-4 text-sm"
+          >
+            <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="space-y-1">
+              <p id="census-accuracy" className="font-semibold text-on-surface">
+                {t("censusAccuracyTitle")}
+              </p>
+              <p className="text-pretty text-on-surface-variant">
+                {t("censusAccuracy", {
+                  reader: CHECKED.run,
+                  articles: count(CHECKED.articles),
+                  worded: score(CHECKED.worded),
+                  narrative: score(CHECKED.narrative),
+                })}
+              </p>
+            </div>
+          </aside>
           <p className="flex flex-wrap gap-x-5 gap-y-1">
             <ExternalLink href={SOURCE} className="gap-1 text-primary hover:underline">
               {t("censusHowCode")}

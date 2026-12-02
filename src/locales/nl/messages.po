@@ -1070,7 +1070,7 @@ msgid "tabNorms"
 msgstr "Publicatiepraktijk"
 
 msgid "normsIntro"
-msgstr "Hoe vaak gepubliceerde artikelen in een vakgebied elke rol toekennen, per auteurspositie. Dit is context, geen advies: wat elders gebruikelijk is, zegt niets over wat uw coauteurs deden."
+msgstr "Bekijk hoe vaak auteurs in uw vakgebied elke rol krijgen. Deze cijfers geven geen advies over de rollen binnen uw team."
 
 msgid "normsField"
 msgstr "Uw vakgebied"
@@ -1079,7 +1079,7 @@ msgid "normsFieldPlaceholder"
 msgstr "Kies een vakgebied"
 
 msgid "normsEmpty"
-msgstr "Kies uw vakgebied om de aandelen te zien. De app weet niet in welk vakgebied uw artikel valt, en niets hier verandert uw raster."
+msgstr "Kies een vakgebied om de cijfers te bekijken. Uw concept blijft hetzelfde."
 
 msgid "normsFieldGone"
 msgstr "Uw opgeslagen vakgebied, <name>{field}</name>, heeft geen gegevens in deze momentopname. Kies een vakgebied om de aandelen te zien."
@@ -1427,7 +1427,7 @@ msgid "errStatementNoRoles"
 msgstr "Er kon geen CRediT-rol aan de bijdragers in dit concept worden gekoppeld. Controleer of de verklaring hen noemt zoals het concept doet, met naam of initialen."
 
 msgid "censusAboutLink"
-msgstr "CRediT-census: hoe artikelen CRediT gebruiken"
+msgstr "Bekijk de CRediT-census"
 
 msgid "censusBack"
 msgstr "Terug naar CRediT Matrix"
@@ -1436,52 +1436,52 @@ msgid "censusTitle"
 msgstr "CRediT-census"
 
 msgid "censusHeadline"
-msgstr "In {year} vond de telling expliciet CRediT-gebruik in {share} van de open-accessonderzoeksartikelen in Europe PMC."
+msgstr "In {year} gebruikte {share} van de vrij toegankelijke onderzoeksartikelen in de census expliciet CRediT."
 
 msgid "censusLead"
-msgstr "De telling leest auteursrollen uit de tags en bijdrageverklaringen van {articles} open-accessartikelen in Europe PMC."
+msgstr "We zochten naar auteursrollen in {articles} vrij toegankelijke artikelen in Europe PMC. De grafieken gaan over onderzoeksartikelen, waaronder preprints, vooral uit de biomedische wetenschappen."
 
 msgid "censusAccuracyTitle"
-msgstr "Overeenkomst van de encoder op apart gehouden verklaringen"
+msgstr "Hoe goed leest het model bijdrageverklaringen?"
 
 msgid "censusAccuracy"
-msgstr "Bij {articles} apart gehouden verklaringen haalde {reader} tegenover referentielabels van taalmodellen een F1 van {worded} voor CRediT-termen en {narrative} voor proza."
+msgstr "In een aparte test met {articles} verklaringen behaalde {reader} voor het koppelen van rollen aan auteurs een F1-score van {worded} bij CRediT-termen en {narrative} bij lopende tekst. Taalmodellen leverden de referentielabels, zonder menselijke annotatie."
 
 msgid "censusIncomplete"
-msgstr "Deze momentopname is onvolledig: sommige bronbestanden zijn niet gelezen, of tijdschriften hebben nog geen vakgebied."
+msgstr "Deze momentopname is onvolledig. Er ontbreken bronbestanden of gegevens over het vakgebied van tijdschriften."
 
 msgid "censusAdoptionTitle"
-msgstr "CRediT-gebruik en rollen uit tekst door de jaren heen"
+msgstr "CRediT-gebruik per jaar"
 
 msgid "censusAdoptionCaption"
-msgstr "Aandeel onderzoeksartikelen per jaar. Expliciet gebruik omvat roltags en CRediT-termen die de regels aan een auteur koppelen. Rollen uit proza telt artikelen waar de encoder rollen vindt in tekst zonder kenmerkende CRediT-termen. Het stippelstuk geeft het onvolledige jaar {year} aan."
+msgstr "Aandelen van alle onderzoeksartikelen per jaar. Roltags en CRediT-termen die aan auteurs zijn gekoppeld, tellen als expliciet gebruik. De grafiek voor lopende tekst telt artikelen waarin het model rollen vond zonder kenmerkende CRediT-termen. De stippellijn geeft aan dat de cijfers voor {year} onvolledig zijn."
 
 msgid "censusExplicit"
 msgstr "Expliciet CRediT-gebruik"
 
 msgid "censusNarrative"
-msgstr "Rollen uit proza"
+msgstr "Rollen uit lopende tekst"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Deze momentopname bevat geen volledige telling van rollen uit proza."
+msgstr "Voor verklaringen in lopende tekst is de telling in deze momentopname onvolledig."
 
 msgid "censusCompareTitle"
-msgstr "OpenAlex naast de census"
+msgstr "Overlap met OpenAlex"
 
 msgid "censusCompareCaption"
-msgstr "Aandeel van alle onderzoeksartikelen met CRediT-rollen, per publicatiejaar. De tweede lijn telt artikelen met rollen in beide bronnen en hetzelfde aantal auteurs. We hebben {queried} van de {eligible} geschikte artikelen in OpenAlex opgezocht. Geschikte artikelen hebben rollen in de census en een opvraagbare DOI. OpenAlex-gegevens (CC0), opgehaald vanaf {date}."
+msgstr "Beide lijnen geven een aandeel van alle onderzoeksartikelen uit dat jaar. Een artikel telt voor de overlap als beide bronnen rollen vermelden en hetzelfde aantal auteurs tellen. De rollen kunnen verschillen. Van de {eligible} artikelen met rollen in de census en een DOI waarmee we OpenAlex konden doorzoeken, zochten we er {queried} op. De OpenAlex-gegevens vallen onder CC0. De eerste zoekopdracht dateert van {date}."
 
 msgid "censusSeriesCensus"
-msgstr "Census"
+msgstr "Artikelen met rollen in de census"
 
 msgid "censusSeriesOpenAlex"
-msgstr "Rollen vastgelegd in de census en in OpenAlex"
+msgstr "Artikelen met rollen in beide bronnen"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Rollen per auteur"
 
 msgid "censusRolesPerAuthorCaption"
-msgstr "Gemiddeld aantal rollen van een auteur die er minstens één heeft, per publicatiejaar."
+msgstr "Gemiddelde per publicatiejaar. Alleen auteurs met minstens één rol tellen mee."
 
 msgid "censusShowTable"
 msgstr "Als tabel tonen"
@@ -1508,25 +1508,25 @@ msgid "censusShare"
 msgstr "Aandeel"
 
 msgid "censusStylesTitle"
-msgstr "Hoe rollen zijn opgemaakt"
+msgstr "Hoe artikelen CRediT-rollen vermelden"
 
 msgid "censusStylesCaption"
-msgstr "Aandeel onderzoeksartikelen per jaar, naar waar hun rollen uit zijn gelezen. Elk artikel telt één keer, onder de eerste van de vier hieronder die het gebruikt. Verklaringen in lopende tekst hebben geen rolopmaak en staan er niet in, al leest het model er wel rollen uit. Alle vier gebruiken dezelfde schaal. {year} wordt nog gepubliceerd, dus dat stuk is gestippeld."
+msgstr "Aandelen van alle onderzoeksartikelen. Elk artikel telt mee bij de eerste vorm hieronder die het gebruikt. De grafieken hebben dezelfde schaal. Lopende tekst zonder kenmerkende CRediT-termen valt buiten deze grafieken. De cijfers voor {year} zijn onvolledig."
 
 msgid "censusStyleJats4r"
 msgstr "JATS4R-roltags"
 
 msgid "censusStyleJats4rNote"
-msgstr "De rollen van elke auteur getagd met het CRediT-vocabulaire, zoals JATS4R aanbeveelt, de groep die aanbevelingen doet voor het taggen van tijdschriftartikelen"
+msgstr "Tags met CRediT-termen volgens de aanbevelingen van JATS4R"
 
 msgid "censusStylePlosUri"
 msgstr "Rol-URL-tags"
 
 msgid "censusStylePlosUriNote"
-msgstr "De rollen van elke auteur getagd met een CRediT-webadres, zoals PLOS doet"
+msgstr "Tags met CRediT-webadressen, zoals in de tijdschriften van PLOS"
 
 msgid "censusStyleStatement"
-msgstr "Bijdrageverklaring"
+msgstr "Verklaring met CRediT-termen"
 
 msgid "censusStyleStatementNote"
 msgstr "Eén alinea die auteurs bij initialen of naam noemt"
@@ -1541,7 +1541,7 @@ msgid "censusFieldsTitle"
 msgstr "Per vakgebied"
 
 msgid "censusFieldsCaption"
-msgstr "Aandeel onderzoeksartikelen uit {year} met CRediT-rollen, naar het vakgebied van het tijdschrift in OpenAlex, een open index van wetenschappelijk werk. Vakgebieden gelden per tijdschrift, niet per artikel. Europe PMC is van opzet biomedisch, dus andere vakgebieden zijn dun vertegenwoordigd. Vakgebieden met minder dan 1.000 artikelen zijn weggelaten."
+msgstr "Aandeel onderzoeksartikelen uit {year} met rollen, per vakgebied van het tijdschrift in OpenAlex. Alleen vakgebieden met minstens 1.000 artikelen zijn opgenomen."
 
 msgid "censusFieldAgriculturalAndBiologicalSciences"
 msgstr "Landbouw- en biowetenschappen"
@@ -1601,7 +1601,7 @@ msgid "censusPublishersTitle"
 msgstr "Per uitgever"
 
 msgid "censusPublishersCaption"
-msgstr "Aandeel onderzoeksartikelen uit {year} met CRediT-rollen, binnen de open-access-collectie van Europe PMC, voor de {count} uitgevers met daar de meeste onderzoeksartikelen dat jaar, met de namen zoals die in de artikelen staan."
+msgstr "Aandeel onderzoeksartikelen uit {year} met rollen, voor de {count} uitgevers met de meeste onderzoeksartikelen in dat jaar. De uitgeversnamen komen uit de artikelen."
 
 msgid "censusOfArticles"
 msgstr "van {count, plural, one {# artikel} other {# artikelen}}"
@@ -1610,7 +1610,7 @@ msgid "censusRolesTitle"
 msgstr "Rollen naar plaats in de auteurslijst"
 
 msgid "censusRolesCaption"
-msgstr "Aandeel van de auteurs met ten minste één rol dat elke rol heeft, in artikelen met rollen en drie of meer auteurs."
+msgstr "Per rol het aandeel auteurs dat die rol heeft, over alle jaren samen. Alleen auteurs met minstens één rol tellen mee, in onderzoeksartikelen met rollen en minstens drie auteurs."
 
 msgid "censusRole"
 msgstr "Rol"
@@ -1631,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "Over deze gegevens"
 
 msgid "censusMethod"
-msgstr "De cijfers tellen onderzoeksartikelen, inclusief preprints. Groepen met minder dan 1.000 artikelen blijven buiten beschouwing. De reeks begint in het eerste jaar met 1.000 artikelen met expliciet CRediT-gebruik."
+msgstr "De reeks begint in het eerste jaar waarin minstens 1.000 artikelen expliciet CRediT gebruikten. Alleen jaren met minstens 1.000 onderzoeksartikelen zijn opgenomen."
 
 msgid "censusSnapshot"
 msgstr "Momentopname"
@@ -1652,22 +1652,16 @@ msgid "censusOpenAlex"
 msgstr "OpenAlex-bronnen"
 
 msgid "censusDownload"
-msgstr "De tellingen downloaden (JSON)"
+msgstr "Grafiekgegevens downloaden (JSON)"
 
 msgid "censusHowTitle"
 msgstr "Hoe de census verklaringen leest"
 
-msgid "censusHowRules"
-msgstr "Bij een artikel met roltags geeft de huidige lezer voorrang aan de gepubliceerde verklaring als de regels daarin minstens evenveel auteurs met rollen vinden als in de tags. Ook leest hij rollenlijsten in vrije tekst naast auteursnamen."
-
-msgid "censusHowModel"
-msgstr "De aangepaste Ettin-68M-encoder leest de overige verklaringen in vrije tekst, zoals ‘ontwierp het onderzoek’. De versies hieronder geven aan welke parser en encoder voor deze aantallen zijn gebruikt."
-
 msgid "censusHowCode"
-msgstr "De code van de census"
+msgstr "Methode en code van de census"
 
 msgid "censusHowModelCard"
-msgstr "De modelkaart"
+msgstr "Modelkaart en evaluatie"
 
 msgid "doiRolesImported"
 msgstr "CRediT-rollen geïmporteerd. Controleer deze toewijzingen voordat u ze toepast; het record bevat geen bijdrageniveaus."

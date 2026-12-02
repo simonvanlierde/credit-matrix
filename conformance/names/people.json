@@ -425,6 +425,64 @@
       }
     },
     {
+      "display": "J.R.R. Tolkien",
+      "csl": {
+        "given": "J. R. R.",
+        "family": "Tolkien"
+      }
+    },
+    {
+      "display": "M.S. Curie",
+      "csl": {
+        "given": "M. S.",
+        "family": "Curie"
+      }
+    },
+    {
+      "display": "Curie, M.S.",
+      "csl": {
+        "given": "M. S.",
+        "family": "Curie"
+      }
+    },
+    {
+      "display": "Sartre, J.-P.",
+      "csl": {
+        "given": "J.-P.",
+        "family": "Sartre"
+      }
+    },
+    {
+      "display": "JS Smith",
+      "csl": {
+        "given": "JS",
+        "family": "Smith"
+      }
+    },
+    {
+      "display": "Smith, JS",
+      "csl": {
+        "given": "JS",
+        "family": "Smith"
+      }
+    },
+    {
+      "display": "Smith JS",
+      "csl": {
+        "given": "JS",
+        "family": "Smith"
+      },
+      "ambiguous": true
+    },
+    {
+      "display": "J.S.Smith",
+      "csl": {
+        "given": "J. S.",
+        "family": "Smith"
+      },
+      "ambiguous": true
+    },
+    {
       "display": "Santiago Ramón y Cajal",
       "csl": {
         "given": "Santiago",

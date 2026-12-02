@@ -49,7 +49,7 @@ Arabic for Arabic) in serif figures. Korean and monochrome emoji have one face, 
 face loads only when a figure needs it, so a Latin figure loads none of them.
 
 HarfBuzz lays out the complex scripts. PDF orders right-to-left text with the Unicode bidi
-algorithm, left to right as the base, as SVG viewers do. Each shaped PDF run carries its text, so
+algorithm, left to right as the base, as SVG viewers do. Each shaped PDF run stores its text, so
 copying gives the letters in reading order. Poppler-based viewers read right-to-left runs backwards;
 MuPDF and Acrobat do not.
 
@@ -128,7 +128,7 @@ those keep their Noto faces, since only HarfBuzz shapes them. The built-in faces
 family lacks, such as Han in Credit Figure SC. They are the serif faces for a family that classes
 itself as serif (its OS/2 `sFamilyClass`, else its PANOSE serif style), otherwise the sans faces.
 `--font-fallback sans|serif` (`fontFallback`) overrides that choice. The SVG `@font-face` and the
-PDF font carry the family's own name.
+PDF font use the family's own name.
 
 A font's license decides whether you may share a document that embeds it. When its OS/2 embedding
 permission is restricted (preview-and-print only, or bitmap only), the export warns and embeds it

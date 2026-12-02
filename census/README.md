@@ -1,35 +1,40 @@
 # CRediT census
 
-How published papers use CRediT roles, read from open-access JATS XML (the article format of PubMed
-Central and Europe PMC). It feeds the field norms and the "paste a statement" import in CRediT
-Matrix, and a public dataset of per-author role facts.
+The CRediT census counts how articles report who did what. It reads author roles from
+[Europe PMC’s open-access articles](https://europepmc.org/) using article tags, contribution
+statements and a model that maps prose such as “designed the study” to CRediT roles.
+Europe PMC primarily covers biomedicine. The counts describe what articles report and what the
+census can extract, not what each author actually did.
 
-A Python project, separate from the web app. You need [uv](https://docs.astral.sh/uv/) 0.13 or
-newer (it fetches Python 3.14 itself) and outbound HTTPS. The examples run from `census/`. From the
-repo root, write `uv run --project census census <command>`: data and snapshots are always read from
-and written to `census/`.
+- [Explore the charts](https://credit.duinlab.nl/census) or
+  [download the counts (JSON)](https://credit.duinlab.nl/data/census.json).
+- [See what the Parquet dataset contains](#tables), [how roles are read](#who-reads-the-roles) or
+  [how the model was evaluated](MODEL_CARD.md#evaluation).
 
-The order of use is the one `uv run census --help` prints: `run` or `bulk`, then `fields`, then
-`report`, `export`, `aggregate`, `norms`, `label` or `score`.
+The Python pipeline also supplies the field figures in CRediT Matrix’s Published practice tab.
+The app uses the same model to read pasted statements.
 
 ## Run it on a sample
 
+Install [uv](https://docs.astral.sh/uv/) 0.13 or newer. It fetches Python 3.14 if needed. These
+commands need outbound HTTPS. `run` downloads about 70 MB of inventory and article files.
+`fields` also reads journal data from OpenAlex. Run from the repo root:
+
 ```sh
-cd census
-uv run census run       # read the pinned sample from the PMC bucket into data/sample-2026-10.duckdb
-uv run census fields    # add a research field per journal, from OpenAlex
-uv run census report    # markup styles, adoption per year, roles by author position, fields
+cd census &&
+uv run census run &&
+uv run census fields --snapshot sample-2026-10 &&
+uv run census report --snapshot sample-2026-10
 ```
 
-The sample is 720 articles; the first `run` downloads the bucket inventory (about 50 MB) and the
-articles (about 20 MB, kept gzipped in `data/xml-cache/`), in under two minutes. A correct run
-ends with `inventory 2026-10-12T01-00Z: 80 contrib_text, 49 jats4r, 375 none, 84 plos_uri, 132
-statement_text`; the counts change when the parser does.
+The first command prints the style counts for the 720-article sample. The current parser reports
+`80 contrib_text, 49 jats4r, 370 none, 84 plos_uri, 137 statement_text` for inventory
+`2026-10-12T01-00Z`.
 
-`run` and `snapshot` default to `--snapshot sample-2026-10`. Every other command defaults to
-`--snapshot oa-2026-10`, so add `--snapshot sample-2026-10` to run `fields`, `report` or `export` on
-the sample. All of them take `--db <path>` (default `data/<snapshot>.duckdb`).
-`uv run census <command> --help` lists the rest.
+`run` and `snapshot` default to `sample-2026-10`. Other commands default to `oa-2026-10`, so
+pass `--snapshot sample-2026-10` to export or analyse the sample. `--db <path>` overrides the
+default database at `data/<snapshot>.duckdb`. To run a command from the repo root, use
+`uv run --project census census <command>`. Data and snapshots stay under `census/`.
 
 ### Every open-access article
 
@@ -77,8 +82,9 @@ parser never matched. A parser that reads more of the body needs the originals, 
   stratified by publisher and year from Europe PMC's search, and never overwrites one that exists.
 - **The inventory:** `run` reads each article's newest version as of one daily inventory of the
   [PMC Open Access Subset on AWS](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/). The date is pinned
-  in `snapshots/<name>.inventory` and in the database; `--inventory latest` reads a newer one into
-  a new database.
+  in `snapshots/<name>.inventory` and in the database. A pinned snapshot refuses any other date, so
+  `--inventory latest` works only for a snapshot without that file, read into a new database (or
+  with `--fresh`). Its first run that does not stop writes the file.
 - **The parser:** the database records a hash of the parsing code (`roles.py`, `statement.py`,
   `jats.py` and `rows.py`, without comments and docstrings, so rewording them keeps the database
   valid) and a schema version derived from the table definitions. A run refuses a
@@ -153,13 +159,11 @@ falls back to the rules and a narrative statement has no roles. `census_articles
 and the roles per author agree. The `articles.n_authors_with_roles` column and `assignments` keep the
 first reading (tags or rules), which the tag agreement scores and the label scoring measure.
 
-Tagged articles read the printed statement because the tags and the statement often disagree, and
-readers see the statement. Among tagged articles whose statement the parser read, the two differ in
-62% of `jats4r` articles (75% at MDPI, 15% at Frontiers) and 18% of `plos_uri` ones. A language
-model compared both readings with the printed text on samples of these disagreements, shown as
-unlabelled sides A and B: an earlier sample of 29, almost all MDPI, where A was always the tags (not
-the 20 MDPI disagreements under Validation), and two of 30 drawn with seed 20261202, where the side
-was random (sheets, key and verdicts in `data/labels/printed-reader/`):
+Tags and printed statements can disagree. Among tagged articles the rules could read, they differ
+in 62% of `jats4r` articles (75% at MDPI, 15% at Frontiers) and 18% of `plos_uri` articles.
+A language model compared both readings against the printed statements. The first sample was
+mostly MDPI, with tags always shown as side A. In the two samples of 30 (seed `20261202`),
+we randomised the sides. The sheets, key and verdicts are in `data/labels/printed-reader/`.
 
 | Sample | Tags right | Parser right | Parser, else tags when it finds fewer authors |
 | --- | --- | --- | --- |
@@ -167,12 +171,11 @@ was random (sheets, key and verdicts in `data/labels/printed-reader/`):
 | `jats4r`, other publishers (30) | 17 | 10 | 23 |
 | `plos_uri` (30, 23 of them Frontiers) | 19 | 9 | 26 |
 
-The parser's errors are almost all omissions. In the two samples of 30, where it found fewer
-authors than the tags it was wrong in 33 of 34 articles. The tags' errors include roles on authors
-the statement never names, validation tagged as visualization, and authors with the same surname
-swapped. No publisher's sample
-differed clearly enough for its own rule; at Oxford University Press (9 judged) the tags and the
-chosen reading were right about equally often.
+In the two samples of 30, the parser was wrong in 33 of the 34 articles where it found roles
+for fewer authors than the tags. Tags also made mistakes: extra authors, validation marked as
+visualization and people with the same surname swapped. The samples did not support separate
+rules by publisher. At Oxford University Press (9 articles), tags and the chosen reading scored
+about the same.
 
 ## Tables
 
@@ -222,15 +225,16 @@ dataset to `data/export/<snapshot>/`:
   source licence and style. The text names authors as the source does.
 - `meta.json`: dataset and file-schema versions, export date, code commit and hashes, whether the
   run was complete, counts, licences per file, and the pins from `meta`.
-- `README.md`: a column table for each file, the licences, and how to ask for an ORCID's removal.
+- `README.md`: a column table for each file, the licences, and how to ask for an ORCID's or a name's removal.
 
-Bare ORCIDs are personal data under the GDPR; they are published for research on contribution
-practices. Export refuses a database with unfinished units or no fields unless told it is partial,
+Bare ORCIDs and the author names in statement text are personal data under the GDPR; they are published for
+research on contribution practices. Export refuses a database with unfinished units or no fields unless told it is partial,
 and replaces the previous export only once the new one is written.
 
 `census release` writes the same export as a [sourceledger](https://github.com/simonvanlierde/sourceledger)
 release folder (`data/release/<snapshot>`): the export's files under `data/`, with `datapackage.json`
-and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256) and
+(with a title, description, homepage and the licences the files carry) and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256, and the size and sha256 of
+the `census trim` copy when the release read one) and
 `attribution.md`. The bulk files stay in `--cache`, either `data/bulk` or its `census trim` copies in
 `data/bulk-trim`. SourceLedger records the byte count and SHA-256 hash of each file it read in
 `datapackage.json` and writes only the export files to the release. Keep the cache stable until the
@@ -259,14 +263,16 @@ For a year where the encoder read all captured statements without distinctive CR
 has not been applied or any of that year's captured prose has yet to be read. CRediT-worded statements with no rule match can still
 contribute to `with_roles` through the encoder. Older JSON contains the explicit style counts, so the
 dashboard can reconstruct explicit use. The narrative count requires the statements and encoder
-results. The file also has roles per author, styles per year, fields and the 20 largest publishers
-in the last full year, and the share of authors with roles holding each role by byline place. The file compares sources only when the OpenAlex cache
+results. The file includes roles per author and reporting styles by year, plus counts by field and for the
+20 largest publishers in the latest full year. It also compares roles by author position across
+all years. The file compares sources only when the OpenAlex cache
 holds a response for every research article in the displayed years that has census roles and a
 queryable DOI. Both lines use all research articles as the denominator. The second counts articles
 with roles in both sources and matching author counts. Use `--openalex-cache` to read a different
-local cache. Groups under 1,000 articles are left out, and the years start
-at the first with 1,000 articles with explicit CRediT use. The last full year is the one before the newest year
-with 1,000 articles. It is CC0, holds no names and no article rows, and records the snapshot,
+local cache. Years and fields with fewer than 1,000 research articles are left out. The series
+starts at the first qualifying year with at least 1,000 explicit-use articles. The focus year is
+the year before the latest with at least 1,000 research articles. The CC0 file contains no names
+or article rows. It records the snapshot,
 dataset version, code commit, parser hash, encoder run and OpenAlex sources date. Like `export`,
 it refuses an incomplete database unless given `--partial`.
 
@@ -301,20 +307,18 @@ sample so the app can report its scope.
 
 ## Measuring accuracy
 
-`census report` includes the rule parser's agreement with publisher tags (`paired_scores`). To
-measure accuracy, hand labels:
+`census report` compares the rule parser with publisher tags (`paired_scores`). To measure
+accuracy, score against labelled articles instead:
 
 ```sh
-uv run census label --per-style 50   # blind sample to data/labels/<snapshot>.csv
-# fill the gold column, e.g. "1: conceptualization, software; 2: writing - review & editing; all: validation"
-uv run census score data/labels/sample-2026-10.csv
+uv run census label --snapshot sample-2026-10 --per-style 50
+# Fill the gold column, e.g. "1: conceptualization, software; 2: writing - review & editing; all: validation".
+uv run census score --snapshot sample-2026-10 data/labels/sample-2026-10.csv
 ```
 
-`label` samples articles whose roles were read from free text and leaves the parser's output out of
-the file, so a label is not anchored to its guess. It also leaves out the style (the parser's verdict
-on the text) and shuffles the rows. `score` prints precision, recall and F1 over
-(author, role) pairs, and the share of articles exactly right with a 95% interval, per style. It
-takes the style from the database, not the CSV.
+`label` samples articles with free-text roles, shuffles the rows and hides the parser's roles and
+style labels. `score` looks up styles in the database. For each style it prints pair-level
+precision, recall and F1, plus the share of exact matches with a 95% interval.
 
 OpenAlex publishes per-author CRediT roles (CC0). To score them beside the census:
 
@@ -344,9 +348,9 @@ count and the cache SHA-256. A label run checks the author count against its lab
 `--all` refreshes the set of rows eligible for export from one cache. The comparison table keeps
 rows from earlier label runs for `score`.
 
-Given definition-B gold files (JSON Lines of `pmcid` and `label`, see Checked labels), `score` prints
-pair precision, recall and F1 for OpenAlex, the rule parser (`assignments`) and the census as
-published (`census_roles`), on all articles and on those where OpenAlex has roles, each set and
+Given definition-B gold files (JSON Lines of `pmcid` and `label`), `score` prints pair precision,
+recall and F1 for OpenAlex, the rule parser (`assignments`) and the published census (`census_roles`).
+It scores all articles and the subset where OpenAlex has roles, each set and
 pooled. Each system's F1 minus OpenAlex's comes with a 95% interval from 1,000 paired resamples of
 the articles. `--predictions` adds a model's file; for a set not in the database (`ood200b`) it and OpenAlex are
 the only systems, and the other sets keep theirs. Pooled with such a set, the pooled table has only
@@ -385,9 +389,9 @@ When the check was drawn, the census read the role tags for `jats4r` and `plos_u
 and 0.90 (F1 0.922 and 0.990), 0.79 weighted. In 8 of the 20 `jats4r` articles the publisher's
 tags disagree with the printed statement, which is what the labels follow, so the census missed
 there and the rules did not. OpenAlex reads the same tags and has the same misses. On the 20 MDPI
-disagreements under Validation, a language model judged the tags wrong in 18. Reading the printed
-text and keeping the tags where the parser finds fewer authors gets `plos_uri` one article more
-than either source alone.
+disagreements in the [earlier validation](validation-history.md#validation), a language model
+judged the tags wrong in 18. For `plos_uri`, reading the printed text and falling back to tags
+when the parser finds fewer authors gets one more article right than using either source alone.
 
 With the encoder applied to `oa-2026-10.duckdb` now (`ettin-68m-onepass-b8-s2`), `statement_text`
 scores 0.80 and `none` 0.70, so the weighted exact is 0.845. That is the figure
@@ -416,87 +420,10 @@ Most of the 16 wording misses come from rules the labeller set for this check. O
 first author getting original draft when a statement names "Writing, Review, and Editing". A
 stricter reading would score the census higher.
 
-## Validation
+<a id="validation"></a>
+<a id="checked-labels"></a>
 
-The tag agreement scores cover only publishers with 1,000 or more tagged articles that also print a
-statement (MDPI, Frontiers, OUP, SAGE, The Royal Society, AAAS and Pensoft). `census label --set`
-(seed 20261013) writes the hand-label set for the rest. `--sizes 700 150 150` draws a larger set
-with that many `statement_text`, `contrib_text` and `none` rows; the default is 100, 30 and 30.
-`--exclude <csv>...` leaves out articles earlier label files hold, so a second set with another
-seed adds new ones; its weights then stand for the articles left:
-
-- `data/labels/oa-2026-10-set.csv`, 160 articles for the labeller: `pmcid`, `overlap`, `authors`,
-  `text` and `gold`, shuffled, blind like the `label` sample. Each article's stratum and weight are
-  in `data/labels/oa-2026-10-set-key.csv`, which the labeller does not open: a stratum or weight
-  would give away the style. Within each style, publishers get rows by the square root of their
-  article count; publishers under 0.5% of a style share an "(other)" stratum.
-  - 100 `statement_text` articles (about 707,000 in the pool). Springer Nature gets 27 rows over
-    its BMC (11), Nature Publishing Group (11) and Springer (5) strata; Elsevier and articles with
-    no publisher get 12 each, "(other)" 11, Wiley 10 and Wolters Kluwer 7, then 2 to 4 each for
-    RSC, ACS, ASBMB, BMJ, KeAi, Taylor & Francis and the Company of Biologists.
-  - 30 `contrib_text` articles (about 22,400 in the pool, two thirds of them eLife). eLife gets 7
-    rows; 13 of the other 23 go to Brazilian society journals, one each.
-  - 30 `none` articles from every publisher: a contributions text was found but no CRediT roles
-    were read from it. A gold label other than `none` is a missed statement. Only 255,341 of the
-    6.1 million `none` articles keep such a text; misses in the other 5.9 million are not measured.
-  - A key file's `weight` is a stratum's article count over its rows. Square-root allocation draws
-    small publishers more often than their size, so `score` counts each row by its weight; the
-    article counts it prints are unweighted. `score` reads `<labels>-key.csv` beside the labels, or
-    the file given with `--key`; without one, every row weighs 1 under the database's publisher.
-  - 25 rows marked `overlap` for a second labeller. Copy the blank file before anyone labels it;
-    the second labeller fills only the overlap rows of the copy, and
-    `census score <first.csv> --second <copy.csv>` prints their agreement on those rows.
-- `data/labels/oa-2026-10-set-disagreements.csv`: 20 MDPI articles where the parser and the tags
-  disagree, with both shown, drawn with their own seed so the label set can change without changing
-  them. Fill `wrong` with `tag`, `parser`, `both` or `neither`, and `notes`; `census score` on that
-  file counts the answers. The tags were often the wrong ones, so tag agreement is not the parser's
-  accuracy.
-
-Two language-model runs labelled the set, and a third settled where they differed
-(`oa-2026-10-set-opus-adj-defb.csv`; `oa-2026-10-set.csv` is the blank sheet, which scores as empty
-tables). The rule parser on those labels
-(`census score data/labels/oa-2026-10-set-opus-adj-defb.csv --key data/labels/oa-2026-10-set-key.csv`):
-
-| Style | Articles | Precision | Recall | F1 | Exact (95% interval) |
-| --- | --- | --- | --- | --- | --- |
-| `statement_text` | 100 | 0.971 | 0.898 | 0.933 | 0.652 (0.547 to 0.745) |
-| `contrib_text` | 30 | 0.998 | 0.995 | 0.997 | 0.938 (0.699 to 0.990) |
-| `none` | 30 | - | 0.0 | 0.0 | 0.868 (0.686 to 0.952) |
-
-For `none`, exact is the share of articles the labels also give no roles; the recall of 0.0 means the
-parser found none of the roles in the rest. These are pooled, weighted figures per style. `score` also prints a table per style and publisher,
-but with 1 to 12 rows per stratum it is for spotting failure patterns, not for accuracy per
-publisher. A third table goes per style and role, counting for each role only the articles where it
-was predicted or labelled. It shows which roles the parser or a model gets wrong: on `oa-2026-10`,
-visualization and writing – review & editing. On the 25 overlap rows the two labelling runs agree
-at F1 0.993, with 22 of 25 articles exactly the same (`--second`, run B against run A). On the 20
-MDPI disagreements, a language model judged the tag wrong in 18 and both wrong in 2
-(`oa-2026-10-set-disagreements-opus.csv`); it found the parser alone wrong in none.
-
-### Checked labels
-
-`gold500b` is 500 articles from `set2000`. Three runs of a large language model labelled them under definition B, with an
-adjudication where they differed: 261 are `credit` (statements that mostly use CRediT role names)
-and 239 `narrative`. To check the labels, 40 rows were drawn (20 per stratum, seed 20261117). An
-agent read all 40 and passed 36 as clearly right. A person ruled on the other 4, all `narrative`
-and all wrong as labelled by a few pairs each. So `credit` is 20 of 20 exact and `narrative` 16 of
-20.
-
-Pair-level scores, general view (any wording that names a role). The rule parser is the one the
-census ran (parser hash `0246f5bf4117`, before the parser fixes in #357 and #358, which change about
-1% of statements). The encoder is `ettin-68m-mixnarr7k`, seed 1:
-
-| Label | Parser P | Parser R | Parser F1 | Encoder P | Encoder R | Encoder F1 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `credit` | 0.988 | 0.832 | 0.903 | 0.953 | 0.984 | 0.968 |
-| `narrative` | 0.866 | 0.036 | 0.069 | 0.879 | 0.958 | 0.917 |
-| `credit`, strict view (CRediT terms only) | 0.964 | 0.934 | 0.949 | 0.836 | 0.993 | 0.908 |
-
-Over five encoder seeds, `narrative` F1 is 0.917 to 0.923 and `credit` 0.968 to 0.972.
-
-On statements that use CRediT wording, the parser is precise but misses about a sixth of the pairs,
-so the census role counts are low by about that much. It reads no roles from prose. The census page
-quotes the 261, 0.832 and 0.988 above.
+[Earlier validation and label checks](validation-history.md)
 
 ## Training a statement parser
 

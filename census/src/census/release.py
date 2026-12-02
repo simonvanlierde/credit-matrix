@@ -116,8 +116,6 @@ def _release(
     }
     if missing := sorted(exported - listed):
         raise ValueError(f"articles come from {', '.join(missing)}, which has no finished unit with a sha256")
-    with (stage / INPUTS).open("w", newline="") as fh:
-        csv.writer(fh, lineterminator="\n").writerows([("unit", "bytes", "sha256"), *units])
     inputs = [_input(unit, name) for (unit, _, _) in units]
     generic = {**inputs[0], "url": BASE, "name": "Europe PMC open-access bulk files, listed in inputs.csv"}
     outputs = [_output(key, name) for key in OUTPUTS]
@@ -131,7 +129,7 @@ def _release(
     )
     raw, log = work / "data" / "raw", work / "data" / "fetches.jsonl"
     trimmed = trim.manifest(cache)
-    external = {}
+    external, inventory = {}, []
     for source, (unit, size, digest) in zip(inputs, units, strict=True):
         path = cache / unit
         if not path.is_file():
@@ -146,8 +144,14 @@ def _release(
         # SourceLedger hashes the file again and refuses other bytes. A trimmed copy is recorded as is: the
         # release names no restricted file's hash outside inputs.csv.
         source["sha256"] = on_disk
+        copy = (path.stat().st_size, on_disk) if on_disk != digest else ("", "")
+        inventory.append((unit, size, digest, *copy))
         sl.record(source, path, copy=False, raw=raw, log=log)
         external[source["id"]] = path
+    # The trimmed columns name the copy the release read, empty when it read the original.
+    with (stage / INPUTS).open("w", newline="") as fh:
+        header = ("unit", "bytes", "sha256", "trimmed_bytes", "trimmed_sha256")
+        csv.writer(fh, lineterminator="\n").writerows([header, *inventory])
     if counts["openalex_assignments"]:
         if not openalex_cache.is_file():
             raise ValueError(
@@ -165,8 +169,34 @@ def _release(
         sl.record(source, path, raw=raw, log=log)
     processed = build / "processed"
     sl.build(outputs, raw=raw, processed=processed, name=name)
+    _describe(processed / "datapackage.json", name)
     sl.release(inputs + outputs, out, raw=raw, log=log, processed=processed, name=name, external_inputs=external)
     return counts
+
+
+def _describe(path: Path, snapshot: str) -> None:
+    """Add the package-level Data Package fields; sourceledger writes only name and resources."""
+    package = json.loads(path.read_text(encoding="utf-8"))
+    licences = {}
+    for _, licence, terms in OUTPUTS.values():
+        licences.setdefault(licence, {"name": licence, "title": terms})
+    cc0 = licences.get("CC0-1.0")
+    if cc0:
+        cc0["path"] = "https://creativecommons.org/publicdomain/zero/1.0/"
+    other = licences.get(export.STATEMENT_LICENSE)
+    if other:
+        other["path"] = f"{REPO}/blob/main/census/README.md#statement-licences"
+    package |= {
+        "title": f"CRediT census {snapshot}",
+        "description": (
+            "CRediT contributor roles per author in open-access Europe PMC articles, read from their JATS XML,"
+            " with statement text from CC BY and CC0 articles only. Bare ORCIDs and author names are personal"
+            " data; see data/readme.md for the purpose and how to ask for removal."
+        ),
+        "homepage": f"{REPO}/tree/main/census",
+        "licenses": list(licences.values()),
+    }
+    path.write_text(json.dumps(package, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def _input_id(unit: str) -> str:

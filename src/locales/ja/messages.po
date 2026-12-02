@@ -1070,7 +1070,7 @@ msgid "tabNorms"
 msgstr "出版論文の傾向"
 
 msgid "normsIntro"
-msgstr "ある分野の出版論文で、各役割が著者の順番ごとにどれくらい付けられているかを示します。これは参考情報であり、助言ではありません。他の論文での一般的な傾向は、共著者が実際に何をしたかとは関係ありません。"
+msgstr "自分の分野で、どのくらいの著者に各役割が記載されているかを確認できます。この数値からチームの役割を提案することはありません。"
 
 msgid "normsField"
 msgstr "あなたの分野"
@@ -1079,7 +1079,7 @@ msgid "normsFieldPlaceholder"
 msgstr "分野を選択"
 
 msgid "normsEmpty"
-msgstr "分野を選ぶと割合が表示されます。アプリは論文の分野を知らず、ここでの操作がグリッドを変えることはありません。"
+msgstr "分野を選ぶと、その分野の数値が表示されます。下書きの内容は変わりません。"
 
 msgid "normsFieldGone"
 msgstr "保存した分野「<name>{field}</name>」は、このスナップショットにデータがありません。分野を選ぶと割合が表示されます。"
@@ -1427,7 +1427,7 @@ msgid "errStatementNoRoles"
 msgstr "この下書きの貢献者に CRediT の役割を一つも対応づけられませんでした。声明が下書きと同じ名前かイニシャルで記載しているか確認してください。"
 
 msgid "censusAboutLink"
-msgstr "CRediT センサス：論文における CRediT の使われ方"
+msgstr "CRediT センサスを見る"
 
 msgid "censusBack"
 msgstr "CRediT Matrix に戻る"
@@ -1436,52 +1436,52 @@ msgid "censusTitle"
 msgstr "CRediT センサス"
 
 msgid "censusHeadline"
-msgstr "{year}年に Europe PMC のオープンアクセス研究論文のうち、CRediT の明示的な使用を確認できたのは {share} でした。"
+msgstr "{year} 年の調査対象となったオープンアクセスの研究論文のうち、{share} が CRediT を明示的に使っていました。"
 
 msgid "censusLead"
-msgstr "Europe PMC のオープンアクセス論文 {articles} 件を対象に、タグと貢献記述から著者の役割を読み取ります。"
+msgstr "Europe PMC のオープンアクセス論文 {articles} 件を調べ、著者の役割に関する記載を探しました。グラフの対象はプレプリントを含む研究論文で、多くは生物医学分野のものです。"
 
 msgid "censusAccuracyTitle"
-msgstr "評価用の貢献記述でのエンコーダーの一致度"
+msgstr "モデルは著者の貢献をどの程度正確に読み取れるか"
 
 msgid "censusAccuracy"
-msgstr "評価用の貢献記述 {articles} 件で、{reader} が抽出した著者と役割の組について言語モデルによる参照ラベルとの一致度を測定しました。F1 は CRediT 用語で {worded}、散文で {narrative} でした。"
+msgstr "独立したテスト用の貢献記述 {articles} 件で、{reader} が著者と役割の組み合わせをどの程度読み取れるかを調べました。F1 スコアは CRediT 用語を使う記述で {worded}、自由記述で {narrative} でした。参照ラベルはすべて言語モデルが付けました。"
 
 msgid "censusIncomplete"
-msgstr "このスナップショットは不完全です。一部のソースファイルが読み込まれていないか、分野が未設定のジャーナルがあります。"
+msgstr "このデータは不完全です。一部の元ファイルや、学術誌の分野情報が欠けています。"
 
 msgid "censusAdoptionTitle"
-msgstr "CRediT の使用と記述から抽出した役割の推移"
+msgstr "年別の CRediT 使用率"
 
 msgid "censusAdoptionCaption"
-msgstr "年ごとの研究論文に占める割合です。明示的な使用には役割タグと、規則で著者に結び付けた CRediT 用語が含まれます。散文からの抽出では、CRediT 特有の用語を使わない記述からエンコーダーが役割を見つけた論文を数えます。破線は集計途中の {year} 年を示します。"
+msgstr "各年の研究論文に占める割合です。役割タグや CRediT 用語で著者の役割を示した論文を、明示的な使用として数えます。自由記述のグラフでは、CRediT 特有の用語がなくてもモデルが役割を読み取れた論文を数えます。破線は {year} 年の集計が途中であることを示します。"
 
 msgid "censusExplicit"
 msgstr "CRediT の明示的な使用"
 
 msgid "censusNarrative"
-msgstr "散文から抽出した役割"
+msgstr "自由記述から読み取った役割"
 
 msgid "censusNarrativeUnavailable"
-msgstr "このスナップショットには散文から抽出した役割の完全な集計がありません。"
+msgstr "このデータでは、自由記述の集計はまだ完了していません。"
 
 msgid "censusCompareTitle"
-msgstr "センサスと OpenAlex の比較"
+msgstr "OpenAlex との重複"
 
 msgid "censusCompareCaption"
-msgstr "CRediT の役割が記載された論文が全研究論文に占める割合を、出版年別に示します。2 本目の線は、両方の情報源に役割があり、著者数が一致する論文を数えます。対象の {eligible} 件のうち {queried} 件を OpenAlex で照会しました。対象は、センサスに役割の記録があり、照会可能な DOI を持つ論文です。OpenAlex のデータ（CC0）は {date} 以降に取得しました。"
+msgstr "どちらの線も、その年の研究論文全体に占める割合を示します。両方に役割の記録があり、著者数が一致すれば、役割の内容が異なっていても重複として数えます。センサスに役割の記録があり、DOI で照会できる論文 {eligible} 件のうち、{queried} 件を OpenAlex で調べました。OpenAlex のデータは CC0 です。最初の照会日は {date} です。"
 
 msgid "censusSeriesCensus"
-msgstr "センサス"
+msgstr "センサスに役割の記録がある論文"
 
 msgid "censusSeriesOpenAlex"
-msgstr "センサスと OpenAlex の両方に記録された役割"
+msgstr "両方に役割の記録がある論文"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "著者あたりの役割数"
 
 msgid "censusRolesPerAuthorCaption"
-msgstr "役割を持つ著者 1 人あたりの平均役割数（出版年別）。"
+msgstr "出版年別に、役割が一つ以上記録された著者だけを対象に平均を求めました。"
 
 msgid "censusShowTable"
 msgstr "表で表示"
@@ -1508,25 +1508,25 @@ msgid "censusShare"
 msgstr "割合"
 
 msgid "censusStylesTitle"
-msgstr "役割の記載形式"
+msgstr "論文での CRediT の役割の示し方"
 
 msgid "censusStylesCaption"
-msgstr "年ごとの研究論文の割合を、役割を読み取った箇所別に示します。各論文は、下の 4 つのうち最初に当てはまるもので 1 回だけ数えます。叙述的な声明には役割のマークアップがないため、ここには表示しません（モデルはそこからも役割を読み取ります）。4 つとも同じ目盛りです。{year} 年はまだ出版が続いているため、その区間は破線です。"
+msgstr "研究論文に占める割合です。各論文は、以下の形式のうち最初に当てはまるものに分類します。すべてのグラフで目盛りは共通です。CRediT 特有の用語を使わない自由記述は対象外です。{year} 年は集計途中です。"
 
 msgid "censusStyleJats4r"
 msgstr "JATS4R 役割タグ"
 
 msgid "censusStyleJats4rNote"
-msgstr "JATS4R（学術誌論文のタグ付け方法を推奨するグループ）の方針どおり、各著者の役割を CRediT 語彙でタグ付け"
+msgstr "JATS4R の推奨に従い、CRediT の用語で役割をタグ付け"
 
 msgid "censusStylePlosUri"
 msgstr "役割 URL タグ"
 
 msgid "censusStylePlosUriNote"
-msgstr "PLOS のように、各著者の役割を CRediT のウェブアドレスでタグ付け"
+msgstr "PLOS の学術誌で見られるように、CRediT の URL で役割をタグ付け"
 
 msgid "censusStyleStatement"
-msgstr "貢献声明"
+msgstr "CRediT 用語を使った貢献声明"
 
 msgid "censusStyleStatementNote"
 msgstr "著者をイニシャルまたは氏名で示す 1 段落"
@@ -1541,7 +1541,7 @@ msgid "censusFieldsTitle"
 msgstr "分野別"
 
 msgid "censusFieldsCaption"
-msgstr "{year} 年の研究論文のうち CRediT の役割があるものの割合（学術文献のオープンな索引である OpenAlex におけるジャーナルの分野別）。分野は論文ごとではなくジャーナルごとです。Europe PMC はもともと生物医学中心のため、他の分野は少数です。論文が 1,000 件未満の分野は除外しています。"
+msgstr "{year} 年の研究論文のうち、役割の記録がある論文の割合です。掲載誌を OpenAlex の分野別に分けて集計しました。研究論文が 1,000 件未満の分野は省いています。"
 
 msgid "censusFieldAgriculturalAndBiologicalSciences"
 msgstr "農学・生物科学"
@@ -1601,7 +1601,7 @@ msgid "censusPublishersTitle"
 msgstr "出版社別"
 
 msgid "censusPublishersCaption"
-msgstr "Europe PMC のオープンアクセス論文のうち、{year} 年の研究論文で CRediT の役割があるものの割合。その年の研究論文が最も多い {count} 社を、論文に記載された名称で示します。"
+msgstr "{year} 年の研究論文のうち、役割の記録がある論文の割合です。このデータで同年の研究論文数が多い上位 {count} 社を、論文に記載された出版社名で示します。"
 
 msgid "censusOfArticles"
 msgstr "{count, plural, other {（全 # 件）}}"
@@ -1610,7 +1610,7 @@ msgid "censusRolesTitle"
 msgstr "著者順位別の役割"
 
 msgid "censusRolesCaption"
-msgstr "役割を 1 つ以上持つ著者のうち、各役割を担う著者の割合。役割があり著者が 3 人以上の論文が対象です。"
+msgstr "全期間を通じて、役割が一つ以上記録された著者のうち、各役割を担う著者の割合を示します。対象は役割の記録があり、著者が 3 人以上の研究論文です。"
 
 msgid "censusRole"
 msgstr "役割"
@@ -1631,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "このデータについて"
 
 msgid "censusMethod"
-msgstr "プレプリントを含む研究論文を集計しています。1,000 件未満のグループは除きます。CRediT の明示的な使用が 1,000 件に達した最初の年から表示します。"
+msgstr "CRediT を明示的に使った論文が初めて 1,000 件に達した年から、研究論文が 1,000 件以上ある年を表示します。"
 
 msgid "censusSnapshot"
 msgstr "スナップショット"
@@ -1652,22 +1652,16 @@ msgid "censusOpenAlex"
 msgstr "OpenAlex ソース"
 
 msgid "censusDownload"
-msgstr "集計をダウンロード（JSON）"
+msgstr "グラフのデータをダウンロード（JSON）"
 
 msgid "censusHowTitle"
 msgstr "センサスが貢献声明を読み取る仕組み"
 
-msgid "censusHowRules"
-msgstr "タグ付き論文では、現在の読み取り方法は、規則で役割のある著者をタグと同数以上見つけた場合に掲載された貢献記述を優先します。著者ごとの自由記述の役割一覧も読み取ります。"
-
-msgid "censusHowModel"
-msgstr "調整済みのエンコーダー Ettin-68M は、「研究を設計した」などの自由記述を読み取ります。この集計に使われたパーサーとエンコーダーのバージョンを下に示します。"
-
 msgid "censusHowCode"
-msgstr "センサスのコード"
+msgstr "センサスの調査方法とコード"
 
 msgid "censusHowModelCard"
-msgstr "モデルカード"
+msgstr "モデルカードと評価結果"
 
 msgid "doiRolesImported"
 msgstr "CRediT の役割をインポートしました。適用する前にこれらの割り当てを確認してください。このレコードには貢献レベルの情報がありません。"

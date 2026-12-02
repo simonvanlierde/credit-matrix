@@ -41,17 +41,20 @@ LICENSES = {
 
 README = """# CRediT census: {name}
 
-Per-author CRediT roles read from open-access articles by the CRediT census
-(https://github.com/simonvanlierde/credit-matrix, census/). Counts, versions and provenance are in
-meta.json.
+Use these tables to study how open-access articles report author contributions. The
+[CRediT census](https://github.com/simonvanlierde/credit-matrix/tree/main/census) reads roles
+from Europe PMC article tags and contribution statements. The tables record reported or
+inferred roles, not an independent account of what each author did. Europe PMC primarily
+covers biomedicine. A missing assignment does not establish that an author had no role.
 
-The role tables (articles, assignments) hold no author names; PMCID and DOI lead to them at the
-source. statements.parquet holds the statement text of CC BY and CC0 articles, adapted as described
-under its heading, and names authors as the source does.
+Start with `articles.parquet`. Join on `pmcid` to get census roles, OpenAlex roles or
+statement text where available. `meta.json` lists row counts, versions and sources.
 
-Bare ORCIDs are personal data under the GDPR. They are published from public scholarly metadata for
-research on contribution practices. To have an ORCID removed, open an issue at
-https://github.com/simonvanlierde/credit-matrix/issues.
+The article and role tables contain no author names. `assignments.parquet` may include public
+ORCID iDs, and statement text may name authors. Both are personal data under the GDPR. We
+include them from public scholarly metadata for research on contribution practices. To request
+removal of an ORCID or name, use the
+[project issue tracker](https://github.com/simonvanlierde/credit-matrix/issues).
 
 ## articles.parquet (CC0-1.0)
 
@@ -93,17 +96,15 @@ journal matched no OpenAlex source. Fields are per journal, not per article.
 
 `reader` values:
 
-- `text`: a rule parser read the statement a tagged article (`jats4r`, `plos_uri`) prints. Where a
-  publisher's tags and its printed statement disagree, the printed text is what readers see, and in
-  blind checks the parser's reading, with the tags kept where it finds fewer authors, was right more
-  often than the tags.
+- `text`: rules read the printed statement of a tagged article (`jats4r`, `plos_uri`). The
+  rules found roles for at least as many authors as the tags.
 - `tags`: the publisher's own tags (`jats4r`, `plos_uri`), for a tagged article that prints no
   statement, or whose statement the parser read for fewer authors than the tags name.
 - `rules`: a rule parser read the per-author text (`contrib_text`).
 - `encoder`: a fine-tuned encoder read a free-text statement (`statement_text`, and `none` with a
-  statement), per `meta.json` under `provenance.encoder`. It reads narrative statements ("designed the
-  study") as well as CRediT-worded ones; on 200 articles held out of its training it scores
-  pair F1 0.96 on narrative statements and 0.97 on CRediT-worded ones against the reference labels.
+  statement). See `provenance.encoder` in `meta.json` for the run and the
+  [model card](https://github.com/simonvanlierde/credit-matrix/blob/main/census/MODEL_CARD.md)
+  for its evaluation and limitations.
 - null: no roles were read (a `none` article without a statement).
 
 ## assignments.parquet (CC0-1.0)
@@ -151,10 +152,7 @@ does not replace them with a single licence.
 | style | string | the article's style, see below |
 | statement | string | the statement as extracted, see above and below |
 
-Roles were read from this text by the `reader` of the article's row in articles.parquet: `rules` for
-`contrib_text`, `encoder` for `statement_text` and for `none` with a statement, and `text` for a
-`jats4r` or `plos_uri` article unless its `reader` is `tags`. A `contrib_text` statement joins
-each author's text by author position: `1: text; 2: text`.
+Use the `reader` column of `articles.parquet` to see which source supplied the census roles.
 """
 
 

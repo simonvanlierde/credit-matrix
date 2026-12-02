@@ -19,8 +19,8 @@ const MODEL_JSON = fileURLToPath(new URL("./census/model.json", import.meta.url)
 function readerModel(dir: string | undefined): Plugin[] {
   if (!dir) return [];
   if (process.env.GITHUB_ACTIONS) throw new Error("READER_MODEL_DIR is for local builds only.");
-  // What src/lib/statement-reader.worker.ts downloads, each pinned by size and sha256.
-  const files = ["tokenizer.json", "config.json", "best.json", "onnx/model_w8.onnx"].map((file) => {
+  // What src/lib/statement-reader.worker.ts downloads: the files census/model.json pins by size.
+  const files = Object.keys(JSON.parse(readFileSync(MODEL_JSON, "utf8")).bytes).map((file) => {
     const body = readFileSync(join(dir, file));
     return { file, bytes: body.length, sha256: createHash("sha256").update(body).digest("hex") };
   });

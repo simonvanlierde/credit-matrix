@@ -251,7 +251,7 @@ function withStatementRoles(authors: Contributor[], review: StatementReview, sco
 const LEAVE_OUT = "leave-out";
 
 /** What a resolved import is waiting to write, once any replace is confirmed. */
-export interface PendingImport extends ImportWrite {
+interface PendingImport extends ImportWrite {
   doiNotice?: "doiRolesImported" | "doiNoRoles";
   /** The file named a writing tool this build does not know, so it was left out. */
   toolchainDropped?: boolean;

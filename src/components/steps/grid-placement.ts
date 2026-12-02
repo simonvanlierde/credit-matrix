@@ -17,7 +17,7 @@ export interface GridBox {
   viewportW: number;
 }
 
-export interface GridPlacement {
+interface GridPlacement {
   /** The key stands beside the grid, top-aligned with its first row. */
   side: boolean;
   keyTop: number;

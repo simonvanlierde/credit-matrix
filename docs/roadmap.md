@@ -26,7 +26,7 @@ Last reviewed: 2026-11-30
 
 - Accounts or server-side storage of drafts ([ADR 0002](adr/0002-no-accounts-or-server-side-storage.md)).
 - More export formats: DataCite and Zenodo have their own contributor types, not CRediT roles,
-  and the exports cover every format that does carry them ([#204](https://github.com/simonvanlierde/credit-matrix/issues/204)).
+  and the exports cover every format that supports them ([#204](https://github.com/simonvanlierde/credit-matrix/issues/204)).
 - An orchestrator for the census, until it has a second recurring job ([#214](https://github.com/simonvanlierde/credit-matrix/issues/214)).
 
 To suggest something, open an issue. [CONTRIBUTING.md](../CONTRIBUTING.md) says how to send a change.
