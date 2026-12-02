@@ -30,11 +30,13 @@ OPEN_LICENCE = (
     r"(?i)creativecommons\.org/licenses/by/|creativecommons\.org/publicdomain/zero/|^\s*cc[ -]?by\s*\d|^\s*cc0\b"
 )
 
+STATEMENT_LICENSE = "LicenseRef-CC-BY-CC0-as-published"
+STATEMENT_TERMS = "Per-row licence: CC BY (all versions and ports, as published) or CC0"
 LICENSES = {
     "articles.parquet": "CC0-1.0",
     "assignments.parquet": "CC0-1.0",
     "openalex_assignments.parquet": "CC0-1.0",
-    "statements.parquet": "CC-BY-4.0",
+    "statements.parquet": STATEMENT_LICENSE,
 }
 
 README = """# CRediT census: {name}
@@ -44,8 +46,8 @@ Per-author CRediT roles read from open-access articles by the CRediT census
 meta.json.
 
 The role tables (articles, assignments) hold no author names; PMCID and DOI lead to them at the
-source. statements.parquet is the verbatim statement text of CC BY and CC0 articles and names
-authors as the source does.
+source. statements.parquet holds the statement text of CC BY and CC0 articles, adapted as described
+under its heading, and names authors as the source does.
 
 Bare ORCIDs are personal data under the GDPR. They are published from public scholarly metadata for
 research on contribution practices. To have an ORCID removed, open an issue at
@@ -124,19 +126,30 @@ Same columns as assignments.parquet without `orcid`. Roles outside the 14 CRediT
 OpenAlex's roles count as an answer only for an article whose author count there equals `n_authors`
 here; an article it has no roles for, lacks, or counts differently has no rows. `openalex_agrees` in
 articles.parquet is true when those rows are exactly this dataset's (author, role) pairs for the
-article, false when they differ in any pair, and null when the article has no rows.
+article, false when they differ in any pair, and null when the article has no rows. Pairs are matched
+by author position, and OpenAlex sometimes lists the authors in another order than the article does
+(for example with the corresponding author first). Such an article reads false even when each person
+has the same roles in both.
 
-## statements.parquet (CC-BY-4.0)
+## statements.parquet (LicenseRef-CC-BY-CC0-as-published)
 
 The contribution text of articles under CC BY or CC0 only. Each row keeps its source licence;
-cite the article by its PMCID.
+cite the article by its PMCID. https://europepmc.org/article/PMC/<pmcid> leads to the article, its
+authors and its copyright notice.
+
+The text is modified from the article: markup is removed, whitespace collapsed, broken character
+encodings repaired and Unicode normalised to NFC. For `contrib_text` rows, which have no single
+statement, the per-author notes are joined in author order as `1: ...; 2: ...`.
+`LicenseRef-CC-BY-CC0-as-published` means the per-row licence is CC BY (all versions and ports,
+as published) or CC0. The `license` column identifies the terms for that row; the collection
+does not replace them with a single licence.
 
 | Column | Type | Meaning |
 | --- | --- | --- |
 | pmcid | string | PubMed Central ID |
 | license | string | the raw licence URL or text from the article |
 | style | string | the article's style, see below |
-| statement | string | the statement as printed, see below |
+| statement | string | the statement as extracted, see above and below |
 
 Roles were read from this text by the `reader` of the article's row in articles.parquet: `rules` for
 `contrib_text`, `encoder` for `statement_text` and for `none` with a statement, and `text` for a
@@ -163,7 +176,7 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
     field = "f.field, f.domain" if fielded else "CAST(NULL AS VARCHAR) AS field, CAST(NULL AS VARCHAR) AS domain"
     join = "LEFT JOIN article_fields f USING (pmcid)" if fielded else ""
     provenance = dict(con.execute("SELECT key, value FROM meta ORDER BY key").fetchall())
-    _openalex_rows(con, provenance.get("openalex_roles_sha256"))
+    _openalex_rows(con, provenance.get("openalex_roles_sha256"), partial=partial)
     queries = {
         "articles": f"""
             WITH differs AS (
@@ -241,8 +254,10 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
     return counts
 
 
-def _openalex_rows(con: duckdb.DuckDBPyConnection, digest: str | None) -> None:
-    """Select publishable OpenAlex roles and verify that they come from the cache named in meta."""
+def _openalex_rows(con: duckdb.DuckDBPyConnection, digest: str | None, *, partial: bool) -> None:
+    """Select publishable OpenAlex roles and verify that they come from the cache named in meta.
+    Unless `partial`, refuse a database whose OpenAlex roles all lack that cache's digest: they
+    would ship as an empty file."""
     has_digest = store.one(
         con, "SELECT 1 FROM duckdb_columns() WHERE table_name = 'openalex_assignments' AND column_name = 'cache_sha256'"
     )
@@ -251,16 +266,26 @@ def _openalex_rows(con: duckdb.DuckDBPyConnection, digest: str | None) -> None:
             "CREATE OR REPLACE TEMP VIEW oa_rows AS"
             " SELECT NULL::VARCHAR AS pmcid, NULL::INTEGER AS author_position, NULL::VARCHAR AS role WHERE false"
         )
-        return
-    con.execute(
-        """CREATE OR REPLACE TEMP VIEW oa_rows AS
-        SELECT o.pmcid, o.author_position, o.role, o.cache_sha256
-        FROM openalex_assignments o JOIN census_articles a USING (pmcid)
-        WHERE a.style NOT IN ('error', 'missing', 'retry') AND o.n_authors = a.n_authors
-          AND o.cache_sha256 IS NOT NULL"""
-    )
-    if store.one(con, "SELECT 1 FROM oa_rows WHERE cache_sha256 IS DISTINCT FROM ? LIMIT 1", [digest]):
-        raise ValueError("roles come from different OpenAlex caches; rerun `census openalex --all` with the full cache")
+        exists = store.one(con, "SELECT 1 FROM duckdb_tables() WHERE table_name = 'openalex_assignments'")
+        unstamped = "SELECT 1 FROM openalex_assignments LIMIT 1" if exists else "SELECT 1 WHERE false"
+    else:
+        con.execute(
+            """CREATE OR REPLACE TEMP VIEW oa_rows AS
+            SELECT o.pmcid, o.author_position, o.role, o.cache_sha256
+            FROM openalex_assignments o JOIN census_articles a USING (pmcid)
+            WHERE a.style NOT IN ('error', 'missing', 'retry') AND o.n_authors = a.n_authors
+              AND o.cache_sha256 IS NOT NULL"""
+        )
+        if store.one(con, "SELECT 1 FROM oa_rows WHERE cache_sha256 IS DISTINCT FROM ? LIMIT 1", [digest]):
+            raise ValueError(
+                "roles come from different OpenAlex caches; rerun `census openalex --all` with the full cache"
+            )
+        unstamped = "SELECT 1 FROM openalex_assignments WHERE cache_sha256 IS NULL LIMIT 1"
+    if not partial and store.one(con, unstamped) and not store.one(con, "SELECT 1 FROM oa_rows LIMIT 1"):
+        raise ValueError(
+            "the database's OpenAlex roles carry no digest of its cache;"
+            " rerun `census openalex --all` with the full cache, or pass --partial to release without them"
+        )
 
 
 def commit() -> str | None:

@@ -1,4 +1,5 @@
 import hashlib
+import json
 
 import pytest
 from helpers import article, contrib
@@ -45,8 +46,16 @@ def _leaks(out):
 def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup):
     con, cache, tmp = setup
     out = tmp / "release"
-    counts = release.release(con, out, "t", cache, tmp / "ledger", partial=True)
+    work = tmp / "ledger"
+    # An older run may have built a managed copy in this directory.
+    old = work / "data" / "processed" / "bulk-PMC1_PMC2.gz"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"retained from a previous release")
+    counts = release.release(con, out, "t", cache, work, partial=True)
     assert counts["statements"] == 1
+    assert old.read_bytes() == b"retained from a previous release"
+    assert not list(work.glob("build-*"))
+    assert not (work / "data" / "raw" / "bulk-PMC1_PMC2.gz").exists()
     files = sorted(p.name for p in (out / "data").iterdir())
     assert files == [
         "articles.parquet",
@@ -69,7 +78,10 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
     # inputs.csv names the bulk file and its hash; the sources are listed as excluded in the package.
     inputs = (out / "data" / "inputs.csv").read_text()
     assert "PMC1_PMC2.xml.gz" in inputs and hashlib.sha256(b"<bulk file one>").hexdigest() in inputs
-    assert "bulk-PMC1_PMC2" not in (out / "datapackage.json").read_text()
+    package = json.loads((out / "datapackage.json").read_text())
+    assert package["excluded_inputs"] == {
+        "bulk-PMC1_PMC2": {"bytes": len(b"<bulk file one>"), "sha256": hashlib.sha256(b"<bulk file one>").hexdigest()}
+    }
     assert release.verify(out, cache) == []
     # One byte of one input changes, and verify says which.
     (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file ONE>")
@@ -83,11 +95,62 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
 
 def test_release_refuses_a_bulk_file_that_is_not_the_one_read(setup):
     con, cache, tmp = setup
-    (cache / "PMC1_PMC2.xml.gz").write_bytes(b"other")
-    with pytest.raises(ValueError, match="not the"):
-        release.release(con, tmp / "release", "t", cache, tmp / "ledger", partial=True)
+    work = tmp / "ledger"
+    (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file TWO>")
+    with pytest.raises(ValueError, match="not the sha256"):
+        release.release(con, tmp / "release", "t", cache, work, partial=True)
+    assert not (work / "data" / "fetches.jsonl").exists()
     (cache / "PMC1_PMC2.xml.gz").unlink()
     with pytest.raises(ValueError, match="is not in"):
+        release.release(con, tmp / "release", "t", cache, tmp / "ledger", partial=True)
+
+
+def test_release_holds_the_work_lock_through_build(setup, monkeypatch):
+    con, cache, tmp = setup
+    work = tmp / "ledger"
+    out = tmp / "release"
+    other = tmp / "other-release"
+    sl = release._sourceledger()
+    build = sl.build
+
+    def try_second_build(*args, **kwargs):
+        with monkeypatch.context() as patch:
+            patch.setattr(sl, "build", build)
+            with pytest.raises(BlockingIOError, match="another census release"):
+                release.release(con, other, "t", cache, work, partial=True)
+        return build(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sl, "build", try_second_build)
+        release.release(con, out, "t", cache, work, partial=True)
+    assert not other.exists()
+    release.release(con, other, "t", cache, work, partial=True)
+    assert release.verify(out, cache) == release.verify(other, cache) == []
+
+
+def test_verify_still_accepts_a_release_without_excluded_fingerprints(setup):
+    con, cache, tmp = setup
+    out = tmp / "release"
+    release.release(con, out, "t", cache, tmp / "ledger", partial=True)
+    # SourceLedger 0.6 wrote the input checksums only to inputs.csv.
+    descriptor = out / "datapackage.json"
+    package = json.loads(descriptor.read_text())
+    package.pop("excluded_inputs")
+    descriptor.write_text(json.dumps(package))
+    sums = out / "SHA256SUMS"
+    lines = sums.read_text().splitlines()
+    replacement = f"{hashlib.sha256(descriptor.read_bytes()).hexdigest()} *datapackage.json"
+    sums.write_text("\n".join(replacement if s.endswith(" *datapackage.json") else s for s in lines) + "\n")
+    assert release.verify(out, cache) == []
+    (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file TWO>")
+    [problem] = release.verify(out, cache)
+    assert "PMC1_PMC2.xml.gz: input changed" in problem
+
+
+def test_release_refuses_a_byte_count_that_differs_from_the_database(setup):
+    con, cache, tmp = setup
+    con.execute("UPDATE units SET size = size + 1")
+    with pytest.raises(ValueError, match="does not match the byte count in the database"):
         release.release(con, tmp / "release", "t", cache, tmp / "ledger", partial=True)
 
 
@@ -136,12 +199,90 @@ def test_release_command_reports_failures_without_a_traceback(setup, capsys):
     capsys.readouterr()
 
 
-def test_statements_licence_names_every_version_the_rows_keep(setup):
+@pytest.mark.parametrize(
+    "licence",
+    [
+        "https://creativecommons.org/licenses/by/1.0/",
+        "https://creativecommons.org/licenses/by/2.5/",
+        "http://creativecommons.org/licenses/by/2.0/uk/",
+        "https://creativecommons.org/licenses/by/3.0/igo/",
+        "https://creativecommons.org/licenses/by/3.0/de/",
+    ],
+)
+def test_statements_licence_keeps_the_source_terms(setup, licence):
     con, cache, tmp = setup
+    con.execute("UPDATE articles SET license = ? WHERE pmcid = 'PMC1'", [licence])
     out = tmp / "release"
     release.release(con, out, "t", cache, tmp / "ledger", partial=True)
-    package = (out / "datapackage.json").read_text()
-    assert "CC-BY-3.0" in package and "CC-BY-2.0" in package
+    package = json.loads((out / "datapackage.json").read_text())
+    statements = next(r for r in package["resources"] if r["name"] == "statements")
+    assert statements["licenses"][0]["name"] == "LicenseRef-CC-BY-CC0-as-published"
+    meta = json.loads((out / "data/meta.json").read_text())
+    assert meta["licenses"]["statements.parquet"] == statements["licenses"][0]["name"]
+    assert "all versions and ports" in (out / "data/readme.md").read_text()
+    assert con.execute("SELECT license FROM read_parquet(?)", [str(out / "data/statements.parquet")]).fetchall() == [
+        (licence,)
+    ]
+
+
+@pytest.mark.parametrize("relocated", [False, True])
+def test_release_records_openalex_cache_without_copying_it(setup, relocated):
+    con, cache, tmp = setup
+    path = tmp / ("custom-responses.jsonl" if relocated else "openalex-roles.jsonl")
+    options = {"openalex_cache": path} if relocated else {}
+    path.write_bytes(b"cached OpenAlex responses\n")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    con.execute(
+        "CREATE TABLE openalex_assignments (pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER, cache_sha256 VARCHAR)"
+    )
+    con.execute("INSERT INTO openalex_assignments VALUES ('PMC1', 1, 'software', 1, ?)", [digest])
+    con.execute("INSERT INTO meta VALUES ('openalex_roles_sha256', ?)", [digest])
+    out, work = tmp / "release", tmp / "ledger"
+    counts = release.release(con, out, "t", cache, work, partial=True, **options)
+    assert counts["openalex_assignments"] == 1
+    package = json.loads((out / "datapackage.json").read_text())
+    assert package["excluded_inputs"]["openalex-role-cache"] == {"bytes": path.stat().st_size, "sha256": digest}
+    assert not list(out.rglob("*.jsonl"))
+    assert release.verify(out, cache, **options) == []
+    path.write_bytes(b"edited OpenAlex responses\n")
+    assert any("openalex-role-cache" in p and "SHA-256" in p for p in release.verify(out, cache, **options))
+    with pytest.raises(ValueError, match="sha256"):
+        release.release(con, tmp / "changed-release", "t", cache, work, partial=True, **options)
+    path.unlink()
+    with pytest.raises(ValueError, match=r"OpenAlex.*cache"):
+        release.release(con, tmp / "missing-release", "t", cache, work, partial=True, **options)
+
+    path.write_bytes(b"cached OpenAlex responses\n")
+    con.close()
+    argv = [
+        "release",
+        "--db",
+        str(tmp / "o.duckdb"),
+        "--out",
+        str(tmp / "cli-release"),
+        "--cache",
+        str(cache),
+        "--openalex-cache",
+        str(path),
+        "--work",
+        str(tmp / "cli-work"),
+    ]
+    assert cli.main([*argv, "--partial"]) == 0
+    assert cli.main([*argv, "--verify"]) == 0
+
+
+@pytest.mark.parametrize("excluded", [None, 42])
+def test_verify_reports_malformed_external_input_manifest(setup, excluded):
+    con, cache, tmp = setup
+    out = tmp / "release"
+    release.release(con, out, "t", cache, tmp / "work", partial=True)
+    descriptor = out / "datapackage.json"
+    package = json.loads(descriptor.read_text())
+    package["excluded_inputs"] = excluded
+    descriptor.write_text(json.dumps(package))
+    assert release.verify(out, cache)
+    con.close()
+    assert cli.main(["release", "--verify", "--out", str(out), "--cache", str(cache)]) == 1
 
 
 @pytest.fixture

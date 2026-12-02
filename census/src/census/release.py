@@ -6,8 +6,12 @@ sourceledger is the optional `release` dependency group.
 """
 
 import csv
-import shutil
+import io
+import json
+import re
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import duckdb
 
@@ -18,13 +22,12 @@ REPO = "https://github.com/simonvanlierde/credit-matrix"
 INPUTS = "inputs.csv"
 """The bulk files' names, sizes and sha256, shipped so a recipient can check their own copies."""
 PREFIX = "bulk-"
-# The statements keep each article's own licence: CC BY of any version, or CC0 (export.OPEN_LICENCE).
-CC_BY_MIXED = "CC-BY-4.0 AND CC-BY-3.0 AND CC-BY-2.0 AND CC0-1.0"
+OPENALEX_INPUT = "openalex-role-cache"
 OUTPUTS = {
     "articles": ("articles.parquet", "CC0-1.0", "CC0 1.0"),
     "assignments": ("assignments.parquet", "CC0-1.0", "CC0 1.0"),
     "openalex_assignments": ("openalex_assignments.parquet", "CC0-1.0", "CC0 1.0"),
-    "statements": ("statements.parquet", CC_BY_MIXED, "CC BY 4.0, each row keeps its article's licence"),
+    "statements": ("statements.parquet", export.STATEMENT_LICENSE, export.STATEMENT_TERMS),
     "meta": ("meta.json", "CC0-1.0", "CC0 1.0"),
     "readme": ("README.md", "CC0-1.0", "CC0 1.0"),
     "inputs": (INPUTS, "CC0-1.0", "CC0 1.0"),
@@ -41,18 +44,62 @@ def _sourceledger():
 
 
 def release(
-    con: duckdb.DuckDBPyConnection, out: Path, name: str, cache: Path, work: Path, partial: bool = False
+    con: duckdb.DuckDBPyConnection,
+    out: Path,
+    name: str,
+    cache: Path,
+    work: Path,
+    partial: bool = False,
+    openalex_cache: Path | None = None,
 ) -> dict[str, int]:
     """Write the sourceledger release folder `out` and return the export's row counts.
 
-    `cache` holds the bulk files or their `census trim` copies, `work` the sourceledger project (its raw
-    copies and fetch log). Raises ValueError for a unit whose file is missing from `cache`, or whose hash
-    (its original's, for a trimmed copy) no longer matches the database.
+    `cache` holds the bulk files or their `census trim` copies. `work` holds the fetch log, receipts and raw
+    output copies. Raises ValueError for an input whose file is missing or whose hash (its original's, for
+    a trimmed copy) no longer matches the database. `openalex_cache` defaults to `openalex-roles.jsonl`
+    beside the bulk cache; it is required only when the export contains OpenAlex roles.
     """
-    sl = _sourceledger()
     work.mkdir(parents=True, exist_ok=True)
-    stage = work / "export"
-    shutil.rmtree(stage, ignore_errors=True)
+    # SourceLedger locks individual writes. Hold a separate lock across the shared raw writes and build.
+    with (work / ".release.lock").open("a+b") as lock:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError) as error:
+            raise BlockingIOError(f"another census release is already running in {work}") from error
+        if out.exists() and (not out.is_dir() or any(out.iterdir())):
+            raise FileExistsError(f"{out} already exists; a release goes into a new folder")
+        with TemporaryDirectory(prefix="build-", dir=work) as build:
+            return _release(
+                con,
+                out,
+                name,
+                cache,
+                work,
+                Path(build),
+                partial,
+                openalex_cache or cache.parent / "openalex-roles.jsonl",
+            )
+
+
+def _release(
+    con: duckdb.DuckDBPyConnection,
+    out: Path,
+    name: str,
+    cache: Path,
+    work: Path,
+    build: Path,
+    partial: bool,
+    openalex_cache: Path,
+) -> dict[str, int]:
+    sl = _sourceledger()
+    stage = build / "export"
     counts = export.export(con, stage, name, partial=partial)
     units = con.execute(
         "SELECT unit, size, sha256 FROM units WHERE finished AND sha256 IS NOT NULL ORDER BY unit"
@@ -63,47 +110,74 @@ def release(
     articles = stage / "articles.parquet"
     exported = {
         r[0]
-        for r in con.execute(f"SELECT DISTINCT source_unit FROM '{articles}' WHERE source_unit IS NOT NULL").fetchall()
+        for r in con.execute(
+            "SELECT DISTINCT source_unit FROM read_parquet(?) WHERE source_unit IS NOT NULL", [str(articles)]
+        ).fetchall()
     }
     if missing := sorted(exported - listed):
         raise ValueError(f"articles come from {', '.join(missing)}, which has no finished unit with a sha256")
     with (stage / INPUTS).open("w", newline="") as fh:
         csv.writer(fh, lineterminator="\n").writerows([("unit", "bytes", "sha256"), *units])
-    generic = {**_input("x.xml.gz", name), "name": "Europe PMC open-access bulk files, listed in inputs.csv"}
     inputs = [_input(unit, name) for (unit, _, _) in units]
+    generic = {**inputs[0], "url": BASE, "name": "Europe PMC open-access bulk files, listed in inputs.csv"}
     outputs = [_output(key, name) for key in OUTPUTS]
     (stage / "ATTRIBUTION.md").write_text(
         "# Sources\n\nThe Europe PMC files the dataset was read from carry mixed licences and are not"
         " republished; their hashes are in inputs.csv.\n\n"
-        + "\n".join(sl.attribution([generic]))
+        + "\n".join(sl.attribution([generic, *([_openalex_input(name)] if counts["openalex_assignments"] else [])]))
         + "\n\nThe files of this dataset:\n\n"
         + "\n".join(sl.attribution(outputs))
         + "\n"
     )
-    raw, processed, log = work / "data" / "raw", work / "data" / "processed", work / "data" / "fetches.jsonl"
+    raw, log = work / "data" / "raw", work / "data" / "fetches.jsonl"
     trimmed = trim.manifest(cache)
-    for source, (unit, _, digest) in zip(inputs, units, strict=True):
+    external = {}
+    for source, (unit, size, digest) in zip(inputs, units, strict=True):
         path = cache / unit
         if not path.is_file():
             raise ValueError(f"{unit} is not in {cache}")
-        _, seen, on_disk = trim.fingerprints(path, trimmed, digest)
+        seen_size, seen, on_disk = (
+            trim.fingerprints(path, trimmed, digest) if unit in trimmed else (path.stat().st_size, digest, digest)
+        )
         if seen != digest:
             raise ValueError(f"{unit} hashes to {seen}, not the {digest} in the database")
-        # A trimmed copy is recorded as is: the release names no restricted file's hash outside inputs.csv.
-        sl.record({**source, "sha256": on_disk}, path, raw=raw, log=log)
+        if seen_size != size:
+            raise ValueError(f"{unit} does not match the byte count in the database ({size})")
+        # SourceLedger hashes the file again and refuses other bytes. A trimmed copy is recorded as is: the
+        # release names no restricted file's hash outside inputs.csv.
+        source["sha256"] = on_disk
+        sl.record(source, path, copy=False, raw=raw, log=log)
+        external[source["id"]] = path
+    if counts["openalex_assignments"]:
+        if not openalex_cache.is_file():
+            raise ValueError(
+                "OpenAlex roles cache is missing; pass --openalex-cache with the cache used by the database"
+            )
+        meta = json.loads((stage / "meta.json").read_text())
+        source = _openalex_input(name)
+        source["sha256"] = meta["provenance"]["openalex_roles_sha256"]
+        sl.record(source, openalex_cache, copy=False, raw=raw, log=log)
+        external[source["id"]] = openalex_cache
+        inputs.append(source)
     for source in outputs:
-        sl.record(source, stage / Path(source["url"]).name, raw=raw, log=log)
-    sources = inputs + outputs
-    # NOTE: build copies every bulk file once more into processed/, because release validates the excluded
-    # sources too. Fine for a small snapshot, a gap for 169 GB (see the sourceledger gaps note).
-    sl.build(sources, raw=raw, processed=processed, name=name)
-    sl.release(sources, out, raw=raw, processed=processed, name=name)
+        path = stage / Path(source["url"]).name
+        source["max_bytes"] = max(1, path.stat().st_size)
+        sl.record(source, path, raw=raw, log=log)
+    processed = build / "processed"
+    sl.build(outputs, raw=raw, processed=processed, name=name)
+    sl.release(inputs + outputs, out, raw=raw, log=log, processed=processed, name=name, external_inputs=external)
     return counts
+
+
+def _input_id(unit: str) -> str:
+    if not re.fullmatch(r"PMC[0-9]+_PMC[0-9]+\.xml\.gz", unit):
+        raise ValueError(f"{unit!r} is not a Europe PMC bulk filename")
+    return PREFIX + unit.removesuffix(".xml.gz")
 
 
 def _input(unit: str, snapshot: str) -> dict:
     return {
-        "id": PREFIX + unit.removesuffix(".xml.gz"),
+        "id": _input_id(unit),
         "name": f"Europe PMC bulk file {unit}",
         "status": "implemented",
         "url": BASE + unit,
@@ -114,6 +188,22 @@ def _input(unit: str, snapshot: str) -> dict:
         "redistribute": False,
         "format": "file",
         "max_bytes": 2**31,
+    }
+
+
+def _openalex_input(snapshot: str) -> dict:
+    return {
+        "id": OPENALEX_INPUT,
+        "name": "OpenAlex cached role responses",
+        "status": "implemented",
+        "url": "https://api.openalex.org/works",
+        "vintage": snapshot,
+        "terms": "OpenAlex CC0 metadata; the release ships the derived roles and retains the response cache externally",
+        "terms_url": "https://docs.openalex.org/",
+        "license": "CC0-1.0",
+        "redistribute": False,
+        "format": "file",
+        "max_bytes": 2**40,
     }
 
 
@@ -130,34 +220,60 @@ def _output(key: str, snapshot: str) -> dict:
         "terms": terms,
         "terms_url": "https://creativecommons.org/publicdomain/zero/1.0/"
         if licence == "CC0-1.0"
-        else "https://creativecommons.org/licenses/by/4.0/",
+        else f"{REPO}/blob/main/census/README.md#statement-licences",
         "license": licence,
         "redistribute": True,
         "format": "file",
     }
 
 
-def verify(out: Path, cache: Path) -> list[str]:
-    """Problems with a release folder: its files against datapackage.json, then each bulk file in `cache`
-    (or the original behind each trimmed copy) against the sha256 in the release's inputs.csv."""
+def verify(out: Path, cache: Path, openalex_cache: Path | None = None) -> list[str]:
+    """Problems with a release folder: its files against datapackage.json, each bulk file in `cache` (or the
+    original behind each trimmed copy) against the sha256 in the release's inputs.csv, and the OpenAlex roles
+    cache against its fingerprint in datapackage.json. Older releases record no OpenAlex cache."""
     sl = _sourceledger()
+    from sourceledger.report import read_received
+
+    descriptor, inventory = out / "datapackage.json", out / "data" / INPUTS
+    root = out.resolve()
+    for path in (descriptor, inventory):
+        if not path.resolve().is_relative_to(root):
+            return [f"{path} must be inside the release folder"]
+    package = json.loads(read_received(descriptor).decode("utf-8"))
+    with io.StringIO(read_received(inventory).decode("utf-8"), newline="") as fh:
+        reader = csv.DictReader(fh)
+        if not {"unit", "bytes", "sha256"}.issubset(reader.fieldnames or []):
+            raise ValueError(f"{INPUTS} needs unit, bytes and sha256 columns")
+        rows = list(reader)
+    if not rows or len({_input_id(row["unit"] or "") for row in rows}) != len(rows):
+        raise ValueError(f"{INPUTS} must list at least one bulk file and each name only once")
+    # The bulk fingerprints in excluded_inputs are those of the files the release was built from, an original
+    # or its trimmed copy, so a cache of the other kind fails them: check bulk files against inputs.csv instead.
     problems = sl.verify(out)
+    excluded = package.get("excluded_inputs", {}) if isinstance(package, dict) else {}
+    if not isinstance(excluded, dict):
+        problems.append("datapackage.json: excluded_inputs must be an object")
+    elif OPENALEX_INPUT in excluded:
+        path, fingerprint = openalex_cache or cache.parent / "openalex-roles.jsonl", excluded[OPENALEX_INPUT]
+        if not path.is_file():
+            problems.append(f"{OPENALEX_INPUT}: {path} is not a file")
+        elif fingerprint != {"bytes": path.stat().st_size, "sha256": trim.sha256(path)}:
+            problems.append(f"{OPENALEX_INPUT}: excluded input does not match its SHA-256")
+    trimmed = trim.manifest(cache)  # a trimmed copy answers for its original's hash
+    for row in rows:
+        path = cache / row["unit"]
+        if not path.is_file():
+            problems.append(f"{row['unit']}: not in {cache}")
+            continue
+        try:
+            _, digest, _ = trim.fingerprints(path, trimmed, row["sha256"])
+        except ValueError as error:
+            problems.append(f"{row['unit']}: {error}")
+            continue
+        if digest != row["sha256"]:
+            problems.append(f"{row['unit']}: input changed, sha256 {digest}, release says {row['sha256']}")
     try:
         problems += sl.check_release(out)[0]  # SHA256SUMS and the metadata files: catches a stray file
     except (sl.ValidatorMissing, sl.ValidatorCouldNotRun) as error:
         problems.append(f"release not fully checked: {error}")
-    trimmed = trim.manifest(cache)  # a trimmed copy answers for its original's hash
-    with (out / "data" / INPUTS).open(newline="") as fh:
-        for row in csv.DictReader(fh):
-            path = cache / row["unit"]
-            if not path.is_file():
-                problems.append(f"{row['unit']}: not in {cache}")
-                continue
-            try:
-                _, digest, _ = trim.fingerprints(path, trimmed, row["sha256"])
-            except ValueError as error:
-                problems.append(f"{row['unit']}: {error}")
-                continue
-            if digest != row["sha256"]:
-                problems.append(f"{row['unit']}: input changed, sha256 {digest}, release says {row['sha256']}")
     return problems

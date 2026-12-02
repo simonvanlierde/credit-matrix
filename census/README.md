@@ -212,13 +212,14 @@ dataset to `data/export/<snapshot>/`:
   `census openalex`, by author position, counted only where OpenAlex's author count equals
   `n_authors`. `articles.parquet` has an `openalex_agrees` column: true when OpenAlex's pairs equal the
   census's, false when any differ, null when OpenAlex has no usable roles. The export skips older
-  OpenAlex rows without cache fingerprints. If the rows come from different caches, export asks you
-  to rerun `census openalex --all` with the full cache. When the file contains rows, `meta.json`
+  OpenAlex rows without cache fingerprints, and a full export refuses a database where every row
+  lacks one. If the rows come from different caches, or none has a fingerprint, export asks you to
+  rerun `census openalex --all` with the full cache. When the file contains rows, `meta.json`
   records the cache's oldest fetch date, request count and SHA-256 (`openalex_roles_*`).
-- `articles.parquet` has a `reader` column (`tags`, `rules`, `encoder` or null) saying who read an
+- `articles.parquet` has a `reader` column (`text`, `tags`, `rules`, `encoder` or null) saying who read an
   article's roles.
-- `statements.parquet`: the verbatim statement text of CC BY and CC0 articles only, each with its
-  licence and style, under CC BY 4.0. The text names authors as the source does.
+- `statements.parquet`: the statement text (markup removed, per-author notes joined) of CC BY and CC0 articles only, each with its
+  source licence and style. The text names authors as the source does.
 - `meta.json`: dataset and file-schema versions, export date, code commit and hashes, whether the
   run was complete, counts, licences per file, and the pins from `meta`.
 - `README.md`: a column table for each file, the licences, and how to ask for an ORCID's removal.
@@ -230,14 +231,25 @@ and replaces the previous export only once the new one is written.
 `census release` writes the same export as a [sourceledger](https://github.com/simonvanlierde/sourceledger)
 release folder (`data/release/<snapshot>`): the export's files under `data/`, with `datapackage.json`
 and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256) and
-`attribution.md`. Each bulk file is recorded in sourceledger's log (`data/ledger/<snapshot>`) as a source
-whose terms forbid redistribution, so it is hashed but never copied into the release. Statement text stays
-limited to CC BY and CC0 articles by the export's filter. `census release --verify` re-reads the folder
-against its hashes and re-hashes the bulk files in `--cache`, and exits 1 when any file or input changed.
-It needs the optional group: `uv sync --group release` (the `dev` group has it). sourceledger copies every
-recorded file twice: about 340 GB for the full corpus from `data/bulk`, about 52 GB from `data/bulk-trim`. A release goes into a new `--out`: a rerun needs another one. A
-killed run leaves a `.<snapshot>.part` folder next to it, safe to delete. `--work` holds the raw copies of
-the bulk files, which are restricted: never upload it.
+`attribution.md`. The bulk files stay in `--cache`, either `data/bulk` or its `census trim` copies in
+`data/bulk-trim`. SourceLedger records the byte count and SHA-256 hash of each file it read in
+`datapackage.json` and writes only the export files to the release. Keep the cache stable until the
+release finishes. Statement text stays limited to CC BY and CC0 articles.
+
+When the export contains OpenAlex roles, the release records `--openalex-cache` as an external input
+too. Its SHA-256 must match the database. The default is `census/data/openalex-roles.jsonl`; retain
+that cache for `census release --verify`. Pass `--openalex-cache` again if it moves.
+The response cache is not shipped.
+
+Install the release dependencies with `uv sync --group release`. Use a new `--out` for each release.
+`--work` holds SourceLedger's log, receipts and export workspace. It accepts one release at a time.
+If another release holds the workspace, rerun after it finishes or use a different `--work`.
+Upload only `--out`. A killed run can leave a `.<snapshot>.part` folder next to the output or a
+`build-*` folder in `--work`, which you can remove once the run has stopped.
+
+`census release --verify` checks the shipped files and the bulk files in `--cache`. It exits 1 when
+a file differs from its recorded checksum. It checks bulk files against the originals' hashes in
+`inputs.csv`, so a release built from either cache verifies against the other.
 
 `census aggregate` writes the counts the app's census page shows to `public/data/census.json` (about
 10 KB, committed). Each year has a research-article total, the number with any census roles
@@ -257,6 +269,13 @@ at the first with 1,000 articles with explicit CRediT use. The last full year is
 with 1,000 articles. It is CC0, holds no names and no article rows, and records the snapshot,
 dataset version, code commit, parser hash, encoder run and OpenAlex sources date. Like `export`,
 it refuses an incomplete database unless given `--partial`.
+
+### Statement licences
+
+`LicenseRef-CC-BY-CC0-as-published` describes the licences of the rows in `statements.parquet`.
+Each row retains its source licence: CC BY (all versions and ports, as published) or CC0.
+Read the row's `license` column for its terms and cite its article by PMCID.
+The collection does not replace those terms with a single licence.
 
 ## Field norms for the app
 

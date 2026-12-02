@@ -433,6 +433,28 @@ def test_export_flags_where_openalex_agrees(tmp_path):
     assert meta["provenance"]["openalex_roles_sha256"] == "ab"
 
 
+@pytest.mark.parametrize(
+    "table",
+    [
+        "(pmcid VARCHAR, author_position INTEGER, role VARCHAR)",
+        "(pmcid VARCHAR, author_position INTEGER, role VARCHAR, n_authors INTEGER, cache_sha256 VARCHAR)",
+    ],
+    ids=["no digest column", "digest not filled"],
+)
+def test_complete_export_refuses_openalex_roles_without_a_digest(tmp_path, table):
+    with store.connect(tmp_path / "o.duckdb") as con:
+        store.insert(con, [store.rows_for("PMC1", "all", TAGGED)])
+        con.execute("INSERT INTO units VALUES ('u1', '2026-10-03 04:02', 1, 'ab', 5, 0, true, NULL)")
+        con.execute("CREATE VIEW article_fields AS SELECT 'PMC1' AS pmcid, 'Medicine' AS field, 'Health' AS domain")
+        con.execute(f"CREATE TABLE openalex_assignments {table}")
+        con.execute("INSERT INTO openalex_assignments (pmcid, author_position, role) VALUES ('PMC1', 1, 'software')")
+        with pytest.raises(ValueError, match="no digest"):
+            export.export(con, tmp_path / "out", "test")
+        assert export.export(con, tmp_path / "partial", "test", partial=True)["openalex_assignments"] == 0
+        con.execute("DELETE FROM openalex_assignments")
+        assert export.export(con, tmp_path / "emptied", "test")["openalex_assignments"] == 0
+
+
 def test_export_remains_readable_with_a_legacy_openalex_table(tmp_path):
     db, out = tmp_path / "legacy.duckdb", tmp_path / "out"
     with store.connect(db) as con:

@@ -294,20 +294,26 @@ def cmd_export(args: argparse.Namespace) -> None:
 def cmd_release(args: argparse.Namespace) -> None:
     try:
         _release(args)
-    except (FileExistsError, FileNotFoundError, ImportError, ValueError) as error:  # ValueError: ReleaseError too
+    except (BlockingIOError, FileExistsError, FileNotFoundError, ImportError, ValueError) as error:
         raise Failure(str(error)) from error
 
 
 def _release(args: argparse.Namespace) -> None:
     out = args.out or DATA / "release" / args.snapshot
     if args.verify:
-        if problems := release.verify(out, args.cache):
+        if problems := release.verify(out, args.cache, args.openalex_cache):
             raise Failure("\n".join(problems))
-        print(f"{out}: intact, bulk files match inputs.csv")
+        print(f"{out}: intact, external inputs match the recorded checksums")
         return
     with store.connect(_db(args), read_only=True) as con:
         counts = release.release(
-            con, out, args.snapshot, args.cache, args.work or DATA / "ledger" / args.snapshot, args.partial
+            con,
+            out,
+            args.snapshot,
+            args.cache,
+            args.work or DATA / "ledger" / args.snapshot,
+            args.partial,
+            args.openalex_cache,
         )
     print(f"{out}: " + ", ".join(f"{v} {k}" for k, v in counts.items()))
 
@@ -830,10 +836,16 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--out", type=Path, help="new directory (default: census/data/release/<snapshot>)")
     cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="the bulk files, or their `census trim` copies")
     cmd.add_argument(
-        "--work", type=Path, help="sourceledger's raw copies and log (default: census/data/ledger/<snapshot>)"
+        "--openalex-cache",
+        type=Path,
+        default=DATA / "openalex-roles.jsonl",
+        help="OpenAlex responses used by exported roles (default: census/data/openalex-roles.jsonl)",
     )
     cmd.add_argument(
-        "--verify", action="store_true", help="check an existing release and the bulk files, write nothing"
+        "--work", type=Path, help="sourceledger's record and build workspace (default: census/data/ledger/<snapshot>)"
+    )
+    cmd.add_argument(
+        "--verify", action="store_true", help="check an existing release and its external inputs, write nothing"
     )
     cmd.set_defaults(func=cmd_release)
     cmd = sub.add_parser("aggregate", parents=[snap, db], help="write the counts the app's census page shows")

@@ -430,7 +430,11 @@ def test_export(db, tmp_path, monkeypatch):
     types = dict(db.sql(f"SELECT column_name, column_type FROM (DESCRIBE '{out}/articles.parquet')").fetchall())
     assert types["field"] == types["domain"] == types["source_unit"] == "VARCHAR"
     meta = json.loads((out / "meta.json").read_text())
-    assert (meta["complete"], meta["units_total"], meta["licenses"]["statements.parquet"]) == (False, 1, "CC-BY-4.0")
+    assert (meta["complete"], meta["units_total"], meta["licenses"]["statements.parquet"]) == (
+        False,
+        1,
+        "LicenseRef-CC-BY-CC0-as-published",
+    )
     # A failed export leaves the previous one in place and no temporary directory behind.
     monkeypatch.setattr(export, "README", "{missing}")
     with pytest.raises(KeyError):
