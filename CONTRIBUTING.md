@@ -275,7 +275,7 @@ subdomain. The sitemap to submit is `https://credit.duinlab.nl/sitemap.xml`.
 
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/). commitlint checks
   them in a `commit-msg` hook.
-- The lefthook hooks format staged files when you commit. When you push, they run `pnpm verify`, and skip it when the pushed commits change only `docs/` or `LICENSE`.
+- The lefthook hooks format staged files when you commit. When you push, they run `pnpm verify`, and skip it when the pushed commits only change `docs/` or `LICENSE` or only delete files; CI still checks those.
 - Keep each PR to one change. Say what it changes and how you checked it.
 - Sign off every commit, as the next section says.
 
