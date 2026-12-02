@@ -17,6 +17,7 @@ import {
   followOtherTab,
   MAX_DRAFTS,
   useContributionStore,
+  useHoverStore,
 } from "./contribution-store";
 import { PERSIST_KEY, PERSIST_VERSION } from "./persist-meta";
 
@@ -583,7 +584,8 @@ describe("contribution store", () => {
       store().openReview(id);
       store().setRecentReply(id);
       store().reset();
-      const { reviewHighlight, statementLink, listFocus, reviewSettled, reviewFocus, recentReply } = store();
+      const { listFocus, reviewSettled, reviewFocus, recentReply } = store();
+      const { reviewHighlight, statementLink } = useHoverStore.getState();
       expect([reviewHighlight, statementLink, listFocus, reviewSettled, reviewFocus, recentReply]).toEqual(
         Array(6).fill(null),
       );

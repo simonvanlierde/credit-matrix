@@ -20,7 +20,12 @@ import { useDark } from "@/lib/use-dark";
 import { useHeatmapSettings } from "@/lib/use-heatmap-settings";
 import { useSettled } from "@/lib/use-settled";
 import { download } from "@/lib/utils";
-import { DEFAULT_STATEMENT_OPTIONS, useAskSummary, useContributionStore } from "@/store/contribution-store";
+import {
+  DEFAULT_STATEMENT_OPTIONS,
+  useAskSummary,
+  useContributionStore,
+  useHoverStore,
+} from "@/store/contribution-store";
 import { useGuide } from "@/store/guide-store";
 import { EXPORT_BUTTON, ICON_TOOL_BUTTON } from "./grid-shared";
 import { HeatmapExports } from "./HeatmapExports";
@@ -51,7 +56,7 @@ export function StatementOutput() {
   const yesNo = useContributionStore((s) => s.inputMode === "toggle");
   const heatmapSettings = useHeatmapSettings(!yesNo);
   const openReview = useContributionStore((s) => s.openReview);
-  const statementLink = useContributionStore((s) => s.statementLink);
+  const statementLink = useHoverStore((s) => s.statementLink);
   const setStatementLink = useContributionStore((s) => s.setStatementLink);
   // The linked phrase takes its contributor's hue, matching their cell.
   const contributorHue = useContributorHue(statementLink?.contributorId);
@@ -96,6 +101,7 @@ export function StatementOutput() {
     [format, showLevels, translateRole, translateUi, outputLanguage, separateAck],
   );
   const statement = useMemo(() => generateStatement(authors, statementOptions), [authors, statementOptions]);
+  const spans = useMemo(() => statementSpans(authors, statementOptions), [authors, statementOptions]);
   const issues = useMemo(() => validateContributions(authors), [authors]);
   const hasAuthors = authors.length > 0;
   const isReady = Boolean(statement) && issues.length === 0;
@@ -132,7 +138,7 @@ export function StatementOutput() {
 
   // Only the statement's own mark: a cell may have taken over before this leave event lands.
   function clearPhraseLink() {
-    const from = useContributionStore.getState().statementLink?.from;
+    const from = useHoverStore.getState().statementLink?.from;
     if (from === "phrase" || from === "name" || from === "role") setStatementLink(null);
   }
 
@@ -299,7 +305,7 @@ export function StatementOutput() {
               settled ? "enter-fade" : ""
             }`}
           >
-            {statementSpans(authors, statementOptions).map((span, spanIndex) => {
+            {spans.map((span, spanIndex) => {
               const authorId = span.cell?.authorId ?? span.authorId;
               if (span.role) {
                 // A role's name in a by-role statement: the same popover as the grid's role label.

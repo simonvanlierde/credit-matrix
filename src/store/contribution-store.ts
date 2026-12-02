@@ -130,6 +130,17 @@ interface StatementLink {
   from: "cell" | "phrase" | "author" | "name" | "role";
 }
 
+/**
+ * Pointer and focus marks, apart from the persisted store: they change on every hover, and a write
+ * here re-runs only the selectors that read them.
+ */
+export const useHoverStore = create<{
+  /** The cell the Review line under the pointer or focus is about. */
+  reviewHighlight: ReviewCell | null;
+  /** The cell and statement phrase to mark together. */
+  statementLink: StatementLink | null;
+}>()(() => ({ reviewHighlight: null, statementLink: null }));
+
 /** A request to the contributor list to focus one person's row. */
 interface ListFocus {
   authorId: string;
@@ -176,10 +187,6 @@ interface ContributionState {
   asks: Record<string, Ask>;
   /** Mirrors the active draft's `selfId`. */
   selfId: string | null;
-  /** The cell the Review line under the pointer or focus is about. Ephemeral. */
-  reviewHighlight: ReviewCell | null;
-  /** The cell and statement phrase to mark together. Ephemeral. */
-  statementLink: StatementLink | null;
   /** The cells a Review choice just changed, so the grid can mark the change. Ephemeral. */
   reviewSettled: { contributorId: string; targets: Target[] } | null;
   /** The contributor whose answers the Review tab should bring into view. Ephemeral. */
@@ -432,8 +439,7 @@ function applyDraft(state: ContributionState, draft: Draft): void {
 
 /** Drop the highlights and focus targets that point into the draft on screen. */
 function clearPointers(state: ContributionState): void {
-  state.reviewHighlight = null;
-  state.statementLink = null;
+  useHoverStore.setState({ reviewHighlight: null, statementLink: null });
   state.reviewSettled = null;
   state.reviewFocus = null;
   state.listFocus = null;
@@ -1151,8 +1157,6 @@ export const useContributionStore = create<ContributionState>()(
       claim: null,
       asks: {},
       selfId: null,
-      reviewHighlight: null,
-      statementLink: null,
       reviewSettled: null,
       reviewFocus: null,
       recentReply: null,
@@ -1309,15 +1313,9 @@ export const useContributionStore = create<ContributionState>()(
           state.selfId = contributorId;
         }),
 
-      setReviewHighlight: (cell) =>
-        set((state) => {
-          state.reviewHighlight = cell;
-        }),
+      setReviewHighlight: (cell) => useHoverStore.setState({ reviewHighlight: cell }),
 
-      setStatementLink: (link) =>
-        set((state) => {
-          state.statementLink = link;
-        }),
+      setStatementLink: (link) => useHoverStore.setState({ statementLink: link }),
 
       setListFocus: (request) =>
         set((state) => {

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuthor } from "@/core";
-import { useAskSummary, useContributionStore } from "./contribution-store";
+import { useAskSummary, useContributionStore, useHoverStore } from "./contribution-store";
 
 vi.mock("@/lib/reload-for-new-build", () => ({ reloadForNewerSave: vi.fn(() => true) }));
 
@@ -9,14 +9,17 @@ const initial = useContributionStore.getState();
 const store = () => useContributionStore.getState();
 
 describe("workspace view state", () => {
-  beforeEach(() => useContributionStore.setState(initial, true));
+  beforeEach(() => {
+    useContributionStore.setState(initial, true);
+    useHoverStore.setState({ reviewHighlight: null, statementLink: null });
+  });
 
   it("keeps the inspector tab, review highlight, settled cells and self marker", () => {
     store().setInspectorTab("team");
     expect(store().inspectorTab).toBe("team");
 
     store().setReviewHighlight({ contributorId: "a1", target: "Software" });
-    expect(store().reviewHighlight).toEqual({ contributorId: "a1", target: "Software" });
+    expect(useHoverStore.getState().reviewHighlight).toEqual({ contributorId: "a1", target: "Software" });
 
     store().setReviewSettled({ contributorId: "a1", targets: ["Software"] });
     expect(store().reviewSettled).toEqual({ contributorId: "a1", targets: ["Software"] });

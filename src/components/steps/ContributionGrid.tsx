@@ -17,7 +17,7 @@ import { useClaimLock } from "@/lib/use-claim-lock";
 import { useCreditTranslators } from "@/lib/use-credit-translators";
 import { useDark } from "@/lib/use-dark";
 import { useSettled } from "@/lib/use-settled";
-import { type InputMode, useAskSummary, useContributionStore } from "@/store/contribution-store";
+import { type InputMode, useAskSummary, useContributionStore, useHoverStore } from "@/store/contribution-store";
 import { BulkAssignMenu, useBulkUndo } from "./BulkAssignMenu";
 import { GettingStarted } from "./GettingStarted";
 import { GridViewSettings } from "./GridViewSettings";
@@ -82,29 +82,27 @@ export function ContributionGrid() {
   const recentReply = useContributionStore((s) => s.recentReply);
   const asks = useContributionStore((s) => s.asks);
   const selfId = useContributionStore((s) => s.selfId);
-  const reviewHighlight = useContributionStore((s) => s.reviewHighlight);
+  const reviewHighlight = useHoverStore((s) => s.reviewHighlight);
   const reviewSettled = useContributionStore((s) => s.reviewSettled);
   const openReview = useContributionStore((s) => s.openReview);
   const setInspectorTab = useContributionStore((s) => s.setInspectorTab);
   const setStatementLink = useContributionStore((s) => s.setStatementLink);
   // A string, so hovering a cell (which only the statement shows) re-renders nothing here.
-  const linkedFromPhrase = useContributionStore((s) =>
+  const linkedFromPhrase = useHoverStore((s) =>
     s.statementLink?.from === "phrase" ? `${s.statementLink.contributorId}:${s.statementLink.role}` : null,
   );
   // The person hovered in the sidebar, by name in the statement or by their header: their whole column is marked.
-  const linkedPerson = useContributionStore((s) => {
+  const linkedPerson = useHoverStore((s) => {
     const link = s.statementLink;
     return link && (link.from === "author" || link.from === "name") ? (link.contributorId ?? null) : null;
   });
   // The role whose label is under the pointer: its row is marked, and its phrases in the statement.
-  const linkedRole = useContributionStore((s) =>
-    s.statementLink?.from === "role" ? (s.statementLink.role ?? null) : null,
-  );
+  const linkedRole = useHoverStore((s) => (s.statementLink?.from === "role" ? (s.statementLink.role ?? null) : null));
   /** Pointer-only link from a header; a tap sends no leave, and the keyboard reaches cells instead. */
   const headerLink = (link: { contributorId: string; from: "author" } | { role: CreditRoleName; from: "role" }) => ({
     onPointerEnter: (event: PointerEvent) => event.pointerType === "mouse" && setStatementLink(link),
     onPointerLeave: (event: PointerEvent) => {
-      if (event.pointerType === "mouse" && useContributionStore.getState().statementLink?.from === link.from)
+      if (event.pointerType === "mouse" && useHoverStore.getState().statementLink?.from === link.from)
         setStatementLink(null);
     },
   });
@@ -369,7 +367,7 @@ export function ContributionGrid() {
       const role = target && CREDIT_ROLES[target.roleIndex]?.name;
       if (target && role) setStatementLink({ contributorId: target.author.id, role, from: "cell" });
       // Only a cell's own mark: leave events can land after the statement has taken over.
-      else if (useContributionStore.getState().statementLink?.from === "cell") setStatementLink(null);
+      else if (useHoverStore.getState().statementLink?.from === "cell") setStatementLink(null);
     },
     openPicker: (authorId, roleIndex, event) => {
       event.preventDefault();
@@ -1111,7 +1109,7 @@ function GridLegend({
   side: boolean;
 }) {
   const t = useTranslations();
-  const linkedId = useContributionStore((s) => s.statementLink?.contributorId ?? null);
+  const linkedId = useHoverStore((s) => s.statementLink?.contributorId ?? null);
   const hue = (linkedId && hueForId?.(linkedId)) || monoColor;
   // Below the grid it reads None → Lead left to right, as the fills grow; beside it, Lead on top,
   // as the figure's side key does.
