@@ -13,8 +13,8 @@ const SECTIONS = [
   "Using CRediT Matrix",
   "How accessible CRediT Matrix is",
   "Known problems",
-  "Tell us about a problem",
-  "How we check",
+  "Report a problem",
+  "How I check",
   "Tested with",
   "About this statement",
 ];

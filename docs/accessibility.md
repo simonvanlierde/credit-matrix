@@ -1,7 +1,7 @@
 <!--
 Keep this statement true. Every claim must be checkable in this repository: the tests in e2e/,
 the lint rules in biome.json, the styles in src/app/globals.css. When a known problem is fixed,
-move its bullet from "Known problems" to "How we check" in the same pull request as the fix.
+move its bullet from "Known problems" to "How I check" in the same pull request as the fix.
 The site renders this file at /accessibility, so write plain Markdown with absolute links, or #anchors within this page.
 e2e/accessibility-statement.spec.ts checks the headings, the status, the contact and the
 "Last reviewed" date.
@@ -34,7 +34,7 @@ CRediT Matrix aims to meet [WCAG 2.2](https://www.w3.org/TR/WCAG22/) at level AA
 Its conformance is **partially conformant**. The latest review, on 12 November 2026, checked sampled
 pages, browser tests and the implementation against WCAG 2.2 AA. The
 [self-assessment](https://github.com/simonvanlierde/credit-matrix/blob/main/docs/accessibility-assessment.md)
-records the evidence and the checks still needed. We have not tested the app with a screen reader
+records the evidence and the checks still needed. I have not tested the app with a screen reader
 or commissioned an external audit. This review does not assess all requirements of EN 301 549.
 
 ## Known problems
@@ -51,17 +51,17 @@ or commissioned an external audit. This review does not assess all requirements 
   translated by machine. If a label is unclear, switch the language menu to English.
   The CRediT role names come from the reviewed
   [credit-translation](https://github.com/contributorshipcollaboration/credit-translation) project.
-  We need volunteer reviewers, so we cannot give a fix date.
-- **This statement is in English only.** Its exact wording matters, so we don't machine-translate it.
-  Your browser's translate feature gives a rough version. We have no plans to translate this statement.
+  I need volunteer reviewers, so I cannot give a fix date.
+- **This statement is in English only.** Its exact wording matters, so I don't machine-translate it.
+  Your browser's translate feature gives a rough version. I have no plans to translate this statement.
 
-### Content we don't control
+### Content I don't control
 
 - **ORCID sign-in.** Signing a co-author answer opens orcid.org, a separate service run by ORCID.
-  We checked its initial sign-in page, but not the full sign-in process. You can send an answer
+  I checked its initial sign-in page, but not the full sign-in process. You can send an answer
   without signing in.
 
-## Tell us about a problem
+## Report a problem
 
 If something in the app or the web element is hard or impossible for you to use, email
 [credit@duinlab.nl](mailto:credit@duinlab.nl). You can also
@@ -70,15 +70,15 @@ need a GitHub account to report a problem.
 
 Say what you were trying to do, what happened, and which browser and assistive technology you use,
 if any. You will get a reply within 10 working days. If you need this statement, a contribution
-statement or an export in another format, email us and we'll send it.
+statement or an export in another format, email me and I'll send it.
 
-## How we check
+## How I check
 
-We review the app against WCAG 2.2 AA each year. The
+I review the app against WCAG 2.2 AA each year. The
 [self-assessment](https://github.com/simonvanlierde/credit-matrix/blob/main/docs/accessibility-assessment.md)
 lists the pages, checks and evidence for each criterion.
 
-Our browser tests check:
+The browser tests check:
 
 - common tasks with the keyboard, including contributor order, grid navigation and figure downloads;
 - the names, roles, states and messages the app supplies to assistive technology;
@@ -93,9 +93,9 @@ operating systems behave.
 [Biome's accessibility rules](https://biomejs.dev/linter/javascript/rules/#a11y) also check code changes
 for errors such as missing alt text and invalid ARIA attributes.
 
-Passing these checks does not mean we have found every problem. We have not checked spoken output
+Passing these checks does not mean I have found every problem. I have not checked spoken output
 with NVDA, JAWS or VoiceOver, or tested with people who rely on screen readers, switch access or
-voice control. We have not used the app in Firefox or Safari by hand, or tested Windows High Contrast
+voice control. I have not used the app in Firefox or Safari by hand, or tested Windows High Contrast
 by hand.
 
 ### Heatmap text alternatives
@@ -133,4 +133,4 @@ Last reviewed: 12 November 2026
 Next review: by 12 November 2027, or at the next major release if that comes first.
 
 Method: self-assessment by the developer, using the browser and source checks under
-[How we check](#how-we-check). No external audit.
+[How I check](#how-i-check). No external audit.

@@ -151,10 +151,10 @@ at the `v<version>` tag, since Typst Universe shows only the package folder.
 
 - **Unit (Vitest)**: two projects. `core` runs `src/core` under Node and checks the built package:
   its exports, the type snapshot and the CLI. `app` runs the rest under jsdom. If you change the
-  package's interface on purpose, update the snapshots with `pnpm exec vitest run --project core -u`.
+  package's interface intentionally, update the snapshots with `pnpm exec vitest run --project core -u`.
 - **Format fixtures**: `format-fixtures.test.ts` decodes saved files in
   `src/core/__tests__/fixtures/` that never change (a share link, JSON, CSV and JATS). If you change
-  a format on purpose, regenerate the fixture it affects and run `pnpm validate:jats`.
+  a format intentionally, regenerate the fixture it affects and run `pnpm validate:jats`.
 - **Example people**: tests, docs and demos take their contributors from the cast in
   `src/core/__tests__/cast.ts`, dead scientists each picked for a name case (a middle initial, a
   particle, a hyphen, family name first). Build an author with `createAuthor(name)` rather than
@@ -167,22 +167,25 @@ at the `v<version>` tag, since Typst Universe shows only the package folder.
   smallest input that fails: add that input as a fixed test next to the fix.
 - **Mutation tests**: `pnpm mutation` runs [StrykerJS](https://stryker-mutator.io) on the import
   and export code in `src/core` (`export/`, `import.ts`, `share-payload.ts`, `parse-authors.ts`,
-  `statement.ts`, `author.ts`, `merge-row.ts`, `share-link.ts` and `orcid-proof.ts`). It changes the code one small edit at a time and runs the `core` tests
-  against each change, to find code the tests run but do not check. The header of
-  `test/mutation-baseline.txt` keeps the current score. It takes about 18 minutes with its 8
-  workers and 80 to 160 on a CI runner, so pull requests do not run it in full; the Mutation workflow runs it weekly, and from the
-  Actions tab with "Run workflow". `pnpm mutation:diff` mutates the selected source files that changed
-  since the merge base with `origin/main` (set `MUTATION_BASE` for another base) and lists
-  the survivors the baseline lacks. The Mutation diff workflow runs it on ready pull requests that
-  touch that code; it is advisory, not a required check. It cannot see survivors in files you did
-  not change, and a line you edit that carries a kept survivor shows up as new until you re-run
-  `pnpm mutation` and commit the list. The full run fails on a survivor the list does not have, and only warns
-  when the runner kills a listed one (it times out on some mutants a local run lets live). Run it on
-  the Node version in `.node-version`: another version moves the score by about half a point. It
-  writes an HTML report to `reports/mutation/` and the mutants no test kills to
-  `test/mutation-baseline.txt`. Commit that list with your change, and look at what the diff
-  adds: a new survivor is a test to write, or a change that does nothing. A survivor no test can
-  tell apart keeps its reason after `  # kept: ` at the end of its line, and the next run keeps it.
+  `statement.ts`, `author.ts`, `merge-row.ts`, `share-link.ts` and `orcid-proof.ts`). It edits the
+  code one small change at a time and runs the `core` tests to find lines the tests reach but do
+  not check. Run it on the Node version in `.node-version`: another version moves the score by
+  about half a point.
+
+  A full run takes about 18 minutes locally (8 workers) and 80 to 160 minutes in CI, so pull
+  requests do not run it. The Mutation workflow runs it weekly and on demand. `pnpm mutation:diff`
+  mutates only the selected files changed since the merge base with `origin/main` (set
+  `MUTATION_BASE` for another base) and lists survivors missing from the baseline. The advisory
+  Mutation diff workflow runs it on ready pull requests that touch those files. It cannot see
+  survivors in unchanged files, and an edited line that has a kept survivor appears as new until
+  you re-run `pnpm mutation` and commit the baseline.
+
+  The full run writes an HTML report to `reports/mutation/` and the surviving mutants (plus the
+  score in its header) to `test/mutation-baseline.txt`. It fails on an unlisted survivor and warns
+  when a listed one is killed (CI times out on some mutants a local run lets live). Commit the
+  updated list with your change: a new survivor means a missing test or dead code. A survivor no
+  test can tell apart keeps its reason after `  # kept: ` at the end of its line, which the next
+  run preserves.
 - **Benchmarks**: `pnpm bench` runs `src/core/bench/*.bench.ts`, but prints timings only under
   CodSpeed, which measures them on pull requests that touch `src/core/`. A PR that adds or changes a parser,
   importer, exporter or other code that takes user-sized input (anything bounded by `MAX_AUTHORS` or

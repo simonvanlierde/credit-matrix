@@ -119,7 +119,7 @@ that matter. The role names are the NISO names, with an en dash in `Writing – 
 ```
 
 The app stores one score per level: 33 for supporting, 66 for equal and 100 for lead (Yes/No mode
-uses 0 and 100). A file you write by hand may carry any score from 0 to 100. It maps to a level:
+uses 0 and 100). A file you write by hand may use any score from 0 to 100. It maps to a level:
 67 to 100 is lead, 34 to 66 is equal, 1 to 33 is supporting, 0 is no contribution. `latex-credits`
 passes the score through, divided by 100.
 
@@ -396,7 +396,7 @@ Prints the contributions in another format. `--to` is required.
 | --- | --- | --- |
 | `json` | Native JSON export (version 2) | Keeps scores, ORCID iDs, markers and ask answers. Use it to move a roster between tools. |
 | `csv` | One row per person, one column per role | Scores 0 to 100. Imports keep `First name` and `Surname` columns, plus an optional `Middle name`, beside `Name`. Both required part headers must be present. Rows with empty parts use the display name. Also has columns for type, equal contribution and corresponding. With a group in the roster, a `Kind` column marks it `group`, and `Alias`, `ROR`, `Members` and `Members are` (`authors` or `collaborators`) columns hold the rest. |
-| `jats` | JATS4R `<contrib-group>` in a minimal `<article>` | Roles carry a `degree-contribution` level unless `--yes-no`. A group is a `<collab>` (1.3) or `<collab-wrap>` (1.4, see `--jats-version`), its members a `<contrib-group>`: nested in the `<collab-wrap>` in 1.4, after the main group and linked by an `<xref>` in 1.3 (the JATS4R rules forbid a `<contrib>` inside a `<collab>`). |
+| `jats` | JATS4R `<contrib-group>` in a minimal `<article>` | Roles include a `degree-contribution` level unless `--yes-no`. A group is a `<collab>` (1.3) or `<collab-wrap>` (1.4, see `--jats-version`), its members a `<contrib-group>`: nested in the `<collab-wrap>` in 1.4, after the main group and linked by an `<xref>` in 1.3 (the JATS4R rules forbid a `<contrib>` inside a `<collab>`). |
 | `crossref` | The `<contributors>` block of a Crossref deposit (schema 5.5.0) | Has no levels. Non-authors get the role type `other`. A group is an `<organization>`; Crossref has no roles for one, so they are dropped (an XML comment says so). |
 | `md` | A Markdown table of people and roles | Role names follow `--locale`. Levels shown as (Equal), (Supporting). |
 | `latex-credits` | `\credit` lines for the latex-credits package | The score divided by 100 (the app's levels give 1, 0.66 and 0.33); `--yes-no` writes 1 or 0. Authors only. Exits 1 if nobody has a role. |
@@ -743,7 +743,7 @@ credit-matrix ask <file> --contributor <name or id> [--blank] [--base-url <url>]
 ```
 
 Prints one link that asks a contributor to check their roles in the app, or with `--blank` to
-fill them in from scratch. The link carries only that person's row and the file's title.
+fill them in from scratch. The link holds only that person's row and the file's title.
 They sit in the URL fragment, so the app's server never receives them. The reply link the contributor sends back
 reads with `convert` (`credit-matrix convert reply.txt --to json`).
 
@@ -783,7 +783,7 @@ $ credit-matrix ask contributors.json --contributor rosalind --blank --base-url 
 https://example.org/credit/#s=dcq7CsJAEEbhVwl_PSsmsxdnen0A25BiLwqLYYUEtAh5dxsbCznVB2fDCzoQChSOOQfpo8kid2PLUIxkYZOd9ynldGPPIGQoluca59oKCAnaE97QPoi1fPI2OGFChI4b6u_coLh-2Z0P3WWJ7THXBsIKHY_0t2mf9g8
 ```
 
-The CLI does not set the yes/no flag that links from the app can carry.
+The CLI does not set the yes/no flag that links from the app can include.
 
 ## roles
 
