@@ -354,3 +354,73 @@ def test_a_titled_statement_wins_over_a_lead_paragraph():
     back = "<sec><title>Author contributions</title><p>AS: formal analysis.</p></sec>"
     a = parse_article(_with_body(article(contrib("Ann", "Smith"), back), body))
     assert (a.statement, a.assignments) == ("AS: formal analysis.", {(0, "formal-analysis")})
+
+
+@pytest.mark.parametrize(
+    "lead",
+    [
+        "<bold>Author</bold> <bold>contributions:</bold>",
+        "*<bold>Author contributions:</bold>",
+        "<italic/><bold>Author contributions:</bold>",
+        '<xref ref-type="fn" rid="n1">a</xref><bold>Author contributions:</bold>',
+        "Author contributions —",
+    ],
+)
+def test_lead_phrases_split_or_marked_by_markup(lead):
+    back = f"<sec><title>Notes</title><p>{lead} AS: software. BJ: visualization.</p></sec>"
+    a = parse_article(article(_TWO, back))
+    assert (a.style, a.assignments) == ("statement_text", {(0, "software"), (1, "visualization")})
+
+
+_LEADING = "<p>Author contributions: AS: software. BJ: visualization.</p>"
+
+
+@pytest.mark.parametrize(
+    ("where", "xml"),
+    [
+        ("reference list", article(_TWO, f"<ref-list><title>References</title>{_LEADING}</ref-list>")),
+        (
+            "abstract",
+            article(_TWO).replace(
+                b"<contrib-group>",
+                b"<abstract><p>Contributions: we release open software and a visualization tool.</p></abstract>"
+                b"<contrib-group>",
+            ),
+        ),
+        (
+            "reply",
+            article(_TWO).replace(
+                b"</article>",
+                f'<sub-article article-type="reply"><front-stub/><body>{_LEADING}</body></sub-article></article>'.encode(),
+            ),
+        ),
+        (
+            "correction sub-article",
+            article(_TWO).replace(
+                b"</article>",
+                f'<sub-article article-type="correction"><front-stub/><body>{_LEADING}</body></sub-article></article>'.encode(),
+            ),
+        ),
+    ],
+)
+def test_paragraphs_outside_the_articles_own_matter_are_not_read(where, xml):
+    assert parse_article(xml).statement is None, where
+
+
+def test_a_lead_paragraph_in_author_notes_is_read():
+    notes = f"<author-notes><fn>{_LEADING}</fn></author-notes>".encode()
+    xml = article(_TWO).replace(b"<pub-date>", notes + b"<pub-date>")
+    assert parse_article(xml).assignments == {(0, "software"), (1, "visualization")}
+
+
+@pytest.mark.parametrize("kind", ["correction", "partial-retraction", "removal"])
+def test_notice_types_get_no_lead_paragraph_read(kind):
+    xml = _with_body(article(_TWO), _LEADING).replace(b"<article ", f'<article article-type="{kind}" '.encode())
+    assert parse_article(xml).statement is None
+
+
+def test_a_back_matter_lead_paragraph_beats_one_in_the_body():
+    body = "<sec><title>Methods</title><p>Authors' contributions: AS: visualization.</p></sec>"
+    back = "<sec><title>Notes</title><p>Author contributions: AS: formal analysis.</p></sec>"
+    a = parse_article(_with_body(article(contrib("Ann", "Smith"), back), body))
+    assert a.assignments == {(0, "formal-analysis")}

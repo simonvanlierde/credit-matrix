@@ -196,3 +196,24 @@ def test_trim_keeps_a_body_paragraph_that_opens_with_a_statement_lead():
     text = etree.tostring(root)
     assert b"A patient" not in text and b"Funding" not in text and b"<title>DISCLOSURES</title>" in text
     assert jats.parse_element(root) == full and full.style == "statement_text"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # the parser never reads a reference list, so dropping it changes nothing
+        "<sec><title>Refs</title><ref-list><title>R</title><p>Author contributions: AS: software."
+        " BJ: visualization.</p></ref-list></sec>",
+        # an fn's title is its first <p><bold>: dropping the "Note" paragraph would make the lead its title
+        "<table-wrap><table-wrap-foot><fn><p><bold>Note</bold> x</p><p><bold>Author contributions:</bold>"
+        " AS: software. BJ: visualization.</p></fn></table-wrap-foot></table-wrap>",
+    ],
+)
+def test_trimmed_article_parses_as_its_original(body):
+    xml = article(contrib("Ann", "Smith") + contrib("Bo", "Jones")).replace(
+        b"</front>", f"</front><body><p>Text.</p>{body}</body>".encode()
+    )
+    full = jats.parse_element(etree.fromstring(xml, jats.PARSER))
+    root = etree.fromstring(xml, jats.PARSER)
+    trim.trim_article(root)
+    assert jats.parse_element(root) == full

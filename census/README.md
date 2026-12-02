@@ -116,11 +116,13 @@ A role URL that is malformed ("contributor-roles/formal analysis/") is read from
 and keeps its tagged style. Members of a consortium author are not counted as authors.
 
 The statement search reads sections and notes titled as one ("Author contributions", "CRediT
-authorship contribution statement", "Contributors", ...). After those, it reads a paragraph in any
-section that opens with such a heading itself, as case reports print it under "DISCLOSURES" ("Author
-contributions: A.B. wrote ..."), with the heading dropped. A bare "Contributions" counts only outside
-the body. A correction notice (`article-type="correction"` and the like) gets no such paragraph read:
-its roles belong to the article it corrects.
+authorship contribution statement", "Contributors", ...). After those, back matter first, it reads a
+paragraph that opens with such a heading itself, as case reports print it under "DISCLOSURES" ("Author
+contributions: A.B. wrote ..."), with the heading dropped. Such a paragraph counts in the body, back
+matter and author notes, not in an abstract, a reference list or a sub-article other than a
+translation. A bare "Contributions" counts only outside the body. A notice about another article
+(`article-type="correction"`, `"retraction"` and the like) gets no such paragraph read: its roles belong
+to that article.
 
 Statements are parsed by rules (`src/census/statement.py`). The parser splits a statement into
 clauses and pairs authors with roles inside each, so a clause with no CRediT wording ("C.D. drew the

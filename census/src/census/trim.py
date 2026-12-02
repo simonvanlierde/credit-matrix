@@ -46,9 +46,11 @@ def _candidate(el: etree._Element) -> bool:
 
 def _read(el: etree._Element) -> bool:
     """Does the parser read `el`: a statement candidate, a paragraph that may open with a statement's lead
-    phrase, or a per-author footnote (jats.parse_element's `fns`)?"""
+    phrase (or an fn holding one), or a per-author footnote (jats.parse_element's `fns`)?"""
     if el.tag == "p":
         return _lead(el)
+    if el.tag == "fn" and any(map(_lead, el.iterfind("p"))):
+        return True  # whole: its first <p><bold> is its title to the parser
     if el.tag == "fn" and (el.get("fn-type") == "con" or _CON_ID_RE.fullmatch(el.get("id", ""))):
         return True
     return _candidate(el)

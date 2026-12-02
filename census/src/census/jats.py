@@ -41,30 +41,50 @@ _CON_ID_RE = re.compile(r"con\d+")
 _CANDIDATE_TAGS = {"sec", "fn-group", "notes", "fn"}
 # A paragraph that opens with its own heading, in any section ("DISCLOSURES", "Notes", none): "Author
 # contributions:", "Specific author contributions.", "Authors' contributions:", "Contributions:", "Author
-# contribution statement:", "CRediT authorship contribution statement:". A bare "Contributions:" in the
-# body is the paper's own, as with _BARE_TITLE_RE.
+# contribution statement:", "CRediT authorship contribution statement:", then a colon, full stop or dash.
+# A footnote marker may come first ("*", "a"). A bare "Contributions:" in the body is the paper's own, as
+# with _BARE_TITLE_RE.
 _LEAD_RE = re.compile(
-    r"\W*(?:specific )?(?P<who>(?:the )?authors?\W{0,3} ?|credit authorship )?contributions?(?: statement)? ?[:.]",
+    r"[\W\d]*(?:(?:[a-z]\W+)?(?:specific )?(?P<who>(?:the )?authors?\W{0,3} ?|credit authorship )|(?:specific )?)"
+    r"contributions?(?: statement)? ?[:.\u2013\u2014-]",
     re.IGNORECASE,
 )
-# A notice that corrects another article: its roles belong to that article.
-_NOTICE_TYPES = {"correction", "erratum", "retraction", "expression-of-concern", "addendum"}
+# A notice about another article: its roles belong to that article.
+_NOTICE_TYPES = {
+    "correction",
+    "erratum",
+    "retraction",
+    "partial-retraction",
+    "removal",
+    "expression-of-concern",
+    "addendum",
+}
 
 
 def _lead(p: etree._Element) -> bool:
-    """Could `p` open with _LEAD_RE? Looks only at its first text, plain or in a first child such as
-    <bold><italic>, so most paragraphs cost a substring test."""
+    """Could `p` open with _LEAD_RE? Looks at its first 60 characters only, read across children when its
+    own text is shorter, so most paragraphs cost a substring test."""
     head = p.text or ""
-    if not head.strip() and len(p):
-        head = "".join(p[0].itertext()) + (p[0].tail or "")
+    if len(head) < 60 and len(p):
+        head = ""
+        for chunk in p.itertext():
+            head += chunk
+            if len(head) >= 60:
+                break
     return "ontribut" in head[:60].lower()
 
 
 def _lead_statement(p: etree._Element) -> str | None:
-    """The text of `p` after its lead phrase, if `p` opens with one."""
+    """The text of `p` after its lead phrase, if `p` opens with one and belongs to the article's own matter:
+    not a reference list, not front matter but author notes, not a sub-article other than a translation."""
     if not _lead(p) or not (match := _LEAD_RE.match(text := _text(p))):
         return None
-    if not match.group("who") and any(a.tag == "body" for a in p.iterancestors()):
+    tags = set()
+    for a in p.iterancestors():
+        if a.tag == "ref-list" or (a.tag == "sub-article" and a.get("article-type") not in (None, "translation")):
+            return None
+        tags.add(a.tag)
+    if ("front" in tags and "author-notes" not in tags) or (not match.group("who") and "body" in tags):
         return None
     return text[match.end() :].strip()
 
@@ -214,10 +234,11 @@ def _statement_candidates(root: etree._Element, nodes: list[etree._Element]):
             yield text
     if root.get("article-type") in _NOTICE_TYPES:
         return
-    # After every titled hit, so an article that has one reads the same.
-    for p in root.iter("p"):
-        if (text := _lead_statement(p)) and find_roles(clean(text)):
-            yield text
+    # After every titled hit, so an article that has one reads the same; back matter first, as for those.
+    for part in ([back] if back is not None else []) + [child for child in root if child is not back]:
+        for p in part.iter("p"):
+            if (text := _lead_statement(p)) and find_roles(clean(text)):
+                yield text
 
 
 def parse_article(xml: bytes) -> Article:
