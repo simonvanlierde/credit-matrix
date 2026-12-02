@@ -21,3 +21,6 @@ overrides:
   # three advisories (GHSA-4mjr-xmp4-gh2g, GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx). Drop once
   # stryker moves to typed-rest-client 3.
   "typed-rest-client>qs": "^6.16.0"
+  # @stryker-mutator/core pins minimatch ~10.2.4, which has two advisories (escape() mismatch, globparts
+  # amplification DoS), fixed in 11.0.8. Drop once stryker moves to minimatch 11.
+  "@stryker-mutator/core>minimatch": "^11.0.8"

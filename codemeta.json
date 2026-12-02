@@ -45,6 +45,12 @@
     "Jupyter Book",
     "LaTeX",
     "RO-Crate",
-    "heatmap"
+    "heatmap",
+    "cli",
+    "credit-taxonomy",
+    "jats",
+    "quarto-extension",
+    "vite",
+    "web-component"
   ]
 }

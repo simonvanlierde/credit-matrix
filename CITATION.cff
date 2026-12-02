@@ -41,6 +41,12 @@ keywords:
   - Sphinx
   - Jupyter Book
   - LaTeX
+  - cli
+  - credit-taxonomy
+  - jats
+  - quarto-extension
+  - vite
+  - web-component
 version: "0.13.0"
 date-released: "2026-11-16"
 # Concept DOI: resolves to all versions, so it stays fixed across releases.
