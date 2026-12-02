@@ -21,18 +21,13 @@ commit-msg:
             root: .
 
 pre-push:
-    parallel: true
     commands:
-        # CI runs `pnpm verify`, the serial form of these two chains. Typecheck needs the built package, so
-        # it follows the build. A push that changes only Markdown, docs/ or LICENSE skips both.
-        verify-unit:
+        # Serial on purpose: the package build rewrites src/core/dist while vitest reads it.
+        # Pushes that change only docs/ or LICENSE skip it; READMEs stay in, since tests read them.
+        verify:
             glob: "*"
-            exclude: ["*.md", "docs/**", "LICENSE"]
-            run: pnpm lint && pnpm test:coverage
-        verify-integrations:
-            glob: "*"
-            exclude: ["*.md", "docs/**", "LICENSE"]
-            run: pnpm --filter credit-matrix build && pnpm typecheck && pnpm check:integrations && pnpm test:integrations
+            exclude: ["docs/**", "LICENSE"]
+            run: pnpm verify
         census:
             # "census/**/*.ext" would skip files directly in census/ (uv.lock, pyproject.toml).
             glob: "census/{**/*.py,*.toml,*.lock}"
