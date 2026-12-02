@@ -119,8 +119,8 @@ The statement search reads sections and notes titled as one ("Author contributio
 authorship contribution statement", "Contributors", ...). After those, back matter first, it reads a
 paragraph that opens with such a heading itself, as case reports print it under "DISCLOSURES" ("Author
 contributions: A.B. wrote ..."), with the heading dropped. Such a paragraph counts in the body, back
-matter and author notes, not in an abstract, a reference list or a sub-article other than a
-translation. A bare "Contributions" counts only outside the body. A notice about another article
+matter and front-matter notes, not in an abstract, a reference list, a reply or a sub-article other
+than a translation. A bare "Contributions" counts only outside the body. A notice about another article
 (`article-type="correction"`, `"retraction"` and the like) gets no such paragraph read: its roles belong
 to that article.
 
