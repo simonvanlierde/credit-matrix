@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import process from "node:process";
 import { expect, type Page, test } from "@playwright/test";
-import { asReturningVisitor, scan } from "./helpers";
+import { asReturningVisitor, onScreen, scan } from "./helpers";
 
 // With READER_MODEL_DIR set for the build too (vite.config.mts), the worker reads that local export at
 // /reader-model/, which this routes to its files. The service worker would answer those requests itself.
@@ -188,5 +188,5 @@ test("shared initials and negated credit need explicit review with the real mode
   await expect(negation.getByText(/^1 role to add for 1 contributor/)).toBeVisible();
   await expect((await scan(page)).violations).toEqual([]);
   await apply.click();
-  await expect(page.getByText("1 role added from the statement.")).toBeVisible();
+  await expect(onScreen(page, "1 role added from the statement.")).toBeVisible();
 });
