@@ -87,6 +87,10 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
     assert release.verify(out, cache) == []
     assert package["title"] == "CRediT census t" and package["homepage"].endswith("/census")
     assert [lic["name"] for lic in package["licenses"]] == ["CC0-1.0", "LicenseRef-CC-BY-CC0-as-published"]
+    # zstd, not DuckDB's default Snappy: smaller files for the archived release.
+    for resource in (r for r in package["resources"] if r["path"].endswith(".parquet")):
+        codecs = con.sql(f"SELECT DISTINCT compression FROM parquet_metadata('{out}/{resource['path']}')").fetchall()
+        assert set(codecs) <= {("ZSTD",)}, resource["path"]  # an empty table has no row group
     card = " ".join((out / "data/readme.md").read_text().split())
     assert "ORCID iDs, and statement text may name authors. Both are personal data under the GDPR." in card
     assert "request removal of an ORCID or name" in card
