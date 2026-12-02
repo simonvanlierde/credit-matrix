@@ -62,6 +62,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The [CRediT census](https://credit.duinlab.nl/census) puts the charts first and explains the
+  difference between explicit CRediT use, roles found in prose and overlap with OpenAlex.
 - The census reads a tagged article's roles from the contributions statement it prints instead of
   the publisher's JATS role tags, and keeps the tags only where the rule parser finds fewer authors
   than they name. The two disagree in 62% of `jats4r` articles (75% at MDPI) and 18% of `plos_uri`

@@ -1070,7 +1070,7 @@ msgid "tabNorms"
 msgstr "Nelle pubblicazioni"
 
 msgid "normsIntro"
-msgstr "Quanto spesso gli articoli pubblicati in un settore assegnano ciascun ruolo, per posizione dell’autore. È contesto, non un consiglio: ciò che è comune altrove non dice nulla di ciò che hanno fatto i tuoi coautori."
+msgstr "Scopri con quale frequenza viene assegnato ciascun ruolo agli autori del tuo settore. Questi dati non suggeriscono ruoli per il tuo gruppo."
 
 msgid "normsField"
 msgstr "Il tuo settore"
@@ -1079,7 +1079,7 @@ msgid "normsFieldPlaceholder"
 msgstr "Scegli un settore"
 
 msgid "normsEmpty"
-msgstr "Scegli il tuo settore per vedere le quote. L’app non conosce il settore del tuo articolo, e niente qui cambia la tua griglia."
+msgstr "Scegli un settore per vederne i dati. La bozza resta invariata."
 
 msgid "normsFieldGone"
 msgstr "Il settore salvato, <name>{field}</name>, non ha dati in questa istantanea. Scegli un settore per vedere le quote."
@@ -1427,7 +1427,7 @@ msgid "errStatementNoRoles"
 msgstr "Non è stato possibile associare alcun ruolo CRediT ai contributori di questa bozza. Verifica che la dichiarazione li nomini come la bozza, per nome o iniziali."
 
 msgid "censusAboutLink"
-msgstr "Censimento CRediT: come gli articoli usano CRediT"
+msgstr "Esplora il censimento CRediT"
 
 msgid "censusBack"
 msgstr "Torna a CRediT Matrix"
@@ -1436,52 +1436,52 @@ msgid "censusTitle"
 msgstr "Censimento CRediT"
 
 msgid "censusHeadline"
-msgstr "Nel {year}, il censimento ha rilevato un uso esplicito di CRediT nel {share} degli articoli di ricerca ad accesso aperto in Europe PMC."
+msgstr "Nel {year}, il {share} degli articoli di ricerca ad accesso aperto del censimento ha usato CRediT in modo esplicito."
 
 msgid "censusLead"
-msgstr "Il censimento legge i ruoli nei tag e nelle dichiarazioni di contributo di {articles} articoli ad accesso aperto in Europe PMC."
+msgstr "Abbiamo cercato i ruoli degli autori in {articles} articoli ad accesso aperto di Europe PMC. I grafici riguardano articoli di ricerca, compresi i preprint, per lo più in ambito biomedico."
 
 msgid "censusAccuracyTitle"
-msgstr "Accordo dell’encoder sulle dichiarazioni riservate al test"
+msgstr "Con quale precisione il modello interpreta le dichiarazioni?"
 
 msgid "censusAccuracy"
-msgstr "Su {articles} dichiarazioni riservate al test, l’accordo delle coppie autore–ruolo di {reader} con le annotazioni di riferimento di modelli linguistici ha raggiunto un F1 di {worded} per i termini CRediT e di {narrative} per la prosa."
+msgstr "Su {articles} dichiarazioni riservate al test, {reader} ha ottenuto un punteggio F1 di {worded} per le coppie autore–ruolo nei testi con termini CRediT e di {narrative} nella prosa. Le annotazioni di riferimento sono state prodotte da modelli linguistici e non da persone."
 
 msgid "censusIncomplete"
-msgstr "Questa istantanea è incompleta: alcuni file sorgente non sono stati letti, o alcune riviste non hanno ancora un settore."
+msgstr "Questa versione del censimento è incompleta. Mancano alcuni file di origine o il settore di alcune riviste."
 
 msgid "censusAdoptionTitle"
-msgstr "Uso di CRediT e ruoli estratti nel tempo"
+msgstr "Uso di CRediT per anno"
 
 msgid "censusAdoptionCaption"
-msgstr "Quota degli articoli di ricerca per anno. L’uso esplicito conta i tag dei ruoli e i termini CRediT che le regole collegano a un autore. L’estrazione dalla prosa conta gli articoli in cui l’encoder trova ruoli senza termini distintivi di CRediT. Il tratteggio indica l’anno parziale {year}."
+msgstr "Percentuali degli articoli di ricerca. L’uso esplicito comprende i tag e i termini CRediT associati agli autori. Il grafico sulla prosa conta gli articoli in cui il modello ha trovato ruoli senza termini distintivi di CRediT. Il tratto discontinuo indica che i dati del {year} sono parziali."
 
 msgid "censusExplicit"
 msgstr "Uso esplicito di CRediT"
 
 msgid "censusNarrative"
-msgstr "Ruoli estratti dalla prosa"
+msgstr "Ruoli individuati nella prosa"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Questa istantanea non contiene un conteggio completo dei ruoli estratti dalla prosa."
+msgstr "Questa versione del censimento non contiene un conteggio completo delle dichiarazioni in prosa."
 
 msgid "censusCompareTitle"
-msgstr "OpenAlex accanto al censimento"
+msgstr "Sovrapposizione con OpenAlex"
 
 msgid "censusCompareCaption"
-msgstr "Quota di tutti gli articoli di ricerca con ruoli CRediT, per anno di pubblicazione. La seconda linea conta gli articoli con ruoli in entrambe le fonti e lo stesso numero di autori. Abbiamo cercato in OpenAlex {queried} dei {eligible} articoli idonei. Sono idonei gli articoli con ruoli nel censimento e un DOI utilizzabile per la ricerca. Dati OpenAlex (CC0), recuperati a partire dal {date}."
+msgstr "Entrambe le linee si riferiscono al totale degli articoli di ricerca di quell’anno. Un articolo conta in entrambe le fonti se riporta ruoli e ha lo stesso numero di autori nelle due fonti. I ruoli possono differire. Abbiamo cercato {queried} dei {eligible} articoli con ruoli nel censimento e un DOI utilizzabile per la ricerca. I dati di OpenAlex sono CC0. Prima consultazione: {date}."
 
 msgid "censusSeriesCensus"
-msgstr "Censimento"
+msgstr "Articoli con ruoli nel censimento"
 
 msgid "censusSeriesOpenAlex"
-msgstr "Ruoli registrati nel censimento e in OpenAlex"
+msgstr "Articoli con ruoli in entrambe le fonti"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Ruoli per autore"
 
 msgid "censusRolesPerAuthorCaption"
-msgstr "Numero medio di ruoli di un autore che ne ha almeno uno, per anno di pubblicazione."
+msgstr "Media per anno di pubblicazione tra gli autori con almeno un ruolo."
 
 msgid "censusShowTable"
 msgstr "Mostra come tabella"
@@ -1508,25 +1508,25 @@ msgid "censusShare"
 msgstr "Quota"
 
 msgid "censusStylesTitle"
-msgstr "Come sono marcati i ruoli"
+msgstr "Come vengono indicati i ruoli CRediT negli articoli"
 
 msgid "censusStylesCaption"
-msgstr "Quota di articoli di ricerca per anno, in base a dove sono stati letti i ruoli. Ogni articolo conta una volta, sotto la prima delle quattro forme qui sotto che usa. Le dichiarazioni in prosa non hanno marcatura dei ruoli e non sono mostrate, anche se il modello vi legge dei ruoli. Tutte e quattro usano la stessa scala. Il {year} è ancora in corso di pubblicazione, perciò il suo tratto è tratteggiato."
+msgstr "Percentuali degli articoli di ricerca. Ogni articolo conta nel primo formato dell’elenco che utilizza. I grafici hanno la stessa scala ed escludono la prosa priva di termini distintivi di CRediT. I dati del {year} sono parziali."
 
 msgid "censusStyleJats4r"
 msgstr "Tag di ruolo JATS4R"
 
 msgid "censusStyleJats4rNote"
-msgstr "Ruoli di ogni autore marcati con il vocabolario CRediT, come raccomanda JATS4R, il gruppo che formula raccomandazioni su come marcare gli articoli di rivista"
+msgstr "Ruoli contrassegnati con termini CRediT secondo le raccomandazioni JATS4R"
 
 msgid "censusStylePlosUri"
 msgstr "Tag di URL di ruolo"
 
 msgid "censusStylePlosUriNote"
-msgstr "Ruoli di ogni autore marcati con un indirizzo web CRediT, come fa PLOS"
+msgstr "Ruoli contrassegnati con indirizzi web di CRediT, come nelle riviste PLOS"
 
 msgid "censusStyleStatement"
-msgstr "Dichiarazione di contributo"
+msgstr "Dichiarazione con termini CRediT"
 
 msgid "censusStyleStatementNote"
 msgstr "Un paragrafo che nomina gli autori per iniziali o nome"
@@ -1541,7 +1541,7 @@ msgid "censusFieldsTitle"
 msgstr "Per settore"
 
 msgid "censusFieldsCaption"
-msgstr "Quota di articoli di ricerca del {year} con ruoli CRediT, per settore della rivista in OpenAlex, un indice aperto delle opere scientifiche. I settori sono per rivista, non per articolo. Europe PMC è biomedico per costruzione, quindi gli altri settori sono poco rappresentati. I settori con meno di 1.000 articoli sono omessi."
+msgstr "Percentuale di articoli di ricerca del {year} con ruoli, raggruppati per settore della rivista in OpenAlex. Sono inclusi i settori con almeno 1.000 articoli."
 
 msgid "censusFieldAgriculturalAndBiologicalSciences"
 msgstr "Scienze agrarie e biologiche"
@@ -1601,7 +1601,7 @@ msgid "censusPublishersTitle"
 msgstr "Per editore"
 
 msgid "censusPublishersCaption"
-msgstr "Quota di articoli di ricerca del {year} con ruoli CRediT, nel sottoinsieme ad accesso aperto di Europe PMC, per i {count} editori con più articoli di ricerca lì in quell’anno, nominati come negli articoli."
+msgstr "Percentuale di articoli di ricerca del {year} con ruoli, per i {count} editori con più articoli di ricerca in quell’anno. I nomi degli editori sono quelli riportati negli articoli."
 
 msgid "censusOfArticles"
 msgstr "su {count, plural, one {# articolo} other {# articoli}}"
@@ -1610,7 +1610,7 @@ msgid "censusRolesTitle"
 msgstr "Ruoli per posizione nell’elenco degli autori"
 
 msgid "censusRolesCaption"
-msgstr "Quota degli autori con almeno un ruolo che hanno ciascun ruolo, negli articoli con ruoli e tre o più autori."
+msgstr "Per ciascun ruolo, percentuale degli autori con almeno un ruolo a cui è stato assegnato, considerando tutti gli anni insieme. Contano solo gli articoli di ricerca con ruoli e almeno tre autori."
 
 msgid "censusRole"
 msgstr "Ruolo"
@@ -1631,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "Informazioni su questi dati"
 
 msgid "censusMethod"
-msgstr "I conteggi includono gli articoli di ricerca e i preprint. Sono esclusi i gruppi con meno di 1.000 articoli. La serie inizia nel primo anno con 1.000 articoli che usano esplicitamente CRediT."
+msgstr "La serie inizia dal primo anno in cui almeno 1.000 articoli hanno usato CRediT in modo esplicito. Include gli anni con almeno 1.000 articoli di ricerca."
 
 msgid "censusSnapshot"
 msgstr "Istantanea"
@@ -1652,22 +1652,16 @@ msgid "censusOpenAlex"
 msgstr "Fonti OpenAlex"
 
 msgid "censusDownload"
-msgstr "Scarica i conteggi (JSON)"
+msgstr "Scarica i dati dei grafici (JSON)"
 
 msgid "censusHowTitle"
 msgstr "Come il censimento legge le dichiarazioni"
 
-msgid "censusHowRules"
-msgstr "Il lettore attuale preferisce la dichiarazione pubblicata di un articolo con tag se le regole trovano almeno tanti autori con ruoli quanti ne indicano i tag. Legge anche gli elenchi dei ruoli in testo libero accanto agli autori."
-
-msgid "censusHowModel"
-msgstr "L’encoder adattato Ettin-68M legge le altre dichiarazioni in testo libero, incluse espressioni come «ha progettato lo studio». Le versioni sotto identificano il parser e l’encoder usati per queste cifre."
-
 msgid "censusHowCode"
-msgstr "Il codice del censimento"
+msgstr "Metodi e codice del censimento"
 
 msgid "censusHowModelCard"
-msgstr "La scheda del modello"
+msgstr "Scheda e valutazione del modello"
 
 msgid "doiRolesImported"
 msgstr "Ruoli CRediT importati. Controlla queste assegnazioni prima di applicarle; il record non fornisce livelli di contributo."

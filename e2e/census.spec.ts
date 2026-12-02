@@ -34,8 +34,8 @@ test.describe("CRediT census page", () => {
     await expect(page).toHaveURL(/\/census\/?$/);
 
     await expect(page.getByRole("heading", { name: "CRediT census", exact: true })).toBeVisible();
-    await expect(page.getByText("Encoder agreement on held-out statements")).toBeVisible();
-    await expect(page.getByText("F1 0.97 for CRediT wording")).toBeVisible();
+    await expect(page.getByText("How well does the model read statements?")).toBeVisible();
+    await expect(page.getByText("0.97 F1 for author–role pairs in CRediT wording")).toBeVisible();
     await expect(page.getByText(data.snapshot, { exact: true })).toBeVisible();
     await expect(page.getByText(data.dataset_version, { exact: true })).toBeVisible();
     await expect(page.getByText(data.openalex_sources ?? "", { exact: true })).toBeVisible();
@@ -47,21 +47,19 @@ test.describe("CRediT census page", () => {
     await expect(page.getByRole("button", { name: "Import" })).toBeHidden();
 
     await page.getByText("Show as a table").first().click();
-    await expect(
-      page.getByRole("region", { name: "CRediT use and role recovery over time, as a table" }),
-    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "CRediT use by year, as a table" })).toBeVisible();
   });
 
   test("shows the overlap and the lookup denominator", async ({ page }) => {
     await page.goto("/census");
     const format = new Intl.NumberFormat("en");
     const { queried, eligible } = data.openalex_lookups;
-    await expect(page.getByRole("img", { name: "OpenAlex beside the census" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Overlap with OpenAlex" })).toBeVisible();
+    await expect(page.getByText("Articles with roles in both sources", { exact: true }).first()).toBeVisible();
     await expect(
-      page.getByText("Roles recorded by both the census and OpenAlex", { exact: true }).first(),
-    ).toBeVisible();
-    await expect(
-      page.getByText(`${format.format(queried)} of ${format.format(eligible)} eligible articles`),
+      page.getByText(
+        `${format.format(queried)} of ${format.format(eligible)} articles with census roles and a queryable DOI`,
+      ),
     ).toBeVisible();
   });
 
@@ -69,11 +67,11 @@ test.describe("CRediT census page", () => {
     await page.goto("/census");
     const how = page.getByRole("region", { name: "How the census reads statements" });
     await expect(how.getByRole("heading", { name: "How the census reads statements" })).toBeVisible();
-    await expect(how.getByRole("link", { name: /The census code/ })).toHaveAttribute(
+    await expect(how.getByRole("link", { name: /Census methods and code/ })).toHaveAttribute(
       "href",
       "https://github.com/simonvanlierde/credit-matrix/tree/main/census",
     );
-    await expect(how.getByRole("link", { name: /The model card/ })).toHaveAttribute(
+    await expect(how.getByRole("link", { name: /Model card and evaluation/ })).toHaveAttribute(
       "href",
       "https://github.com/simonvanlierde/credit-matrix/blob/main/census/MODEL_CARD.md",
     );

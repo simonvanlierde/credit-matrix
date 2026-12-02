@@ -95,7 +95,7 @@ test("a loaded example replaces only its static data and leaves setup and build 
   await expect(page.getByRole("textbox", { name: "Sample contributors Quarto YAML", exact: true })).toBeVisible();
   await expect(page.locator("article textarea")).toHaveCount(1);
   await expect(page.locator("article [data-doc-fallback]")).toBeHidden();
-  await expect(page.locator("article pre").filter({ hasText: "filters:" })).toBeVisible();
+  await expect(page.locator("article p code").filter({ hasText: "filters: [credit-matrix]" })).toBeVisible();
   await expect(page.locator("article pre").filter({ hasText: /^quarto render paper.qmd/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Set up Quarto →" })).toHaveCount(0);
 });

@@ -1070,7 +1070,7 @@ msgid "tabNorms"
 msgstr "Nas publicações"
 
 msgid "normsIntro"
-msgstr "Com que frequência os artigos publicados numa área atribuem cada função, por posição do autor. É contexto, não um conselho: o que é comum noutros artigos nada diz sobre o que os seus coautores fizeram."
+msgstr "Veja com que frequência cada função é atribuída aos autores da sua área. Estes dados não sugerem funções para a sua equipa."
 
 msgid "normsField"
 msgstr "A sua área"
@@ -1079,7 +1079,7 @@ msgid "normsFieldPlaceholder"
 msgstr "Escolha uma área"
 
 msgid "normsEmpty"
-msgstr "Escolha a sua área para ver as percentagens. A aplicação não conhece a área do seu artigo, e nada aqui altera a sua matriz."
+msgstr "Escolha uma área para ver os respetivos dados. O rascunho mantém-se."
 
 msgid "normsFieldGone"
 msgstr "A sua área guardada, <name>{field}</name>, não tem dados nesta versão. Escolha uma área para ver as percentagens."
@@ -1427,7 +1427,7 @@ msgid "errStatementNoRoles"
 msgstr "Não foi possível associar nenhuma função CRediT aos contribuidores deste rascunho. Verifique se a declaração os nomeia como o rascunho, por nome ou iniciais."
 
 msgid "censusAboutLink"
-msgstr "Censo CRediT: como os artigos usam o CRediT"
+msgstr "Explorar o censo CRediT"
 
 msgid "censusBack"
 msgstr "Voltar ao CRediT Matrix"
@@ -1436,52 +1436,52 @@ msgid "censusTitle"
 msgstr "Censo CRediT"
 
 msgid "censusHeadline"
-msgstr "Em {year}, o censo encontrou uso explícito de CRediT em {share} dos artigos de investigação de acesso aberto na Europe PMC."
+msgstr "Em {year}, {share} dos artigos de investigação de acesso aberto do censo usaram a taxonomia CRediT de forma explícita."
 
 msgid "censusLead"
-msgstr "O censo lê os papéis nas etiquetas e nas declarações de contribuição de {articles} artigos de acesso aberto na Europe PMC."
+msgstr "Procurámos as funções dos autores em {articles} artigos de acesso aberto da Europe PMC. Os gráficos abrangem artigos de investigação, incluindo preprints, sobretudo na área da biomedicina."
 
 msgid "censusAccuracyTitle"
-msgstr "Concordância do codificador em declarações reservadas para teste"
+msgstr "Com que precisão interpreta o modelo as declarações?"
 
 msgid "censusAccuracy"
-msgstr "Em {articles} declarações reservadas para teste, a concordância dos pares autor–papel de {reader} com as anotações de referência de modelos de linguagem atingiu F1 de {worded} para termos CRediT e de {narrative} para prosa."
+msgstr "Em {articles} declarações reservadas para teste, {reader} obteve uma pontuação F1 de {worded} na identificação de pares autor–função em textos com termos CRediT e de {narrative} em prosa. As anotações de referência foram feitas por modelos de linguagem e não por pessoas."
 
 msgid "censusIncomplete"
-msgstr "Este instantâneo está incompleto: alguns ficheiros de origem não foram lidos, ou há revistas ainda sem área."
+msgstr "Esta versão do censo está incompleta. Faltam alguns ficheiros de origem ou a área de algumas revistas."
 
 msgid "censusAdoptionTitle"
-msgstr "Uso de CRediT e papéis extraídos ao longo do tempo"
+msgstr "Uso da taxonomia CRediT por ano"
 
 msgid "censusAdoptionCaption"
-msgstr "Proporção anual de artigos de investigação. O uso explícito inclui etiquetas de papéis e termos CRediT que as regras ligam a um autor. A extração de prosa conta os artigos em que o codificador encontra papéis sem termos distintivos de CRediT. A linha tracejada assinala o ano parcial {year}."
+msgstr "Percentagem de artigos de investigação. O uso explícito inclui as etiquetas e os termos CRediT associados aos autores. O gráfico da prosa conta os artigos em que o modelo encontrou funções sem termos distintivos da taxonomia CRediT. O troço tracejado indica que os dados de {year} são parciais."
 
 msgid "censusExplicit"
 msgstr "Uso explícito de CRediT"
 
 msgid "censusNarrative"
-msgstr "Papéis extraídos da prosa"
+msgstr "Funções identificadas em prosa"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Esta versão dos dados não apresenta uma contagem completa para papéis extraídos da prosa."
+msgstr "Esta versão do censo não tem uma contagem completa das declarações em prosa."
 
 msgid "censusCompareTitle"
-msgstr "OpenAlex ao lado do censo"
+msgstr "Sobreposição com o OpenAlex"
 
 msgid "censusCompareCaption"
-msgstr "Proporção de todos os artigos de investigação com funções CRediT, por ano de publicação. A segunda linha conta os artigos com funções em ambas as fontes e o mesmo número de autores. Consultámos no OpenAlex {queried} dos {eligible} artigos elegíveis. São elegíveis os artigos com funções no censo e um DOI que possa ser consultado. Dados do OpenAlex (CC0), obtidos a partir de {date}."
+msgstr "Ambas as linhas usam como base o total de artigos de investigação desse ano. Para contar nas duas fontes, um artigo tem de apresentar funções e o mesmo número de autores em ambas. As funções podem diferir. Consultámos {queried} dos {eligible} artigos com funções no censo e um DOI disponível para consulta. Os dados do OpenAlex são CC0. Primeira consulta: {date}."
 
 msgid "censusSeriesCensus"
-msgstr "Censo"
+msgstr "Artigos com funções no censo"
 
 msgid "censusSeriesOpenAlex"
-msgstr "Funções registadas no censo e no OpenAlex"
+msgstr "Artigos com funções em ambas as fontes"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Funções por autor"
 
 msgid "censusRolesPerAuthorCaption"
-msgstr "Número médio de funções de um autor que tem pelo menos uma, por ano de publicação."
+msgstr "Média por ano de publicação entre os autores com pelo menos uma função."
 
 msgid "censusShowTable"
 msgstr "Mostrar como tabela"
@@ -1508,25 +1508,25 @@ msgid "censusShare"
 msgstr "Proporção"
 
 msgid "censusStylesTitle"
-msgstr "Como as funções são marcadas"
+msgstr "Como são indicadas as funções CRediT nos artigos"
 
 msgid "censusStylesCaption"
-msgstr "Proporção de artigos de investigação por ano, consoante o local de onde as funções foram lidas. Cada artigo conta uma vez, na primeira das quatro formas abaixo que usa. As declarações em prosa não têm marcação de funções e não são mostradas, embora o modelo leia funções nelas. As quatro usam a mesma escala. {year} ainda está a ser publicado, por isso o seu troço é tracejado."
+msgstr "Percentagem de artigos de investigação. Cada artigo conta no primeiro formato da lista que utiliza. Os gráficos têm a mesma escala e excluem a prosa sem termos distintivos da taxonomia CRediT. Os dados de {year} são parciais."
 
 msgid "censusStyleJats4r"
 msgstr "Marcas de função JATS4R"
 
 msgid "censusStyleJats4rNote"
-msgstr "Funções de cada autor marcadas com o vocabulário CRediT, como recomenda o JATS4R, o grupo que recomenda como marcar os artigos de revista"
+msgstr "Funções etiquetadas com o vocabulário CRediT segundo as recomendações JATS4R"
 
 msgid "censusStylePlosUri"
 msgstr "Marcas de URL de função"
 
 msgid "censusStylePlosUriNote"
-msgstr "Funções de cada autor marcadas com um endereço web do CRediT, como faz a PLOS"
+msgstr "Funções etiquetadas com endereços web da taxonomia CRediT, como nas revistas da PLOS"
 
 msgid "censusStyleStatement"
-msgstr "Declaração de contribuição"
+msgstr "Declaração com termos CRediT"
 
 msgid "censusStyleStatementNote"
 msgstr "Um parágrafo que nomeia os autores pelas iniciais ou pelo nome"
@@ -1541,7 +1541,7 @@ msgid "censusFieldsTitle"
 msgstr "Por área"
 
 msgid "censusFieldsCaption"
-msgstr "Proporção de artigos de investigação de {year} com funções CRediT, pela área da revista no OpenAlex, um índice aberto de trabalhos académicos. As áreas são atribuídas por revista, não por artigo. A Europe PMC é biomédica por natureza, pelo que outras áreas estão pouco representadas. Áreas com menos de 1000 artigos são omitidas."
+msgstr "Percentagem de artigos de investigação de {year} com funções, agrupados pela área da revista no OpenAlex. Só se apresentam áreas com pelo menos 1 000 artigos."
 
 msgid "censusFieldAgriculturalAndBiologicalSciences"
 msgstr "Ciências agrárias e biológicas"
@@ -1601,7 +1601,7 @@ msgid "censusPublishersTitle"
 msgstr "Por editora"
 
 msgid "censusPublishersCaption"
-msgstr "Proporção de artigos de investigação de {year} com funções CRediT, no subconjunto de acesso aberto da Europe PMC, para as {count} editoras com mais artigos de investigação aí nesse ano, com o nome que os artigos lhes dão."
+msgstr "Percentagem de artigos de investigação de {year} com funções nas {count} editoras com mais artigos de investigação nesse ano. Os nomes das editoras são os que constam dos artigos."
 
 msgid "censusOfArticles"
 msgstr "de {count, plural, one {# artigo} other {# artigos}}"
@@ -1610,7 +1610,7 @@ msgid "censusRolesTitle"
 msgstr "Funções por posição na lista de autores"
 
 msgid "censusRolesCaption"
-msgstr "Proporção dos autores com pelo menos uma função que têm cada função, em artigos com funções e três ou mais autores."
+msgstr "Para cada função, percentagem dos autores com pelo menos uma função a quem esta foi atribuída, considerando todos os anos em conjunto. Contam apenas os artigos de investigação com funções e pelo menos três autores."
 
 msgid "censusRole"
 msgstr "Função"
@@ -1631,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "Sobre estes dados"
 
 msgid "censusMethod"
-msgstr "Os números incluem artigos de investigação e preprints. Ficam de fora grupos com menos de 1 000 artigos. A série começa no primeiro ano com 1 000 artigos que usam explicitamente CRediT."
+msgstr "A série começa no primeiro ano em que pelo menos 1 000 artigos usaram a taxonomia CRediT de forma explícita. Inclui os anos com pelo menos 1 000 artigos de investigação."
 
 msgid "censusSnapshot"
 msgstr "Instantâneo"
@@ -1652,22 +1652,16 @@ msgid "censusOpenAlex"
 msgstr "Fontes do OpenAlex"
 
 msgid "censusDownload"
-msgstr "Descarregar as contagens (JSON)"
+msgstr "Descarregar os dados dos gráficos (JSON)"
 
 msgid "censusHowTitle"
 msgstr "Como o censo lê as declarações"
 
-msgid "censusHowRules"
-msgstr "O leitor atual prefere a declaração publicada de um artigo etiquetado se as regras encontrarem pelo menos tantos autores com papéis como as etiquetas. Também lê listas de papéis em texto livre junto a cada autor."
-
-msgid "censusHowModel"
-msgstr "O codificador ajustado Ettin-68M lê as outras declarações em texto livre, incluindo expressões como «concebeu o estudo». As versões abaixo identificam o analisador e o codificador usados nestes números."
-
 msgid "censusHowCode"
-msgstr "O código do censo"
+msgstr "Métodos e código do censo"
 
 msgid "censusHowModelCard"
-msgstr "A ficha do modelo"
+msgstr "Ficha e avaliação do modelo"
 
 msgid "doiRolesImported"
 msgstr "Funções CRediT importadas. Verifique estas atribuições antes de as aplicar; o registo não fornece níveis de contribuição."

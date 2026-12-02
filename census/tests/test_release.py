@@ -87,7 +87,9 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
     assert release.verify(out, cache) == []
     assert package["title"] == "CRediT census t" and package["homepage"].endswith("/census")
     assert [lic["name"] for lic in package["licenses"]] == ["CC0-1.0", "LicenseRef-CC-BY-CC0-as-published"]
-    assert "author names that statement text carries, are personal data" in (out / "data/readme.md").read_text()
+    card = " ".join((out / "data/readme.md").read_text().split())
+    assert "ORCID iDs, and statement text may name authors. Both are personal data under the GDPR." in card
+    assert "request removal of an ORCID or name" in card
     # One byte of one input changes, and verify says which.
     (cache / "PMC1_PMC2.xml.gz").write_bytes(b"<bulk file ONE>")
     [problem] = release.verify(out, cache)

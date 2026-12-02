@@ -10,24 +10,20 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/simonvanlierde/credit-matrix/badge)](https://scorecard.dev/viewer/?uri=github.com/simonvanlierde/credit-matrix)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15968/badge)](https://www.bestpractices.dev/projects/15968)
 
-A web app for writing the contribution statement of a paper: who did what, in the 14 roles of
-[CRediT (Contributor Roles Taxonomy)](https://credit.niso.org/). It was formerly
-called *CRediT Generator*. Add your contributors, give each of them their roles, and copy a
-statement for the manuscript, a **contribution heatmap** figure, or files for journal submission
-systems: JATS4R XML, a Crossref `<contributors>` block, CSV, a tenzing spreadsheet, JSON,
-Markdown, and input for the latex-credits LaTeX package.
-An [RO-Crate attribution fragment](integrations/ro-crate/README.md) supplies people and CRediT roles for existing research packages.
+Write the “who did what” statement for your paper using the 14 roles in
+[CRediT (Contributor Roles Taxonomy)](https://credit.niso.org/). Add your co-authors, assign roles,
+and send each person a link to check their own row. Copy the statement into your manuscript or
+export the contribution heatmap. The [writing and submission guides](https://credit.duinlab.nl/docs)
+show which export to use.
 
-Each co-author can check their own row through a link. Everything runs in your browser. Only the
-ORCID and DOI lookups and the fetch of ORCID's public keys send identifiers out. Citation-file
-imports load a Python runtime from this site and run citesync locally, so your file stays in the
-browser.
+[**Open CRediT Matrix**](https://credit.duinlab.nl) · [See how published papers report contributions](https://credit.duinlab.nl/census)
 
-CRediT Matrix is an independent project. It is not affiliated with or endorsed by NISO.
+Drafts stay in your browser. The app makes external requests for ORCID and DOI lookups,
+ORCID reply verification, and the optional model download. It reads statements and citation
+files locally. CRediT Matrix (formerly CRediT Generator) is independent of NISO and is not
+endorsed by it.
 
-**Try it:** [credit.duinlab.nl](https://credit.duinlab.nl)
-
-![The CRediT Matrix workspace with sample data for three contributors. On the left, the contributor list gives each person an initials chip in their own colour. In the middle, the contribution grid shows the 14 CRediT roles as rows and one column per person; filled cells in that person's colour show one, two or three dots for Supporting, Equal and Lead, above a key. On the right, the Team tab lists each contributor as not asked yet, with a Copy message button per person and an Ask everyone not yet asked button](docs/screenshots/hero.png)
+![Sample draft with three contributors, a grid of their roles and contribution levels, and a Team panel for asking each person to check their row.](docs/screenshots/hero.png)
 
 ## Quick start
 
@@ -51,12 +47,10 @@ Or use the same logic elsewhere:
 - the [Typst package](integrations/typst/README.md), to print the statement, a role table and the
   heatmap in a Typst document, from inline roles or the app's JSON export
 
-The [CRediT census](census/README.md) in `census/` is a separate Python pipeline that reads roles
-from open-access papers, for the Published practice tab and a public dataset.
-
 ## Docs
 
-[Guides for each writing tool](https://credit.duinlab.nl/docs) · [Architecture](docs/architecture.md) ·
+[Guides for each writing tool](https://credit.duinlab.nl/docs) ·
+[Census methods and data](census/README.md) · [Architecture](docs/architecture.md) ·
 [CLI reference](docs/cli.md) · [Interfaces](docs/interface.md) · [Deploying](docs/deploy.md) ·
 [Accessibility statement](docs/accessibility.md) · [JATS conformance suite](conformance/README.md) ·
 [Design decisions](docs/adr/) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

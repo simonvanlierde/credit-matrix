@@ -76,7 +76,6 @@ test.describe("interface messages", () => {
     // that a missing-key check cannot see. Value: the locales where it applies.
     const SAME_AS_ENGLISH: Record<string, string[]> = {
       a11yOrcidInput: ["*"], // "ORCID iD" is the registry's name for it
-      censusSeriesCensus: ["nl"], // "census" is also Dutch
       heatmapLabel: ["de", "fr", "it", "nl"], // loanword in use
       heatmapLayout: ["de"], // "Layout" is also used in German.
       docsTitle: ["fr"], // "Documentation" is the French word too.

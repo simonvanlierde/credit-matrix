@@ -1070,7 +1070,7 @@ msgid "tabNorms"
 msgstr "En publicaciones"
 
 msgid "normsIntro"
-msgstr "Con qué frecuencia los artículos publicados de un campo asignan cada rol, según la posición del autor. Es contexto, no un consejo: lo que es habitual en otros artículos no dice nada sobre lo que hicieron sus coautores."
+msgstr "Vea con qué frecuencia se asigna cada rol a los autores de su campo. Estas cifras no sugieren roles para su equipo."
 
 msgid "normsField"
 msgstr "Su campo"
@@ -1079,7 +1079,7 @@ msgid "normsFieldPlaceholder"
 msgstr "Elija un campo"
 
 msgid "normsEmpty"
-msgstr "Elija su campo para ver los porcentajes. La aplicación no conoce el campo de su artículo, y nada de esto cambia su cuadrícula."
+msgstr "Elija un campo para ver sus cifras. El borrador no cambia."
 
 msgid "normsFieldGone"
 msgstr "Su campo guardado, <name>{field}</name>, no tiene datos en esta instantánea. Elija un campo para ver los porcentajes."
@@ -1427,7 +1427,7 @@ msgid "errStatementNoRoles"
 msgstr "No se pudo asociar ningún rol CRediT a los contribuyentes de este borrador. Compruebe que la declaración los nombra como el borrador, por nombre o iniciales."
 
 msgid "censusAboutLink"
-msgstr "Censo CRediT: cómo usan CRediT los artículos"
+msgstr "Explorar el censo CRediT"
 
 msgid "censusBack"
 msgstr "Volver a CRediT Matrix"
@@ -1436,52 +1436,52 @@ msgid "censusTitle"
 msgstr "Censo CRediT"
 
 msgid "censusHeadline"
-msgstr "En {year}, el censo encontró un uso explícito de CRediT en el {share} de los artículos de investigación de acceso abierto de Europe PMC."
+msgstr "En {year}, el {share} de los artículos de investigación de acceso abierto del censo usó CRediT de forma explícita."
 
 msgid "censusLead"
-msgstr "El censo lee los roles en las etiquetas y las declaraciones de contribución de {articles} artículos de acceso abierto de Europe PMC."
+msgstr "Buscamos los roles de los autores en {articles} artículos de acceso abierto de Europe PMC. Los gráficos abarcan artículos de investigación, incluidas las prepublicaciones, en su mayoría de biomedicina."
 
 msgid "censusAccuracyTitle"
-msgstr "Concordancia del codificador en declaraciones reservadas para la prueba"
+msgstr "¿Con qué precisión interpreta el modelo las declaraciones?"
 
 msgid "censusAccuracy"
-msgstr "En {articles} declaraciones reservadas para la prueba, la concordancia de los pares autor–rol de {reader} con las etiquetas de referencia de modelos de lenguaje fue de F1 {worded} para términos CRediT y {narrative} para prosa."
+msgstr "En {articles} declaraciones reservadas para la prueba, {reader} obtuvo una puntuación F1 de {worded} al identificar pares de autor y rol en textos con términos CRediT y de {narrative} en prosa. Las etiquetas de referencia las generaron modelos de lenguaje, no personas."
 
 msgid "censusIncomplete"
-msgstr "Esta instantánea está incompleta: algunos archivos de origen no se leyeron o hay revistas sin campo todavía."
+msgstr "Esta versión del censo está incompleta. Faltan archivos de origen o datos sobre el campo de algunas revistas."
 
 msgid "censusAdoptionTitle"
-msgstr "Uso de CRediT y extracción de roles a lo largo del tiempo"
+msgstr "Uso de CRediT por año"
 
 msgid "censusAdoptionCaption"
-msgstr "Proporción anual de artículos de investigación. El uso explícito cuenta las etiquetas de roles y los términos de CRediT que las reglas vinculan con un autor. La extracción de prosa cuenta artículos en los que el codificador encuentra roles sin términos distintivos de CRediT. La línea discontinua señala el año parcial {year}."
+msgstr "Porcentaje de artículos de investigación. El uso explícito incluye las etiquetas y los términos CRediT vinculados a los autores. El gráfico de prosa cuenta los artículos en los que el modelo encontró roles sin términos distintivos de CRediT. El tramo discontinuo indica que los datos de {year} son parciales."
 
 msgid "censusExplicit"
 msgstr "Uso explícito de CRediT"
 
 msgid "censusNarrative"
-msgstr "Roles extraídos de la prosa"
+msgstr "Roles encontrados en prosa"
 
 msgid "censusNarrativeUnavailable"
-msgstr "Esta instantánea no ofrece un recuento completo de los roles extraídos de la prosa."
+msgstr "Esta versión del censo no tiene un recuento completo de las declaraciones en prosa."
 
 msgid "censusCompareTitle"
-msgstr "OpenAlex junto al censo"
+msgstr "Coincidencia con OpenAlex"
 
 msgid "censusCompareCaption"
-msgstr "Proporción de todos los artículos de investigación con roles CRediT, por año de publicación. La segunda línea cuenta los artículos con roles en ambas fuentes y el mismo número de autores. Consultamos en OpenAlex {queried} de {eligible} artículos elegibles. Son elegibles los artículos con roles en el censo y un DOI que se pueda consultar. Datos de OpenAlex (CC0), obtenidos desde el {date}."
+msgstr "Ambas líneas toman como base todos los artículos de investigación de ese año. Para contar en ambas fuentes, un artículo debe tener roles y el mismo número de autores en las dos. Los roles pueden diferir. Consultamos {queried} de los {eligible} artículos con roles en el censo y un DOI que se podía consultar. Los datos de OpenAlex son CC0. Primera consulta: {date}."
 
 msgid "censusSeriesCensus"
-msgstr "Censo"
+msgstr "Artículos con roles en el censo"
 
 msgid "censusSeriesOpenAlex"
-msgstr "Roles registrados en el censo y en OpenAlex"
+msgstr "Artículos con roles en ambas fuentes"
 
 msgid "censusRolesPerAuthorTitle"
 msgstr "Roles por autor"
 
 msgid "censusRolesPerAuthorCaption"
-msgstr "Número medio de roles de un autor que tiene al menos uno, por año de publicación."
+msgstr "Media por año de publicación entre los autores con al menos un rol."
 
 msgid "censusShowTable"
 msgstr "Mostrar como tabla"
@@ -1508,25 +1508,25 @@ msgid "censusShare"
 msgstr "Proporción"
 
 msgid "censusStylesTitle"
-msgstr "Cómo se marcan los roles"
+msgstr "Cómo se indican los roles CRediT en los artículos"
 
 msgid "censusStylesCaption"
-msgstr "Proporción de artículos de investigación por año, según de dónde se leyeron sus roles. Cada artículo cuenta una vez, en la primera de las cuatro formas de abajo que usa. Las declaraciones en prosa no tienen marcado de roles y no se muestran, aunque el modelo lee roles en ellas. Las cuatro usan la misma escala. {year} aún se está publicando, así que su tramo es discontinuo."
+msgstr "Porcentaje de artículos de investigación. Cada artículo cuenta en el primer formato de la lista que utiliza. Los gráficos comparten una escala y excluyen la prosa sin términos distintivos de CRediT. Los datos de {year} son parciales."
 
 msgid "censusStyleJats4r"
 msgstr "Etiquetas de rol JATS4R"
 
 msgid "censusStyleJats4rNote"
-msgstr "Roles de cada autor etiquetados con el vocabulario CRediT, como recomienda JATS4R, el grupo que propone cómo etiquetar los artículos de revista"
+msgstr "Roles etiquetados con el vocabulario CRediT según las recomendaciones de JATS4R"
 
 msgid "censusStylePlosUri"
 msgstr "Etiquetas de URL de rol"
 
 msgid "censusStylePlosUriNote"
-msgstr "Roles de cada autor etiquetados con una dirección web de CRediT, como hace PLOS"
+msgstr "Roles etiquetados con direcciones web de CRediT, como en las revistas de PLOS"
 
 msgid "censusStyleStatement"
-msgstr "Declaración de contribución"
+msgstr "Declaración con términos CRediT"
 
 msgid "censusStyleStatementNote"
 msgstr "Un párrafo que nombra a los autores por iniciales o nombre"
@@ -1541,7 +1541,7 @@ msgid "censusFieldsTitle"
 msgstr "Por campo"
 
 msgid "censusFieldsCaption"
-msgstr "Proporción de artículos de investigación de {year} con roles CRediT, según el campo de la revista en OpenAlex, un índice abierto de trabajos académicos. Los campos se asignan por revista, no por artículo. Europe PMC es biomédico por diseño, así que otros campos están poco representados. Se omiten los campos con menos de 1000 artículos."
+msgstr "Porcentaje de artículos de investigación de {year} con roles, agrupados por el campo de la revista en OpenAlex. Solo se muestran los campos con al menos 1000 artículos."
 
 msgid "censusFieldAgriculturalAndBiologicalSciences"
 msgstr "Ciencias agrícolas y biológicas"
@@ -1601,7 +1601,7 @@ msgid "censusPublishersTitle"
 msgstr "Por editorial"
 
 msgid "censusPublishersCaption"
-msgstr "Proporción de artículos de investigación de {year} con roles CRediT, dentro del subconjunto de acceso abierto de Europe PMC, para las {count} editoriales con más artículos de investigación allí ese año, nombradas como en los artículos."
+msgstr "Porcentaje de artículos de investigación de {year} con roles en las {count} editoriales con más artículos de investigación ese año. Los nombres de las editoriales figuran tal como aparecen en los artículos."
 
 msgid "censusOfArticles"
 msgstr "de {count, plural, one {# artículo} other {# artículos}}"
@@ -1610,7 +1610,7 @@ msgid "censusRolesTitle"
 msgstr "Roles según el lugar en la lista de autores"
 
 msgid "censusRolesCaption"
-msgstr "Para cada rol, proporción de los autores con al menos un rol a los que se les asigna, en artículos con roles y tres o más autores."
+msgstr "Porcentaje de autores con al menos un rol a los que se asignó cada rol, para todos los años en conjunto. Solo se incluyen artículos de investigación con roles y al menos tres autores."
 
 msgid "censusRole"
 msgstr "Rol"
@@ -1631,7 +1631,7 @@ msgid "censusAboutTitle"
 msgstr "Sobre estos datos"
 
 msgid "censusMethod"
-msgstr "El recuento abarca artículos de investigación, incluidas las prepublicaciones. Se excluyen los grupos de menos de 1000 artículos. La serie empieza en el primer año con 1000 artículos que usan CRediT explícitamente."
+msgstr "La serie empieza en el primer año en que al menos 1000 artículos usaron CRediT de forma explícita. Incluye los años con al menos 1000 artículos de investigación."
 
 msgid "censusSnapshot"
 msgstr "Instantánea"
@@ -1652,22 +1652,16 @@ msgid "censusOpenAlex"
 msgstr "Fuentes de OpenAlex"
 
 msgid "censusDownload"
-msgstr "Descargar los recuentos (JSON)"
+msgstr "Descargar los datos de los gráficos (JSON)"
 
 msgid "censusHowTitle"
 msgstr "Cómo lee el censo las declaraciones"
 
-msgid "censusHowRules"
-msgstr "El lector actual prefiere la declaración publicada de un artículo etiquetado si las reglas encuentran al menos tantos autores con roles como las etiquetas. También lee las listas de roles en texto libre junto a cada autor."
-
-msgid "censusHowModel"
-msgstr "El codificador ajustado Ettin-68M lee las demás declaraciones en texto libre, incluidas expresiones como «diseñó el estudio». Las versiones indicadas abajo identifican el analizador y el codificador usados para estas cifras."
-
 msgid "censusHowCode"
-msgstr "El código del censo"
+msgstr "Métodos y código del censo"
 
 msgid "censusHowModelCard"
-msgstr "La ficha del modelo"
+msgstr "Ficha y evaluación del modelo"
 
 msgid "doiRolesImported"
 msgstr "Roles de CRediT importados. Revise estas asignaciones antes de aplicarlas; el registro no incluye niveles de contribución."
