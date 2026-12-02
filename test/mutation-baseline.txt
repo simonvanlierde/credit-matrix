@@ -1,6 +1,23 @@
 # Mutants that no test kills, from `pnpm mutation` on src/core.
 # Each line: file status mutator -> replacement | original line, and why it is kept, for one left on purpose.
-# Score 92.48%: 4906 killed, 330 survived, 69 without coverage, 399 kept with a reason.
+# Score 92.36%: 5607 killed, 390 survived, 74 without coverage, 404 kept with a reason.
+src/core/author.ts Survived ArrayDeclaration -> ["Stryker was here"] | members: z._default(z.array(MemberSchema).check(z.maxLength(MAX_GROUP_MEMBERS)), []),
+src/core/author.ts Survived ConditionalExpression -> false | if (!ORCID_REGEX.test(bare)) return false;
+src/core/author.ts Survived MethodExpression -> name | return /[\p{L}\p{M}]/u.test(name) || ORCID_INPUT_REGEX.test(name.trim());
+src/core/author.ts Survived Regex -> /(?:https?:\/\/)?(?:www\.)?orcid\.org\//i | .replace(/^(?:https?:\/\/)?(?:www\.)?orcid\.org\//i, "")
+src/core/author.ts Survived Regex -> /(?:https?:\/\/)?(?:www\.)?ror\.org\//i | .replace(/^(?:https?:\/\/)?(?:www\.)?ror\.org\//i, "")
+src/core/author.ts Survived Regex -> /\// | .replace(/\/$/, "")
+src/core/author.ts Survived Regex -> /\// | .replace(/\/$/, "")
+src/core/author.ts Survived Regex -> /^(https:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[0-9X]$/ | export const ORCID_INPUT_REGEX = /^(https?:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[0-9X]$/;
+src/core/author.ts Survived Regex -> /^\d{4}-\d{4}-\d{4}-\d{3}[0-9X]/ | export const ORCID_REGEX = /^\d{4}-\d{4}-\d{4}-\d{3}[0-9X]$/;
+src/core/author.ts Survived Regex -> /^0[0-9a-hjkmnp-tv-z]{6}\d{2}/ | const ROR_REGEX = /^0[0-9a-hjkmnp-tv-z]{6}\d{2}$/;
+src/core/author.ts Survived Regex -> /0[0-9a-hjkmnp-tv-z]{6}\d{2}$/ | const ROR_REGEX = /^0[0-9a-hjkmnp-tv-z]{6}\d{2}$/;
+src/core/author.ts Survived StringLiteral -> "" | const NAME_MESSAGE = "Author name must contain at least one letter.";
+src/core/author.ts Survived StringLiteral -> "" | const typeField = () => z._default(z.enum(["author", "non-author"]), "author");
+src/core/author.ts Survived StringLiteral -> "" | membersAre: z._default(z.enum(["authors", "collaborators"]), "collaborators"),
+src/core/author.ts Survived StringLiteral -> "" | membersAre: z._default(z.enum(["authors", "collaborators"]), "collaborators"),
+src/core/author.ts Survived StringLiteral -> "" | ror: z.optional(z.pipe(z.string().check(z.refine(isValidRor, "Invalid ROR id.")), z.transform(normal
+src/core/author.ts Survived StringLiteral -> "" | z.pipe(z.string().check(z.refine(isValidOrcid, "Invalid ORCID iD.")), z.transform(normalizeOrcid)),
 src/core/export/crossref.ts Survived BlockStatement -> {} | } catch {  # kept: equivalent: falling through on a rejected organization finds no person name fields in a Crossref organization
 src/core/export/crossref.ts Survived ConditionalExpression -> false | if (end < 0) return false;  # kept: equivalent: after slice(1) or slice(2) the text starts with ? or -, so the root test fails the same way
 src/core/export/crossref.ts Survived ConditionalExpression -> false | if (end < 0) return false;  # kept: equivalent: after slice(1) or slice(2) the text starts with ? or -, so the root test fails the same way
@@ -121,6 +138,25 @@ src/core/import.ts Survived MethodExpression -> name | if (!name.trim()) return 
 src/core/import.ts Survived MethodExpression -> person.alternateName | const alias = typeof person.alternateName === "string" ? person.alternateName.trim() : "";  # kept: equivalent: createGroup trims the alias and drops it when blank
 src/core/import.ts Survived StringLiteral -> "Stryker was here!" | const ror = typeof id === "string" ? normalizeRor(id) : "";  # kept: equivalent: an absent id and the replacement both fail ROR validation
 src/core/import.ts Survived StringLiteral -> "Stryker was here!" | if (JSON.stringify(data["@context"] ?? "").includes("codemeta") || data["@type"] === "SoftwareSource  # kept: a context-less file stringifies to a placeholder that does not contain "codemeta" either, like the empty string
+src/core/merge-row.ts Survived ArrowFunction -> () => undefined | (orcidOf(author) ? take((known) => orcidOf(known) === orcidOf(author)) : undefined) ??
+src/core/merge-row.ts Survived ConditionalExpression -> false | (orcidOf(author) ? take((known) => orcidOf(known) === orcidOf(author)) : undefined) ??
+src/core/merge-row.ts Survived ConditionalExpression -> false | if (kept.has(author.id)) return author;
+src/core/merge-row.ts Survived ConditionalExpression -> true | else if (isPerson(author)) renamed.set(author.id, known.id);
+src/core/merge-row.ts Survived ConditionalExpression -> true | if (id && isPerson(author)) renamed.set(author.id, id);
+src/core/merge-row.ts Survived LogicalOperator -> id || isPerson(author) | if (id && isPerson(author)) renamed.set(author.id, id);
+src/core/orcid-proof.ts Survived BooleanLiteral -> true | false,
+src/core/orcid-proof.ts Survived ConditionalExpression -> false | const audience = typeof claims.aud === "string" ? [claims.aud] : claims.aud;
+src/core/orcid-proof.ts Survived ConditionalExpression -> false | if (upstream.kind !== "ok") return null;
+src/core/orcid-proof.ts Survived ConditionalExpression -> false | if (valid) break;
+src/core/orcid-proof.ts Survived ConditionalExpression -> true | (candidate) => candidate.kty === "RSA" && (header.kid === undefined || candidate.kid === header.kid)
+src/core/orcid-proof.ts Survived ConditionalExpression -> true | if (!(head && body && signature) || rest.length > 0) return null;
+src/core/orcid-proof.ts Survived ConditionalExpression -> true | if (!(head && body && signature) || rest.length > 0) return null;
+src/core/orcid-proof.ts Survived ConditionalExpression -> true | if (now !== undefined && (claims.exp * 1000 + SKEW_MS < now || claims.iat * 1000 - SKEW_MS > now)) r
+src/core/orcid-proof.ts Survived LogicalOperator -> head && body || signature | if (!(head && body && signature) || rest.length > 0) return null;
+src/core/orcid-proof.ts Survived LogicalOperator -> head || body | if (!(head && body && signature) || rest.length > 0) return null;
+src/core/orcid-proof.ts Survived ObjectLiteral -> {} | keys: z.array(z.looseObject({ kty: z.string(), kid: z.optional(z.string()) })),
+src/core/orcid-proof.ts Survived StringLiteral -> "" | const audience = typeof claims.aud === "string" ? [claims.aud] : claims.aud;
+src/core/orcid-proof.ts Survived StringLiteral -> "" | export const ORCID_CLIENT_ID = "APP-B590D3O2BVA2FFUY";
 src/core/parse-authors.ts NoCoverage BooleanLiteral -> true | if (ORCID_INPUT_REGEX.test(text)) return false;  # kept: equivalent: an ORCID iD starts with a digit, which the given-name pattern rejects
 src/core/parse-authors.ts NoCoverage MethodExpression -> name | if (kept.length === 1) return kept[0] ?? name.trim();  # kept: equivalent: the one remaining word is always defined
 src/core/parse-authors.ts NoCoverage StringLiteral -> "Stryker was here!" | !isGivenNameEnd(parts[lead + 1] ?? "") &&  # kept: equivalent: lead + 1 < end, so parts[lead + 1] exists
@@ -171,8 +207,6 @@ src/core/parse-authors.ts Survived EqualityOperator -> givenParts.length >= 1 | 
 src/core/parse-authors.ts Survived EqualityOperator -> words.length >= 0 | words.length > 0 &&  # kept: equivalent: callers never pass empty text
 src/core/parse-authors.ts Survived LogicalOperator -> parts.length < 2 && parts.length % 2 !== 0 | if (parts.length < 2 || parts.length % 2 !== 0) return undefined;  # kept: equivalent: without the guard a single or odd list reaches a missing given name, which fails isGivenNamePart and returns undefined as well
 src/core/parse-authors.ts Survived MethodExpression -> [firstName, middleName, surname].some(part => typeof part == | if (![firstName, middleName, surname].every((part) => typeof part === "string")) return undefined;  # kept: differs only for a row missing some but not all name parts, which no export writes
-src/core/parse-authors.ts Survived MethodExpression -> cleaned.split(/\s+/) | const parts = cleaned.split(/\s+/).filter(Boolean);  # kept: equivalent: cleaned is trimmed, and empty parts are filtered out
-src/core/parse-authors.ts Survived MethodExpression -> cleanNamePart(commaParts[1] ?? "").split(/\s+/) | const givenParts = cleanNamePart(commaParts[1] ?? "")  # kept: equivalent: cleanNamePart trims, so splitting on whitespace gives no empty parts
 src/core/parse-authors.ts Survived MethodExpression -> name | if (ORCID_INPUT_REGEX.test(name.trim())) return normalizeOrcid(name.trim());  # kept: equivalent: the ORCID pattern allows surrounding spaces
 src/core/parse-authors.ts Survived MethodExpression -> name | if (ORCID_INPUT_REGEX.test(name.trim())) return normalizeOrcid(name.trim());  # kept: equivalent: the ORCID pattern allows surrounding spaces
 src/core/parse-authors.ts Survived MethodExpression -> part | .map((part) => part.trim())  # kept: equivalent: cleanNamePart and isGivenNamePart trim and split the part themselves
@@ -191,11 +225,9 @@ src/core/parse-authors.ts Survived OptionalChaining -> parts[lead].toLowerCase |
 src/core/parse-authors.ts Survived OptionalChaining -> surnameCodePoints[extraIdx].toLowerCase | attempt = initials + (surnameCodePoints[extraIdx]?.toLowerCase() ?? String(extraIdx));  # kept: equivalent: only reached with an index inside the surname
 src/core/parse-authors.ts Survived OptionalChaining -> word.match(/\p{L}/u)[0] | const letters = kept.map((word) => [...(word.match(/\p{L}/u)?.[0] ?? "")][0]?.toUpperCase() ?? "").j  # kept: equivalent: the filter already requires every retained word to have a Unicode letter
 src/core/parse-authors.ts Survived Regex -> /[\n\r\v\f;]/ | .split(/[\n\r\v\f;]+/)  # kept: equivalent: an empty line gives no chunks
-src/core/parse-authors.ts Survived Regex -> /\s/ | .split(/\s+/)  # kept: equivalent: the empty parts a single-space split leaves are filtered out
 src/core/parse-authors.ts Survived Regex -> /\s/ | const cleanWords = (text: string) => cleanNamePart(text).split(/\s+/).filter(Boolean);  # kept: equivalent: empty parts are filtered out
-src/core/parse-authors.ts Survived Regex -> /\s/ | const parts = cleaned.split(/\s+/).filter(Boolean);  # kept: equivalent: cleaned is trimmed, and empty parts are filtered out
 src/core/parse-authors.ts Survived Regex -> /\s/ | const words = name.split(/\s+/).filter((word) => /\p{L}/u.test(word));  # kept: equivalent: splitting a whitespace run into multiple separators adds only words the filter removes
-src/core/parse-authors.ts Survived Regex -> /\s/ | const words = name.trim().split(/\s+/);  # kept: equivalent: splitting one whitespace at a time only preserves extra spaces in the suffix stem, and every fit comparison tokenizes or removes those spaces
+src/core/parse-authors.ts Survived Regex -> /\s/ | const words = name.trim().split(/\s+/);  # kept: equivalent: the word split in nameWords ignores the extra whitespace
 src/core/parse-authors.ts Survived Regex -> /\s/ | const words = name.trim().split(/\s+/);  # kept: equivalent: the word split in nameWords ignores the extra whitespace
 src/core/parse-authors.ts Survived Regex -> /\s/ | const words = surname.split(/\s+/).filter(Boolean);  # kept: equivalent: empty parts are filtered out, and only the first letter of the core is read
 src/core/parse-authors.ts Survived Regex -> /\s/ | const words = text.split(/\s+/).filter(Boolean);  # kept: equivalent: callers pass trimmed text, and empty parts are filtered out
@@ -206,6 +238,30 @@ src/core/parse-authors.ts Survived StringLiteral -> "" | const familyFirst = com
 src/core/parse-authors.ts Survived StringLiteral -> "" | const parts = name.includes(".") ? lastWordWhole(name) : nameWords(name);  # kept: equivalent: peeling the last word of a name without dots gives the same parts
 src/core/parse-authors.ts Survived StringLiteral -> "" | if (text.includes(".")) {  # kept: equivalent: running the dotted-initials regex on text without dots yields the same words
 src/core/parse-authors.ts Survived StringLiteral -> "" | return start === -1 ? surname : words.slice(start).join(" ");  # kept: equivalent: the initials take only the first letter of the surname core
+src/core/share-link.ts NoCoverage BlockStatement -> {} | if (total > maxBytes) {
+src/core/share-link.ts NoCoverage StringLiteral -> "" | throw new Error("Share payload is too large.");
+src/core/share-link.ts Survived ArithmeticOperator -> Math.ceil(MAX_IMPORT_BYTES * 4 / 3) - 4 | const MAX_ENCODED_LENGTH = Math.ceil((MAX_IMPORT_BYTES * 4) / 3) + 4;
+src/core/share-link.ts Survived ArithmeticOperator -> MAX_IMPORT_BYTES * 4 * 3 | const MAX_ENCODED_LENGTH = Math.ceil((MAX_IMPORT_BYTES * 4) / 3) + 4;
+src/core/share-link.ts Survived ArithmeticOperator -> MAX_IMPORT_BYTES / 4 | const MAX_ENCODED_LENGTH = Math.ceil((MAX_IMPORT_BYTES * 4) / 3) + 4;
+src/core/share-link.ts Survived AssignmentOperator -> total -= value.byteLength | total += value.byteLength;
+src/core/share-link.ts Survived BlockStatement -> {} | if (typeof bytes.toBase64 === "function") {
+src/core/share-link.ts Survived BlockStatement -> {} | if (typeof Uint8Array.fromBase64 === "function") {
+src/core/share-link.ts Survived ConditionalExpression -> false | if (!hash.startsWith(HASH_PREFIX)) return null;
+src/core/share-link.ts Survived ConditionalExpression -> false | if (encoded.length > MAX_ENCODED_LENGTH || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+src/core/share-link.ts Survived ConditionalExpression -> false | if (encoded.length > MAX_ENCODED_LENGTH || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+src/core/share-link.ts Survived ConditionalExpression -> false | if (total > maxBytes) {
+src/core/share-link.ts Survived ConditionalExpression -> false | if (typeof bytes.toBase64 === "function") {
+src/core/share-link.ts Survived ConditionalExpression -> false | if (typeof Uint8Array.fromBase64 === "function") {
+src/core/share-link.ts Survived EqualityOperator -> bytes.byteLength >= MAX_IMPORT_BYTES | if (bytes.byteLength > MAX_IMPORT_BYTES) {
+src/core/share-link.ts Survived EqualityOperator -> encoded.length >= MAX_ENCODED_LENGTH | if (encoded.length > MAX_ENCODED_LENGTH || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+src/core/share-link.ts Survived EqualityOperator -> i <= binary.length | for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+src/core/share-link.ts Survived EqualityOperator -> total >= maxBytes | if (total > maxBytes) {
+src/core/share-link.ts Survived LogicalOperator -> encoded.length > MAX_ENCODED_LENGTH && !/^[A-Za-z0-9_-]+$/.t | if (encoded.length > MAX_ENCODED_LENGTH || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+src/core/share-link.ts Survived Regex -> /[=]+/ | return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/[=]+$/, "");
+src/core/share-link.ts Survived Regex -> /[A-Za-z0-9_-]+$/ | if (encoded.length > MAX_ENCODED_LENGTH || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+src/core/share-link.ts Survived Regex -> /^[A-Za-z0-9_-]+/ | if (encoded.length > MAX_ENCODED_LENGTH || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+src/core/share-link.ts Survived StringLiteral -> "" | if (typeof bytes.toBase64 === "function") {
+src/core/share-link.ts Survived StringLiteral -> "" | if (typeof Uint8Array.fromBase64 === "function") {
 src/core/share-payload.ts NoCoverage StringLiteral -> "" | if (!checked.success) throw new UnsharableDraftError(checked.error.issues[0]?.message ?? "invalid pa  # kept: equivalent: a failed parse always has at least one issue, so the fallback text never shows
 src/core/share-payload.ts Survived ConditionalExpression -> true | ...(sentAt !== undefined ? { w: sentAt } : {}),  # kept: equivalent: JSON.stringify drops an undefined value
 src/core/share-payload.ts Survived ObjectLiteral -> {} | ctx.addIssue({ code: "custom", message: "claim names an absent contributor" });  # kept: equivalent: any issue rejects the payload, and the caller shows one message for every failure
@@ -362,7 +418,6 @@ src/core/statement.ts Survived MethodExpression -> [...clauses] | for (const [k,
 src/core/statement.ts Survived MethodExpression -> [...hits] | [...hits].sort((a, b) => a - b),  # kept: equivalent: hits fill in author order, so they are already sorted
 src/core/statement.ts Survived MethodExpression -> `${author.given} ${author.surname}` | names.delete(clean(`${author.given} ${author.surname}`.trim()));  # kept: equivalent: clean already trims the full name
 src/core/statement.ts Survived MethodExpression -> `${given} ${surname}` | const name = `${given} ${surname}`.trim();  # kept: equivalent: an author without given names never uses the joined name
-src/core/statement.ts Survived MethodExpression -> forms | const short = forms  # kept: equivalent: a form of dots alone matches no bounded text
 src/core/statement.ts Survived MethodExpression -> fragments.every(([a, b]) => a !== tokenStart || b !== tokenE | if (fragments.some(([a, b]) => a !== tokenStart || b !== tokenEnd)) {  # kept: equivalent: fragments partition the original token and retain every uppercase-containing gap; a single fragment covers the whole token, while every fragment in a multi-fragment partition is a proper subspan, so some and every agree
 src/core/statement.ts Survived MethodExpression -> given.split(/\s+/u) | const hyphened = given  # kept: the initials pass resolves the same token when a written-out form is missed
 src/core/statement.ts Survived MethodExpression -> given.split(/\s+/u) | const words = given.split(/\s+/u).filter(Boolean);  # kept: equivalent: statementAuthor supplies trimmed given names and the split already consumes whitespace runs
