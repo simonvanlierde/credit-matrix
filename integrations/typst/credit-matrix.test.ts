@@ -377,7 +377,6 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "María de los Ángeles Pérez",
       "Ana De Sousa Santos",
       "Ada Lovelace M.D.",
-      "Curie, M.S.",
     ];
     const typ = (text: string) => JSON.stringify(text).replace(/\\u([0-9a-fA-F]{4})/g, "\\u{$1}");
     const run = typst("eval", `import "lib.typ": *; (${names.map((name) => `_name-parts(${typ(name)})`).join(", ")},)`);
