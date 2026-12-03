@@ -688,7 +688,7 @@ msgstr "已使用 {total} 种角色中的 {used} 种"
 
 
 msgid "shareWarningBody"
-msgstr "任何拿到此链接的人都可以查看每位贡献者的姓名、ORCID iD、贡献者类型和角色分配。"
+msgstr "任何持有此链接的人都能查看所有贡献者的名称、ORCID iD、贡献者类型及其获分配的角色。"
 
 msgid "noContributorsHint"
 msgstr "在下方粘贴 DOI 或 ORCID iD、输入姓名，或使用标题栏中的<b>导入</b>。"
@@ -755,7 +755,7 @@ msgid "aboutTaxonomy"
 msgstr "CRediT 是 ANSI/NISO 标准（<cc>CC BY 4.0</cc>）。本项目独立于 NISO，未获 NISO 认可。"
 
 msgid "aboutPrivacy"
-msgstr "查询 ORCID iD 时，浏览器会将其发送到 pub.orcid.org。查询 DOI 时，会将其连同本站的联系邮箱一起发送到 api.crossref.org；若 Crossref 没有该记录，则发送到 api.datacite.org。\n\n本站的托管方 Cloudflare 在其自己的服务器上汇总统计页面请求数，不会在您的浏览器中运行脚本或设置 Cookie。\n\n导入 CITATION.cff 或 .zenodo.json 时，会从本站加载 citesync 转换器和 Python 运行时；文件在您的浏览器中处理，绝不会上传。\n\n首次用模型读取声明时，会从 huggingface.co (*.hf.co) 下载模型。Hugging Face 会看到您的 IP 地址，并知道是本站请求了该模型。声明在您的浏览器中读取，绝不会上传。之后模型会保留在此浏览器的网站数据中，直到您清除。\n\n除此之外，任何内容都不会离开您的浏览器：草稿仅保存在本地存储中，您是否关闭了“入门”清单或复制过声明、以及您上次选择的写作工具也一样。向合著者发出的询问及其回复仅保存在此浏览器中；除非取消勾选，JSON 导出会包含它们。发送回复时，含有该人姓名和 iD 的链接会交给您选择的应用。\n\n在回答中使用 ORCID 登录会将合著者带到 orcid.org 再返回；之后登录凭证包含在回复链接中，并与回答一起保存，JSON 导出中也包括在内；它带有合著者 ORCID 记录上的姓名。打开已签名的回答或导入含有它的 JSON 时，会从 orcid.org 获取 ORCID 的公钥进行核验。"
+msgstr "草稿保存在此浏览器的本地存储中。应用也会记住是否关闭过入门清单、是否复制过贡献声明，以及上次选用的写作工具。向合著者发送的核对请求和收到的回复也保存在此浏览器中。除非取消勾选对应选项，否则 JSON 导出会包含它们。\n\n查询 ORCID 时，应用会将 iD 发送到 pub.orcid.org。查询 DOI 时，会将 DOI 和本站的联系地址发送到 api.crossref.org。如果 Crossref 中没有对应记录，则会将 DOI 发送到 api.datacite.org。\n\n导入 CITATION.cff 或 .zenodo.json 时，应用会从本站加载 citesync 转换器和 Python 运行时。文件在浏览器中处理，不会上传。\n\n首次用模型读取贡献声明时，应用会从 huggingface.co (*.hf.co) 下载模型。Hugging Face 会看到你的 IP 地址，并知道是本站请求了该模型。贡献声明在浏览器中读取，不会上传。模型保存在浏览器的站点数据中，直到清除这些数据。\n\n发送回复时，所选应用会收到一个包含回复者姓名和 iD 的链接。如选择通过 ORCID 登录，浏览器会打开 orcid.org，随后返回本站。回复链接、保存的回复和 JSON 导出都包含登录凭证以及 ORCID 记录中的姓名。打开或导入已签名的回复时，应用会从 orcid.org 获取公钥以验证登录凭证。\n\nCloudflare 托管本站，并在服务器上汇总统计页面请求量。这项统计不在浏览器中运行脚本，也不设置 Cookie。"
 
 msgid "accessibilityStatement"
 msgstr "无障碍声明"
@@ -995,7 +995,7 @@ msgid "welcomeAskTitle"
 msgstr "直接邀请合著者"
 
 msgid "welcomeAskBody"
-msgstr "点击“分享”，再选“请合著者核对各自的角色”，即可向每位合著者发送指向其本人一列的链接。收到回传的链接后打开它：回复会保存在该贡献者的行旁边，差异在“核对”标签页中处理。"
+msgstr "在“分享”中选择“请合著者核对各自的角色”，为每位合著者发送一个核对本人角色的链接。打开回复链接后，回答会保存在此草稿中。如有差异，可在“核对”标签页中处理。"
 
 msgid "importDescription"
 msgstr "可以从 DOI 开始，粘贴姓名或合著者回传的链接，也可以上传 CSV、JSON、JATS4R XML 或 Crossref XML 文件。JSON 和 XML 还会恢复贡献，文件中含有等级时也会恢复等级。也可以导入 tenzing 电子表格（CSV 或 TSV）。粘贴作者贡献声明，即可为已有的贡献者填写角色。CITATION.cff、codemeta.json 和 .zenodo.json 会导入作者姓名和 ORCID iD，角色留空。"
@@ -1364,7 +1364,7 @@ msgid "statementOnlyCredit"
 msgstr "只读取 CRediT 角色名称，例如 Conceptualization 或 Writing – original draft，不读取描述谁做了什么的句子。"
 
 msgid "statementReaderAbout"
-msgstr "模型也能读取“A.B. 设计了研究”这类句子，并核对规则找到的角色。它在本设备上运行，声明不会离开这里。首次使用时会下载 {size}。"
+msgstr "模型也能读取“A.B. 设计了研究”这类句子，并核对规则识别出的角色。模型在此设备上运行，不会上传贡献声明。首次使用时需下载 {size}。"
 
 msgid "statementReaderRead"
 msgstr "用模型读取"
@@ -1406,7 +1406,7 @@ msgid "statementReviewPickAuthor"
 msgstr "请选择声明所指的人，以查看为其建议的角色。"
 
 msgid "statementReaderPartial"
-msgstr "模型只读取了声明的开头。应用角色前，请检查其余内容。"
+msgstr "模型只读取了贡献声明的开头。应用角色前，请核对其余部分。"
 
 msgid "errStatementTooLong"
 msgstr "此文本超过 {limit} 个字符。请只粘贴贡献声明。"
@@ -1664,7 +1664,7 @@ msgid "censusHowModelCard"
 msgstr "模型卡与评估结果"
 
 msgid "doiRolesImported"
-msgstr "已导入 CRediT 角色。应用前请核对这些分配；该记录未提供贡献等级。"
+msgstr "已导入 CRediT 角色。请核对角色分配后再应用。该记录未提供贡献等级。"
 
 msgid "doiNoRoles"
 msgstr "该记录没有已登记的 CRediT 角色。贡献矩阵将保持为空。"
@@ -1676,13 +1676,13 @@ msgid "doiConfirm"
 msgstr "确认导入 DOI"
 
 msgid "errCitationConverter"
-msgstr "引用转换器未能完成。您的文件仍在这里。请联网后重试，或在 citesync 演练场中转换。"
+msgstr "无法转换引文信息。文件仍在此处。请联网后重试，或在 citesync 试用页面中转换。"
 
 msgid "citationPlayground"
-msgstr "打开 citesync 演练场"
+msgstr "打开 citesync 试用页面"
 
 msgid "errImportNoCitationAuthors"
-msgstr "此引用文件未列出作者。"
+msgstr "此引文文件未列出作者。"
 
 msgid "citationConverting"
 msgstr "正在读取引用文件… 可能需要先下载转换器。"
@@ -1862,7 +1862,7 @@ msgid "shareAskTitle"
 msgstr "请合著者核对各自的角色"
 
 msgid "shareAskBody"
-msgstr "每位合著者都会收到一个指向自己那一列的链接。他们的回复会返回到此草稿，供您审阅。"
+msgstr "可为每位合著者发送一个核对本人角色的链接。打开回复链接后，可在此草稿中核对回答。"
 
 msgid "shareCopyTitle"
 msgstr "或发送草稿副本"
@@ -1874,16 +1874,16 @@ msgid "guideStepRoles"
 msgstr "勾选各自的角色"
 
 msgid "guideStepAsk"
-msgstr "请合著者确认"
+msgstr "请合著者核对角色"
 
 msgid "guideStepCopy"
-msgstr "复制声明"
+msgstr "复制贡献声明"
 
 msgid "guideDone"
 msgstr "已完成"
 
 msgid "guideDismiss"
-msgstr "隐藏入门"
+msgstr "隐藏入门清单"
 
 msgid "heatmapRed"
 msgstr "红色"

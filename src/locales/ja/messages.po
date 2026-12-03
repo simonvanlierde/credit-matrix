@@ -688,7 +688,7 @@ msgstr "{total} 種類中 {used} 種類を使用"
 
 
 msgid "shareWarningBody"
-msgstr "このリンクを知っている人は、氏名、ORCID iD、貢献者の種別、役割の割り当てをすべて閲覧できます。"
+msgstr "このリンクを持つ人は誰でも、すべての貢献者の名前、ORCID iD、貢献者の種別、役割の割り当てを確認できます。"
 
 msgid "noContributorsHint"
 msgstr "下に DOI または ORCID iD を貼り付けるか、名前を入力するか、ヘッダーの<b>インポート</b>をお使いください。"
@@ -755,7 +755,7 @@ msgid "aboutTaxonomy"
 msgstr "CRediT は ANSI/NISO 標準（<cc>CC BY 4.0</cc>）です。本プロジェクトは NISO から独立しており、NISO の承認を受けたものではありません。"
 
 msgid "aboutPrivacy"
-msgstr "ORCID iD を検索すると、ブラウザーから pub.orcid.org に送信されます。DOI を検索すると、このサイトの連絡先アドレスとともに api.crossref.org に、Crossref に記録がない場合は api.datacite.org にも送信されます。\n\nこのサイトをホストする Cloudflare は、ページへのリクエスト数を自社のサーバー上で集計値としてのみ数えます。ブラウザーではスクリプトも Cookie も使いません。\n\nCITATION.cff や .zenodo.json をインポートすると、このサイトから citesync コンバーターと Python ランタイムが読み込まれます。ファイルはブラウザー内で処理され、アップロードされることはありません。\n\n声明文をモデルで読み取ると、初回に huggingface.co (*.hf.co) からモデルがダウンロードされます。その際、Hugging Face にはあなたの IP アドレスと、このサイトがモデルを要求したことが伝わります。声明文はブラウザー内で読み取られ、アップロードされることはありません。モデルはその後、サイトデータを消去するまでこのブラウザーに残ります。\n\nそれ以外はブラウザーの外に出ません。下書きはローカルストレージにのみ保存されます。「はじめに」チェックリストを閉じたかどうかと、著者貢献をコピーしたかどうか、最後に選んだ執筆ツールも同様です。共著者への依頼と回答はこのブラウザーにのみ保存され、チェックを外さない限り JSON エクスポートに含まれます。回答を送信すると、その人の名前と iD を含むリンクが、選択したアプリに渡されます。\n\n回答で ORCID にサインインすると、共著者は orcid.org に移動してから戻ります。サインインの証明はその後、返信リンクに含まれ、JSON エクスポートも含めて回答と一緒に保存されます。これには共著者の ORCID レコードに登録された氏名が含まれます。署名済みの回答を開くか、それを含む JSON をインポートすると、確認のために orcid.org から ORCID の公開鍵を取得します。"
+msgstr "下書きはこのブラウザーのローカルストレージに保存されます。「はじめに」を閉じたか、声明文をコピーしたか、最後に選んだ執筆ツールも記憶します。共著者への依頼と回答もこのブラウザーに保存され、該当するチェックを外さない限り JSON エクスポートに含まれます。\n\nORCID の検索では、iD を pub.orcid.org に送信します。DOI の検索では、DOI とこのサイトの連絡先アドレスを api.crossref.org に送信します。Crossref に記録がない場合は、DOI を api.datacite.org に送信します。\n\nCITATION.cff や .zenodo.json のインポート時には、このサイトから citesync コンバーターと Python ランタイムを読み込みます。ファイルはブラウザー内で処理され、アップロードされません。\n\n初めてモデルで声明文を読み取るときは、huggingface.co (*.hf.co) からモデルをダウンロードします。Hugging Face には IP アドレスと、このサイトがモデルを要求したことが伝わります。声明文はブラウザー内で読み取られ、アップロードされません。モデルは、サイトデータを消去するまでこのブラウザーに保存されます。\n\n回答を送信すると、回答者の名前と iD を含むリンクが、選択したアプリに渡されます。任意の ORCID サインインを選ぶと、orcid.org が開き、その後このサイトに戻ります。返信リンク、保存済みの回答、JSON エクスポートには、サインインの証明と ORCID レコードの名前が含まれます。署名済みの回答を開いたりインポートしたりすると、証明の検証に使う公開鍵を orcid.org から取得します。\n\nこのサイトをホストする Cloudflare は、ページへのリクエスト数をサーバー上で集計します。その集計にブラウザー内のスクリプトや Cookie は使いません。"
 
 msgid "accessibilityStatement"
 msgstr "アクセシビリティ方針"
@@ -995,7 +995,7 @@ msgid "welcomeAskTitle"
 msgstr "共著者に直接依頼"
 
 msgid "welcomeAskBody"
-msgstr "「共有」から「共著者に役割の確認を依頼」を選び、各共著者に本人の列へのリンクを送ります。リンクが返ってきたら開いてください。回答はその人の行の横に保存され、違いは「確認」タブで解決します。"
+msgstr "「共有」から「共著者に役割の確認を依頼」を選び、共著者ごとに本人の役割を確認するためのリンクを送ります。返信リンクを開くと、回答がこの下書きに保存されます。下書きと回答の違いは「確認」タブで調整できます。"
 
 msgid "importDescription"
 msgstr "DOI から始めるか、氏名や返送されたリンクを貼り付けるか、CSV・JSON・JATS4R XML・Crossref XML ファイルをアップロードしてください。JSON と XML は貢献も復元し、ファイルにレベルがあればレベルも復元します。tenzing のスプレッドシート（CSV または TSV）も使えます。著者貢献声明を貼り付けると、ここにいる貢献者の役割を埋められます。CITATION.cff、codemeta.json、.zenodo.json からは著者名と ORCID iD がインポートされ、役割は空のままになります。"
@@ -1403,10 +1403,10 @@ msgid "statementChooseContributor"
 msgstr "貢献者を選ぶ"
 
 msgid "statementReviewPickAuthor"
-msgstr "記述が指している人を選ぶと、その人に提案された役割が表示されます。"
+msgstr "声明文が指している貢献者を選ぶと、その人の役割候補が表示されます。"
 
 msgid "statementReaderPartial"
-msgstr "モデルは記述の冒頭だけを読み取りました。役割を適用する前に残りを確認してください。"
+msgstr "モデルは声明文の冒頭しか読み取っていません。役割を適用する前に残りを確認してください。"
 
 msgid "errStatementTooLong"
 msgstr "このテキストは {limit} 文字を超えています。貢献声明だけを貼り付けてください。"
@@ -1676,13 +1676,13 @@ msgid "doiConfirm"
 msgstr "DOI のインポートを確認"
 
 msgid "errCitationConverter"
-msgstr "引用コンバーターを完了できませんでした。ファイルはそのまま残っています。オンラインでもう一度試すか、citesync プレイグラウンドで変換してください。"
+msgstr "引用情報を変換できませんでした。ファイルはそのまま残っています。ネットに接続して再試行するか、citesync プレイグラウンドで変換してください。"
 
 msgid "citationPlayground"
 msgstr "citesync プレイグラウンドを開く"
 
 msgid "errImportNoCitationAuthors"
-msgstr "この引用ファイルには著者が記載されていません。"
+msgstr "この引用情報ファイルには著者が記載されていません。"
 
 msgid "citationConverting"
 msgstr "引用ファイルを読み込み中… 先にコンバーターのダウンロードが必要な場合があります。"
@@ -1862,7 +1862,7 @@ msgid "shareAskTitle"
 msgstr "共著者に役割の確認を依頼"
 
 msgid "shareAskBody"
-msgstr "共著者ごとに、自分の列へのリンクが届きます。回答はこの下書きに戻り、確認できます。"
+msgstr "共著者ごとに、本人の役割を確認するためのリンクを送れます。返信リンクを開くと、回答をこの下書きで確認できます。"
 
 msgid "shareCopyTitle"
 msgstr "または下書きのコピーを送る"
@@ -1874,16 +1874,16 @@ msgid "guideStepRoles"
 msgstr "役割にチェック"
 
 msgid "guideStepAsk"
-msgstr "共著者に依頼"
+msgstr "共著者に確認を依頼"
 
 msgid "guideStepCopy"
-msgstr "声明をコピー"
+msgstr "声明文をコピー"
 
 msgid "guideDone"
 msgstr "完了"
 
 msgid "guideDismiss"
-msgstr "はじめにを隠す"
+msgstr "「はじめに」を非表示"
 
 msgid "heatmapRed"
 msgstr "赤"
