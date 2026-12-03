@@ -281,42 +281,82 @@ def _statement_candidates(root: etree._Element, nodes: list[etree._Element]) -> 
             yield text
 
 
-def _prose_statement(root: etree._Element, el: etree._Element, title: str | None, text: str) -> str | None:
-    if title:
-        # The older title matcher also accepts headings such as "Contributor Information".
-        if not _PROSE_TITLE_RE.fullmatch(title.strip(" :.\u2013\u2014")):
-            return None
-        if el.tag == "fn":
-            text = text.removeprefix(title)
-    tags = {el.tag}
-    for ancestor in el.iterancestors():
-        if ancestor is root:
-            break
-        if ancestor.tag in {"article", "abstract", "trans-abstract", "ref-list", "response"} or (
-            ancestor.tag == "sub-article" and ancestor.get("article-type") not in (None, "translation")
-        ):
-            return None
-        tags.add(ancestor.tag)
-    if tags & {"front", "front-stub"} and not tags & {"author-notes", "notes"}:
-        return None
-    text = text.strip()
-    if title is not None and (lead := _LEAD_RE.match(text)):
-        text = text[lead.end() :].strip()
-    clause = text.rstrip(" .!?")  # Inline XML can leave a space before terminal punctuation.
+def _outside_prose(el: etree._Element) -> bool:
+    return el.tag in {"article", "abstract", "trans-abstract", "ref-list", "response"} or (
+        el.tag == "sub-article" and el.get("article-type") not in (None, "translation")
+    )
+
+
+def _prose_paragraphs(el: etree._Element) -> list[str]:
+    parts: list[list[str]] = [[]]
+
+    def collect(node: etree._Element) -> None:
+        if node.text:
+            parts[-1].append(node.text)
+        for child in node:
+            if not _outside_prose(child) and (node is not el or child.tag != "title"):
+                if child.tag == "p":
+                    parts.append([])
+                collect(child)
+                if child.tag == "p":
+                    parts.append([])
+            if child.tail:
+                parts[-1].append(child.tail)
+
+    collect(el)
+    return [text for part in parts if (text := _squash(" ".join(part)))]
+
+
+def _non_task(text: str) -> bool:
+    clause = text.strip(" .!?;")
     if (
         not any(char.isalnum() for char in clause)
         or _POINTER_ONLY_RE.fullmatch(clause)
         or _NO_TASK_RE.fullmatch(clause)
     ):
-        return None
-    if (pledge := _ACCESS_OR_EQUAL_RE.fullmatch(clause)) and all(
+        return True
+    pledge = _ACCESS_OR_EQUAL_RE.fullmatch(clause)
+    return pledge is not None and all(
         word[0].isupper()
         or word.lower() in {"all", "both", "the", "authors", "coauthors", "and"}
         or not any(char.isalnum() for char in word)
         for word in pledge["subject"].split()
-    ):
+    )
+
+
+def _boilerplate_only(text: str) -> bool:
+    start = 0
+    for boundary in re.finditer(r"[.!?;] +", text):
+        # Only split after a recognized pledge or pointer, not at a period in an author's initials.
+        if _non_task(text[start : boundary.start()]):
+            start = boundary.end()
+    return _non_task(text[start:])
+
+
+def _prose_statement(root: etree._Element, el: etree._Element, title: str | None) -> str | None:
+    # The older title matcher also accepts headings such as "Contributor Information".
+    if title and not _PROSE_TITLE_RE.fullmatch(title.strip(" :.\u2013\u2014")):
         return None
-    return text
+    tags = {el.tag}
+    for ancestor in el.iterancestors():
+        if ancestor is root:
+            break
+        if _outside_prose(ancestor):
+            return None
+        tags.add(ancestor.tag)
+    if tags & {"front", "front-stub"} and not tags & {"author-notes", "notes"}:
+        return None
+    if not (parts := _prose_paragraphs(el)):
+        return None
+    head = parts[0]
+    if title and el.tag == "fn":
+        head = head.removeprefix(title).strip()
+    if lead := _LEAD_RE.match(head):
+        head = head[lead.end() :].strip()
+    elif title is None:
+        return None
+    parts[0] = head
+    return None if all(map(_boilerplate_only, parts)) else " ".join(filter(None, parts))
 
 
 def parse_article(xml: bytes) -> Article:
@@ -392,7 +432,7 @@ def parse_element(root: etree._Element) -> Article:
                 article.style, article.assignments = "statement_text", parsed.assignments
             return article
         if allow_prose and prose is None:
-            prose = _prose_statement(root, el, title, text)
+            prose = _prose_statement(root, el, title)
     article.statement = prose
     article.prose_fallback = prose is not None
     return article

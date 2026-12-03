@@ -514,6 +514,47 @@ def test_prose_fallback_skips_empty_access_only_and_pointer_only_text(text, titl
 
 
 @pytest.mark.parametrize(
+    "section",
+    [
+        "<p>See Supplementary File 1 for author contributions.</p>"
+        "<ref-list><ref><mixed-citation>Smith and Jones. How we wrote the manuscript.</mixed-citation></ref></ref-list>",
+        "<p><ref-list><ref><mixed-citation>Smith and Jones. How we wrote the manuscript.</mixed-citation>"
+        "</ref></ref-list></p>",
+        "<p>A. Smith had full access to the data. Both authors contributed equally to this work.</p>",
+        "<p>Dr. Ann Smith had full access to the data.</p><p>Both authors contributed equally to this work.</p>",
+        "<p>Ann Smith had full access to the data</p><p>Both authors contributed equally to this work</p>",
+    ],
+)
+def test_non_task_section_does_not_hide_later_prose(section):
+    back = (
+        f"<sec><title>Author contributions</title>{section}</sec>"
+        "<p>Author contributions: Ann Smith wrote the manuscript.</p>"
+    )
+    a = parse_article(article(_TWO, back))
+    assert a.prose_fallback and a.statement == "Ann Smith wrote the manuscript."
+
+
+def test_prose_keeps_tasks_next_to_boilerplate_and_excludes_references():
+    back = (
+        "<sec><title>Author contributions</title><p>Ann Smith had full access to the data.</p>"
+        "<sec><ref-list><ref><mixed-citation>Smith and Jones. The prior paper.</mixed-citation></ref></ref-list>"
+        "<p>Bo Jones wrote the manuscript.</p></sec></sec>"
+    )
+    a = parse_article(article(_TWO, back))
+    assert a.prose_fallback and a.statement == "Ann Smith had full access to the data. Bo Jones wrote the manuscript."
+
+
+def test_legacy_statement_still_reads_nested_references():
+    back = (
+        "<sec><title>Author contributions</title><p>AS: formal analysis.</p>"
+        "<ref-list><ref><mixed-citation>Smith and Jones. The prior paper.</mixed-citation></ref></ref-list></sec>"
+    )
+    a = parse_article(article(_TWO, back))
+    assert a.statement == "AS: formal analysis. Smith and Jones. The prior paper."
+    assert a.assignments == {(0, "formal-analysis")} and not a.prose_fallback
+
+
+@pytest.mark.parametrize(
     "back",
     [
         "<p>Author contributions: Ann Smith wrote the manuscript.</p>",
