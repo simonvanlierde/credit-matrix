@@ -120,9 +120,9 @@ Fonts releases go through trusted publishing like `credit-matrix`. The package's
 is `release-core.yml` with the `npm-release` environment, its allowed actions include
 `npm publish` (a trusted publisher added on npmjs.com since September 2026 allows only staged
 publishing unless you tick it, and the workflow then fails with "OIDC permission denied for this
-action"), and
-https://www.npmjs.com/package/credit-matrix-fonts/access is set to "Require two-factor
-authentication and disallow tokens". A tag whose fonts version npm lacks publishes it before core.
+action"). In the [credit-matrix-fonts npm package](https://www.npmjs.com/package/credit-matrix-fonts)
+settings, set publishing access to "Require two-factor authentication and disallow tokens".
+A tag whose fonts version npm lacks publishes it before core.
 A tag whose fonts version npm has, with other bytes, fails with "differs from src/fonts. Bump its
 version". A hand publish must come from a clean checkout of `origin/main`, or it hits that check.
 
