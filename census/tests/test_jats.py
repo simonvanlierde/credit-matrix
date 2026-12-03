@@ -464,3 +464,101 @@ def test_translation_abstracts_and_responses_are_not_read(xml):
 def test_a_lead_paragraph_in_front_notes_is_read():
     xml = article(_TWO).replace(b"</article-meta>", f"</article-meta><notes>{_LEADING}</notes>".encode())
     assert parse_article(xml).assignments == {(0, "software"), (1, "visualization")}
+
+
+@pytest.mark.parametrize(
+    "back",
+    [
+        "<p>Author contributions: Ann Smith wrote the manuscript.</p>",
+        "<sec><title>Author contributions</title><p>Ann Smith wrote the manuscript.</p></sec>",
+        "<fn><p><bold>Contributors:</bold> Ann Smith wrote the manuscript.</p></fn>",
+        '<notes notes-type="author-contribution"><p>Ann Smith wrote the manuscript.</p></notes>',
+    ],
+)
+def test_prose_statement_is_kept_for_the_encoder_without_rule_roles(back):
+    a = parse_article(article(_TWO, back))
+    assert (a.statement, a.style, a.assignments, a.unresolved, a.paired) == (
+        "Ann Smith wrote the manuscript.",
+        "none",
+        set(),
+        [],
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "A. Smith had full access to all the data in the study.",
+        "Drs Smith and Jones had full access to all of the data in the study and take complete responsibility for the integrity of the data and the accuracy of the data analysis.",
+        "Ann Smith had full access to all the data in the study and takes responsibility for the integrity of the data and the accuracy of the data analysis.",
+        "See the supplementary appendix for details.",
+        "See Supplementary File 1 for author contributions.",
+        "Details of author contributions are available in the online supplementary material.",
+        "Please refer to <xref ref-type='supplementary-material' rid='s1'>Supplementary Table 1</xref>.",
+        "<xref ref-type='supplementary-material' rid='s1'>Supplementary Table 1</xref>",
+        "Each coauthor satisfied the four criteria as defined by ICMJE.",
+        "Ann Smith and Bo Jones contributed equally to this work.",
+    ],
+)
+@pytest.mark.parametrize("titled", [False, True])
+def test_prose_fallback_skips_empty_access_only_and_pointer_only_text(text, titled):
+    back = (
+        f"<sec><title>Author contributions</title><p>{text}</p></sec>"
+        if titled
+        else f"<p>Author contributions: {text}</p>"
+    )
+    a = parse_article(article(_TWO, back))
+    assert (a.style, a.statement, a.assignments) == ("none", None, set())
+
+
+@pytest.mark.parametrize(
+    "back",
+    [
+        "<p>Author contributions: Ann Smith wrote the manuscript.</p>",
+        "<sec><title>Author contributions</title><p>Ann Smith wrote the manuscript.</p></sec>",
+    ],
+)
+def test_correction_notices_get_no_prose_fallback(back):
+    xml = article(_TWO, back).replace(b"<article ", b'<article article-type="correction" ')
+    assert parse_article(xml).statement is None
+
+
+def test_existing_titled_statement_on_a_correction_is_unchanged():
+    back = "<sec><title>Author contributions</title><p>AS: formal analysis.</p></sec>"
+    xml = article(_TWO, back).replace(b"<article ", b'<article article-type="correction" ')
+    a = parse_article(xml)
+    assert (a.statement, a.style, a.assignments) == ("AS: formal analysis.", "statement_text", {(0, "formal-analysis")})
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "Ann Smith had full access to the data and wrote the manuscript.",
+        "Ann Smith wrote the manuscript. Both authors contributed equally to this work.",
+        "Supplementary experiments were performed by Ann Smith.",
+    ],
+)
+def test_prose_fallback_skips_contact_details_but_keeps_tasks(statement):
+    back = (
+        "<sec><title>Contributor Information</title><p>Ann Smith, Email: as@example.org.</p></sec>"
+        f"<p>Author contributions: {statement}</p>"
+    )
+    a = parse_article(article(_TWO, back))
+    assert a.statement == statement
+
+
+def test_existing_lead_statement_wins_over_titled_prose():
+    back = (
+        "<sec><title>Author contributions</title><p>Ann Smith wrote the manuscript.</p></sec>"
+        "<p>Author contributions: BJ: formal analysis.</p>"
+    )
+    a = parse_article(article(_TWO, back))
+    assert (a.statement, a.style, a.assignments) == ("BJ: formal analysis.", "statement_text", {(1, "formal-analysis")})
+
+
+def test_tagged_articles_do_not_get_a_prose_fallback():
+    role = '<role vocab="credit" vocab-term-identifier="https://credit.niso.org/contributor-roles/software/">S</role>'
+    a = parse_article(article(contrib("Ann", "Smith", role), "<p>Author contributions: Ann Smith wrote the paper.</p>"))
+    assert (a.statement, a.style, a.assignments, a.paired) == (None, "jats4r", {(0, "software")}, None)

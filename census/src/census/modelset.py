@@ -184,12 +184,22 @@ def count_free_text(con: duckdb.DuckDBPyConnection, limit: int | None = None) ->
 
 
 def free_text_chunks(con: duckdb.DuckDBPyConnection, size: int, limit: int | None = None) -> Iterator[list[dict]]:
-    """Every article with a free-text statement, CRediT-worded or narrative, in pmcid order, `size` at a time."""
-    cursor = con.execute(
-        f"SELECT pmcid, statement, coalesce(authors, []) {_FREE_TEXT} ORDER BY pmcid LIMIT ?", [limit or 2**62]
+    """Free-text statements in PMCID order within each cohort, up to `size` per chunk."""
+    has_fallback = store.one(
+        con,
+        "SELECT 1 FROM duckdb_columns() WHERE database_name = current_database() AND schema_name = current_schema()"
+        " AND table_name = 'articles' AND column_name = 'prose_fallback'",
     )
-    while batch := cursor.fetchmany(size):
-        yield [{"pmcid": p, "statement": s, "authors": a} for p, s, a in batch]
+    # Even a partially filled legacy shard stays intact: CUDA scores can change when a batch is padded differently.
+    cohorts = ("AND prose_fallback IS NOT TRUE", "AND prose_fallback IS TRUE") if has_fallback else ("",)
+    remaining = limit or 2**62
+    for cohort in cohorts:
+        cursor = con.execute(
+            f"SELECT pmcid, statement, coalesce(authors, []) {_FREE_TEXT} {cohort} ORDER BY pmcid LIMIT ?", [remaining]
+        )
+        while batch := cursor.fetchmany(size):
+            remaining -= len(batch)
+            yield [{"pmcid": p, "statement": s, "authors": a} for p, s, a in batch]
 
 
 COMPARISON = {

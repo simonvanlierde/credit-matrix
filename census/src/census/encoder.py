@@ -259,12 +259,13 @@ def checked_corpus_parts(
         for part, copy in zip(parts, checked, strict=True):
             os.link(part, copy)
 
-        metadata = pq.read_schema(checked[0]).metadata or {}
+        metadata = [pq.read_schema(path).metadata or {} for path in checked]
         try:
-            size = int(metadata.get(b"articles", b"0"))
+            # The first legacy shard can be shorter than a later prose shard.
+            size = max(int(part.get(b"articles", b"0")) for part in metadata)
         except ValueError:
             size = 0
-        inference = metadata.get(b"inference")
+        inference = metadata[0].get(b"inference")
         if size < 1 or not inference:
             raise ValueError(
                 f"{parts[0].name} has no prediction provenance; move the old parts aside and rerun prediction"

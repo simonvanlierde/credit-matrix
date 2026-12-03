@@ -82,6 +82,8 @@ def _rows(a: Article, pmcid: str, stratum: str, version: int | None, digest: str
         "statement": a.statement,
         "unresolved": a.unresolved,
     }
+    if a.prose_fallback:
+        article["prose_fallback"] = True
     return Rows(
         article,
         [(i + 1, slug) for i, slug in sorted(a.assignments)],
