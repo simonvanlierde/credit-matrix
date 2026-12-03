@@ -184,10 +184,17 @@ def test_trim_refuses_a_second_writer_for_the_same_output(setup, monkeypatch, ca
     assert list(trim.manifest(out)) == [UNIT]
 
 
-def test_trim_keeps_a_body_paragraph_that_opens_with_a_statement_lead():
+@pytest.mark.parametrize(
+    ("statement", "style"),
+    [
+        ("AS: software. BJ: visualization.", "statement_text"),
+        ("Ann Smith wrote the manuscript.", "none"),
+    ],
+)
+def test_trim_keeps_a_body_paragraph_that_opens_with_a_statement_lead(statement, style):
     body = (
         "<body><sec><title>Case report</title><p>A patient.</p></sec><sec><title>DISCLOSURES</title>"
-        "<p>Funding: none.</p><p><bold>Author contributions:</bold> AS: software. BJ: visualization.</p></sec></body>"
+        f"<p>Funding: none.</p><p><bold>Author contributions:</bold> {statement}</p></sec></body>"
     )
     xml = article(contrib("Ann", "Smith") + contrib("Bo", "Jones")).replace(b"</front>", b"</front>" + body.encode())
     root = etree.fromstring(xml, jats.PARSER)
@@ -195,7 +202,8 @@ def test_trim_keeps_a_body_paragraph_that_opens_with_a_statement_lead():
     trim.trim_article(root)
     text = etree.tostring(root)
     assert b"A patient" not in text and b"Funding" not in text and b"<title>DISCLOSURES</title>" in text
-    assert jats.parse_element(root) == full and full.style == "statement_text"
+    assert jats.parse_element(root) == full
+    assert (full.statement, full.style) == (statement, style)
 
 
 @pytest.mark.parametrize(

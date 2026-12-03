@@ -2,10 +2,12 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from helpers import article as jats_article
+from helpers import contrib
 from test_modelset import make_db
 
-from census import cli, encoder, modelset, readers, store
-from census.rows import Rows
+from census import cli, encoder, modelset, onepass, readers, store
+from census.rows import Rows, rows_for
 
 
 def article(i: int, style: str, statement: str | None, roles: list, paired: list | None = None) -> Rows:
@@ -150,6 +152,7 @@ def test_apply_command_works_on_a_database_another_parser_built(tmp_path, monkey
     monkeypatch.setattr(cli, "DATA", tmp_path)
     db = tmp_path / "oa-2026-10.duckdb"
     with make_db(db, ROWS) as con:
+        con.execute("ALTER TABLE articles DROP COLUMN prose_fallback")
         con.execute("UPDATE meta SET value = 'older' WHERE key = 'parser'")
     argv = ["model", "apply", "--name", "run-1", "--snapshot", "oa-2026-10"]
     assert cli.main(argv) == 1
@@ -193,7 +196,7 @@ def test_apply_rejects_stale_parts_without_replacing_applied_roles(tmp_path, cha
 
 
 @pytest.mark.parametrize(
-    "change", ["unchanged", "statement", "ordered byline", "routing", "eligible style", "new article"]
+    "change", ["unchanged", "statement", "ordered byline", "routing", "eligible style", "new article", "cohort"]
 )
 def test_article_writes_keep_only_current_encoder_roles(tmp_path, change):
     run = fake_run(tmp_path / "run-1")
@@ -212,6 +215,8 @@ def test_article_writes_keep_only_current_encoder_roles(tmp_path, change):
             item.article["style"] = "none"
         elif change == "new article":
             item.article["pmcid"] = "PMC6"
+        elif change == "cohort":
+            item.article["prose_fallback"] = True
         store.insert(con, [item])
 
         articles, roles = census(con)
@@ -247,8 +252,6 @@ def test_apply_reads_same_shard_that_was_checked(tmp_path, monkeypatch):
 
 
 def test_apply_refuses_shards_from_different_inference_settings(tmp_path, monkeypatch):
-    from census import onepass
-
     run = fake_run(tmp_path / "run-1")
     out = tmp_path / "parts"
     other = tmp_path / "other"
@@ -266,3 +269,32 @@ def test_apply_refuses_shards_from_different_inference_settings(tmp_path, monkey
 
         with pytest.raises(ValueError, match="different prediction inputs"):
             readers.apply_encoder(con, out, run)
+
+
+@pytest.mark.parametrize(
+    ("size", "prose_batches"), [(3, [["PMC0", "PMC6", "PMC7"], ["PMC8"]]), (4, [["PMC0", "PMC6", "PMC7", "PMC8"]])]
+)
+def test_fallback_corpus_shards_leave_existing_encoder_batches_unchanged(tmp_path, monkeypatch, size, prose_batches):
+    run = fake_run(tmp_path / "run-1")
+    out = tmp_path / "parts"
+    read = []
+
+    def fake_reader(*_):
+        def predict(rows):
+            read.append([r["pmcid"] for r in rows])
+            return [[[] for _ in r["authors"]] for r in rows], set()
+
+        return predict, 0.4, 1024
+
+    monkeypatch.setattr(onepass, "reader", fake_reader)
+    with make_db(tmp_path / "a.duckdb", ROWS) as con:
+        assert encoder.predict_corpus(run, modelset.free_text_chunks(con, size), out, "cpu", total=3) == 3
+        xml = jats_article(contrib("Ann", "Smith"), "<p>Author contributions: Ann Smith wrote the paper.</p>")
+        store.insert(con, [rows_for(f"PMC{i}", "all", xml) for i in (0, 6, 7, 8)])
+        assert [[r["pmcid"] for r in part] for part in modelset.free_text_chunks(con, size, limit=4)] == [
+            ["PMC2", "PMC3", "PMC4"],
+            ["PMC0"],
+        ]
+        assert encoder.predict_corpus(run, modelset.free_text_chunks(con, size), out, "cpu", total=7) == 4
+        assert read == [["PMC2", "PMC3", "PMC4"], *prose_batches]
+        assert readers.apply_encoder(con, out, run) == (6, 0)

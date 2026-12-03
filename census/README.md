@@ -144,6 +144,12 @@ than a translation. A bare "Contributions" counts only outside the body. A notic
 (`article-type="correction"`, `"retraction"` and the like) gets no such paragraph read: its roles belong
 to that article.
 
+If the article has neither tagged roles nor a role-worded statement, the extractor can keep prose
+under a contribution heading, or after a contribution lead phrase. It skips notices about another
+article, pointers to supplementary material and data-access-only text. The text stays at style
+`none` and only the encoder can assign roles from it. The encoder reads these statements in
+separate batches so that adding them does not change the original batches or their predictions.
+
 Statements are parsed by rules (`src/census/statement.py`). The parser splits a statement into
 clauses and pairs authors with roles inside each, so a clause with no CRediT wording ("C.D. drew the
 figures") cannot shift the rest. Initials are resolved against the author list, including
@@ -617,8 +623,9 @@ uv run census model apply --name ettin-68m-onepass-b8-s2             # make the 
 ```
 
 `--corpus` runs the encoder on every article whose statement is free text (styles `statement_text`
-and `contrib_text`, and narrative statements, stored as style `none` with a statement), 20,000
-articles to a Parquet part (`--chunk` changes that). Each part is
+and `contrib_text`, and narrative statements, stored as style `none` with a statement), up to 20,000
+articles to a Parquet part (`--chunk` changes that). Fallback statements run after the other statements.
+Each part is
 put into place only once it is complete, so a stopped run can reuse parts whose inputs still match.
 Resume with the same `--chunk`, `--device`, model run and database. Each part records inference settings
 and hashes of the model, statements and ordered bylines. `apply` and `compare` check those hashes

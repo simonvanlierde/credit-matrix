@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from lxml import etree
@@ -60,6 +61,35 @@ _NOTICE_TYPES = {
     "expression-of-concern",
     "addendum",
 }
+_PROSE_TITLE_RE = re.compile(
+    r"(?:(?:credit authorship |(?:specific )?(?:the )?author(?:s?['\u2019]?|['\u2019]s) )?"
+    r"contributions?(?: statement)?|contributions? of (?:the )?authors|contributors?"
+    r"|authors?['\u2019]? statements?|authorship|credit)",
+    re.IGNORECASE,
+)
+_ACCESS_OR_EQUAL_RE = re.compile(
+    r"(?P<subject>[^:;]+?) (?:(?:had|has|have) (?:full )?access to (?:all (?:of )?)?(?:the )?(?:study )?data"
+    r"(?: (?:in|of|for) (?:this|the) (?:study|project))?"
+    r"(?: and (?:takes?|took|accepts?) (?:full |complete )?responsibility for (?:the )?integrity of the data"
+    r"(?: and (?:the )?accuracy of the data analysis)?)?"
+    r"|contributed equally(?: to (?:this|the) (?:work|study|article))?)",
+    re.IGNORECASE,
+)
+_POINTER_ONLY_RE = re.compile(
+    r"(?:(?:please )?(?:see|refer to) |"
+    r"(?:(?:the )?(?:details of )?authors?['\u2019]? contributions?(?: (?:details|statement))?|details) "
+    r"(?:is|are|can be) (?:available|described|provided|reported|found|given|listed) (?:in|at|online at) )?"
+    r"(?:the )?(?:online )?(?:(?:(?:suppl(?:ementary|emental)?\.?|supporting) )?"
+    r"(?:supplement|appendix|materials?|information|files?|tables?|figures?|data|text|notes?|content)"
+    r"(?: [A-Z]?\d+)?(?: for (?:more )?(?:details|authors?['\u2019]? contributions?))?|https?://\S+)",
+    re.IGNORECASE,
+)
+_NO_TASK_RE = re.compile(
+    r"(?:not applicable|(?:the )?authors have nothing to report"
+    r"|(?:each|all) (?:co)?authors? (?:met|satisfied|fulfil(?:l)?ed) (?:all |the )?(?:four |4 )?"
+    r"(?:authorship |ICMJE )?criteria(?: as defined by (?:the )?ICMJE)?)",
+    re.IGNORECASE,
+)
 
 
 def _lead(p: etree._Element) -> bool:
@@ -110,6 +140,8 @@ class Article:
     statement: str | None = None
     """The free text the roles were read from (for contrib_text, "1: text" per author position, without
     names), parsed or not. Kept for labelling."""
+    prose_fallback: bool = False
+    """Keep fallback text out of existing encoder batches, whose scores depend on batch shape."""
     unresolved: list[str] = field(default_factory=list)
     paired: set[tuple[int, str]] | None = None
     """For an article whose roles are tagged (jats4r, plos_uri) and that also prints a statement: what
@@ -203,18 +235,16 @@ def _contrib_roles(contrib: etree._Element, fns: dict[str, str]) -> tuple[list[t
     return found, texts
 
 
-def _statement_candidates(root: etree._Element, nodes: list[etree._Element]):
-    """Free text of each element that may hold the statement, title left out, if it names a role.
-    `nodes` holds the article's elements with a _CANDIDATE_TAGS tag.
-
-    Back matter first, then document order, so the author contributions note wins over anything in the body.
-    """
+def _statement_texts(
+    root: etree._Element, nodes: list[etree._Element]
+) -> Iterator[tuple[str, etree._Element, str | None]]:
+    """Candidate text, source element and heading (None for a lead paragraph), in reader order."""
     back, body = root.find("back"), root.find("body")
     in_body: set[etree._Element] | None = None
     hits = []
     for el in nodes:
         if el.tag == "notes" and "contribution" in (el.get("notes-type") or ""):
-            hits.append(el)
+            hits.append((el, ""))
             continue
         # BMJ: <fn><p><bold>Contributors:</bold> ...
         title_el = el.find("p/bold" if el.tag == "fn" else "title")
@@ -223,27 +253,110 @@ def _statement_candidates(root: etree._Element, nodes: list[etree._Element]):
             continue  # _squash leaves ASCII as is but for spaces, so neither title pattern can match
         title = _squash(raw)
         if _STATEMENT_TITLE_RE.search(title):
-            hits.append(el)
+            hits.append((el, title))
         elif _BARE_TITLE_RE.search(title):
             if in_body is None:
                 in_body = {e for tag in _CANDIDATE_TAGS for e in body.iter(tag)} if body is not None else set()
             if el not in in_body:
-                hits.append(el)
+                hits.append((el, title))
     if len(hits) > 1:  # rare: walk the whole article only to put the hits in order
         in_back = set(back.iter()) if back is not None else set()
         position = {el: n for n, el in enumerate(root.iter())}
-        hits.sort(key=lambda el: (el not in in_back, position[el]))
-    for el in hits:
-        text = " ".join(_text(child) for child in el if child.tag != "title")
-        if find_roles(clean(text)):
-            yield text
+        hits.sort(key=lambda hit: (hit[0] not in in_back, position[hit[0]]))
+    for el, title in hits:
+        yield " ".join(_text(child) for child in el if child.tag != "title"), el, title
     if root.get("article-type") in _NOTICE_TYPES:
         return
     # After every titled hit, so an article that has one reads the same; back matter first, as for those.
     for part in ([back] if back is not None else []) + [child for child in root if child is not back]:
         for p in part.iter("p"):
-            if (text := _lead_statement(p)) and find_roles(clean(text)):
-                yield text
+            if text := _lead_statement(p):
+                yield text, p, None
+
+
+def _statement_candidates(root: etree._Element, nodes: list[etree._Element]) -> Iterator[str]:
+    """The existing role-gated candidates, including the printed counterpart to tagged roles."""
+    for text, _, _ in _statement_texts(root, nodes):
+        if find_roles(clean(text)):
+            yield text
+
+
+def _outside_prose(el: etree._Element) -> bool:
+    return el.tag in {"article", "abstract", "trans-abstract", "ref-list", "response"} or (
+        el.tag == "sub-article" and el.get("article-type") not in (None, "translation")
+    )
+
+
+def _prose_paragraphs(el: etree._Element) -> list[str]:
+    parts: list[list[str]] = [[]]
+
+    def collect(node: etree._Element) -> None:
+        if node.text:
+            parts[-1].append(node.text)
+        for child in node:
+            if not _outside_prose(child) and (node is not el or child.tag != "title"):
+                if child.tag == "p":
+                    parts.append([])
+                collect(child)
+                if child.tag == "p":
+                    parts.append([])
+            if child.tail:
+                parts[-1].append(child.tail)
+
+    collect(el)
+    return [text for part in parts if (text := _squash(" ".join(part)))]
+
+
+def _non_task(text: str) -> bool:
+    clause = text.strip(" .!?;")
+    if (
+        not any(char.isalnum() for char in clause)
+        or _POINTER_ONLY_RE.fullmatch(clause)
+        or _NO_TASK_RE.fullmatch(clause)
+    ):
+        return True
+    pledge = _ACCESS_OR_EQUAL_RE.fullmatch(clause)
+    return pledge is not None and all(
+        word[0].isupper()
+        or word.lower() in {"all", "both", "the", "authors", "coauthors", "and"}
+        or not any(char.isalnum() for char in word)
+        for word in pledge["subject"].split()
+    )
+
+
+def _boilerplate_only(text: str) -> bool:
+    start = 0
+    for boundary in re.finditer(r"[.!?;] +", text):
+        # Only split after a recognized pledge or pointer, not at a period in an author's initials.
+        if _non_task(text[start : boundary.start()]):
+            start = boundary.end()
+    return _non_task(text[start:])
+
+
+def _prose_statement(root: etree._Element, el: etree._Element, title: str | None) -> str | None:
+    # The older title matcher also accepts headings such as "Contributor Information".
+    if title and not _PROSE_TITLE_RE.fullmatch(title.strip(" :.\u2013\u2014")):
+        return None
+    tags = {el.tag}
+    for ancestor in el.iterancestors():
+        if ancestor is root:
+            break
+        if _outside_prose(ancestor):
+            return None
+        tags.add(ancestor.tag)
+    if tags & {"front", "front-stub"} and not tags & {"author-notes", "notes"}:
+        return None
+    if not (parts := _prose_paragraphs(el)):
+        return None
+    head = parts[0]
+    if title and el.tag == "fn":
+        head = head.removeprefix(title).strip()
+    if lead := _LEAD_RE.match(head):
+        head = head[lead.end() :].strip()
+    elif title is None:
+        return None
+    parts[0] = head
+    return None if all(map(_boilerplate_only, parts)) else " ".join(filter(None, parts))
 
 
 def parse_article(xml: bytes) -> Article:
@@ -307,12 +420,19 @@ def parse_element(root: etree._Element) -> Article:
             article.paired = parse_statement(text, article.authors).assignments
         return article
 
-    # The first statement that names a role is kept even when it does not parse or is not CRediT:
-    # those are the hard cases the labelled set needs.
-    for text in _statement_candidates(root, nodes):
-        parsed = parse_statement(text, article.authors)
-        article.statement, article.unresolved = text, parsed.unresolved
-        if parsed.assignments and names_credit(clean(text)):
-            article.style, article.assignments = "statement_text", parsed.assignments
-        break
+    # Keep the first role-gated statement even if the rules cannot assign roles. Prose is a last resort.
+    prose = None
+    allow_prose = article.article_type not in _NOTICE_TYPES
+    for text, el, title in _statement_texts(root, nodes):
+        normal = clean(text)
+        if find_roles(normal):
+            parsed = parse_statement(text, article.authors)
+            article.statement, article.unresolved = text, parsed.unresolved
+            if parsed.assignments and names_credit(normal):
+                article.style, article.assignments = "statement_text", parsed.assignments
+            return article
+        if allow_prose and prose is None:
+            prose = _prose_statement(root, el, title)
+    article.statement = prose
+    article.prose_fallback = prose is not None
     return article

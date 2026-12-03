@@ -32,6 +32,7 @@ ARTICLE_COLUMNS = {
     "n_authors": "INTEGER",
     "n_authors_with_roles": "INTEGER",
     "statement": "VARCHAR",
+    "prose_fallback": "BOOLEAN",
     "unresolved": "VARCHAR[]",
     "error": "VARCHAR",
 }
@@ -41,7 +42,12 @@ none); they stay local, the public export leaves names out."""
 ENCODER_STYLES = "'statement_text', 'none'"
 
 
-_ARROW_TYPES = {"VARCHAR": pa.string(), "INTEGER": pa.int32(), "VARCHAR[]": pa.list_(pa.string())}
+_ARROW_TYPES = {
+    "VARCHAR": pa.string(),
+    "INTEGER": pa.int32(),
+    "VARCHAR[]": pa.list_(pa.string()),
+    "BOOLEAN": pa.bool_(),
+}
 _ARTICLE_SCHEMA = pa.schema([(c, _ARROW_TYPES[t.split()[0]]) for c, t in ARTICLE_COLUMNS.items()])
 _ROLE_SCHEMA = pa.schema([("pmcid", pa.string()), ("author_position", pa.int32()), ("role", pa.string())])
 
@@ -243,7 +249,7 @@ def _write(con: duckdb.DuckDBPyConnection, batch: list[Rows], unit: Unit | None 
 
 
 def _invalidate_encoder(con: duckdb.DuckDBPyConnection, batch: list[Rows]) -> None:
-    fields = ("pmcid", "statement", "authors", "style")
+    fields = ("pmcid", "statement", "authors", "style", "prose_fallback")
     incoming = pa.table(
         {
             field: pa.array([r.article.get(field) for r in batch], type=_ARTICLE_SCHEMA.field(field).type)
@@ -257,6 +263,7 @@ def _invalidate_encoder(con: duckdb.DuckDBPyConnection, batch: list[Rows]) -> No
             a.statement IS DISTINCT FROM n.statement
             OR coalesce(a.authors, []) IS DISTINCT FROM coalesce(n.authors, [])
             OR (a.style IN ({ENCODER_STYLES})) IS DISTINCT FROM (n.style IN ({ENCODER_STYLES}))
+            OR (a.prose_fallback IS TRUE) IS DISTINCT FROM (n.prose_fallback IS TRUE)
         )
     """)
     con.unregister("_encoder_updates")
