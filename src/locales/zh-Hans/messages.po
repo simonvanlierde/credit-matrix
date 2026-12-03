@@ -755,7 +755,7 @@ msgid "aboutTaxonomy"
 msgstr "CRediT 是 ANSI/NISO 标准（<cc>CC BY 4.0</cc>）。本项目独立于 NISO，未获 NISO 认可。"
 
 msgid "aboutPrivacy"
-msgstr "草稿保存在此浏览器的本地存储中。应用也会记住是否关闭过入门清单、是否复制过贡献声明，以及上次选用的写作工具。向合著者发送的核对请求和收到的回复也保存在此浏览器中。除非取消勾选对应选项，否则 JSON 导出会包含它们。\n\n查询 ORCID 时，应用会将 iD 发送到 pub.orcid.org。查询 DOI 时，会将 DOI 和本站的联系地址发送到 api.crossref.org。如果 Crossref 中没有对应记录，则会将 DOI 发送到 api.datacite.org。\n\n导入 CITATION.cff 或 .zenodo.json 时，应用会从本站加载 citesync 转换器和 Python 运行时。文件在浏览器中处理，不会上传。\n\n首次用模型读取贡献声明时，应用会从 huggingface.co (*.hf.co) 下载模型。Hugging Face 会看到你的 IP 地址，并知道是本站请求了该模型。贡献声明在浏览器中读取，不会上传。模型保存在浏览器的站点数据中，直到清除这些数据。\n\n发送回复时，所选应用会收到一个包含回复者姓名和 iD 的链接。如选择通过 ORCID 登录，浏览器会打开 orcid.org，随后返回本站。回复链接、保存的回复和 JSON 导出都包含登录凭证以及 ORCID 记录中的姓名。打开或导入已签名的回复时，应用会从 orcid.org 获取公钥以验证登录凭证。\n\nCloudflare 托管本站，并在服务器上汇总统计页面请求量。这项统计不在浏览器中运行脚本，也不设置 Cookie。"
+msgstr "草稿保存在此浏览器的本地存储中。应用也会记住是否关闭过入门清单、是否复制过贡献声明，以及上次选用的写作工具。向合著者发送的核对请求和收到的回复也保存在此浏览器中。除非取消勾选对应选项，否则 JSON 导出会包含它们。\n\n查询 ORCID 时，应用会将 iD 发送到 pub.orcid.org。查询 DOI 时，会将 DOI 和本站的联系邮箱发送到 api.crossref.org。如果 Crossref 中没有对应记录，则会将 DOI 发送到 api.datacite.org。\n\n导入 CITATION.cff 或 .zenodo.json 时，应用会从本站加载 citesync 转换器和 Python 运行时。文件在浏览器中处理，不会上传。\n\n首次用模型读取贡献声明时，应用会从 huggingface.co (*.hf.co) 下载模型。Hugging Face 会看到你的 IP 地址，并知道是本站请求了该模型。贡献声明在浏览器中读取，不会上传。模型保存在浏览器的站点数据中，直到清除这些数据。\n\n发送回复时，所选应用会收到一个包含回复者姓名和 iD 的链接。如选择通过 ORCID 登录，浏览器会打开 orcid.org，随后返回本站。回复链接、保存的回复和 JSON 导出都包含登录证明以及 ORCID 记录中的姓名。打开或导入已签名的回复时，应用会从 orcid.org 获取公钥以验证登录证明。\n\nCloudflare 托管本站，并在服务器上汇总统计页面请求量。这项统计不在浏览器中运行脚本，也不设置 Cookie。"
 
 msgid "accessibilityStatement"
 msgstr "无障碍声明"
