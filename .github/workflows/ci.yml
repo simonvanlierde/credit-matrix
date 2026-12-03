@@ -512,7 +512,7 @@ jobs:
           fi
 
       # Ceilings and per-change growth: scripts/check-bundle-size.mjs.
-      - name: Check bundle size
+      - name: Check bundle size and page-weight budgets
         run: pnpm check:bundle
 
       - name: Upload bundle sizes

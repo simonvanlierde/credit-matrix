@@ -1,7 +1,7 @@
 // biome-ignore-all lint/correctness/noNodejsModules: Node build check.
 // biome-ignore-all lint/suspicious/noConsole: build diagnostics.
-// Two checks, run after `pnpm build`. Script sizes are the sum of each file compressed alone, as a static
-// host serves them; the precache, docs search and npm package are raw bytes.
+// Run after `pnpm build`. Text assets are compressed individually, as a static host serves them.
+// The precache, docs search and npm package are raw bytes.
 //
 // Ceilings: each limit below is a round number about 20% above the build. It is a backstop for many small
 // steps adding up, not a measurement: never set one just above the build. When a ceiling trips, find what
@@ -38,6 +38,11 @@ const WEBMCP_LIMIT_GZIP = 5_000;
 const MODEL_LIMIT = 80_000_000;
 // Every `npm i credit-matrix` downloads it; the fonts live in credit-matrix-fonts.
 const PACKAGE_LIMIT = 5_000_000;
+// Gzipped HTML, scripts and CSS, plus raw WOFF2 preloads, for each first visit.
+const PAGE_WEIGHT_LIMITS = [
+  ["index.html", 510_000],
+  ["census.html", 440_000],
+];
 // A change may grow a group by up to 5% or 2 kB, whichever is larger, without the bundle-growth label.
 const GROWTH_SHARE = 0.05;
 const GROWTH_MIN_BYTES = 2_000;
@@ -55,6 +60,24 @@ if (files.length === 0) {
   process.exit(1);
 }
 const kb = (n) => `${(n / 1000).toFixed(1)} kB`;
+const pageAssets = /\/(?:assets|fonts)\/[^"'\s)\\]+\.(?:js|css|woff2)(?=["'\s)\\])/g;
+for (const [page, limit] of PAGE_WEIGHT_LIMITS) {
+  const html = readFileSync(join(dir, "..", page), "utf8");
+  // The prerenderer also queues scripts and preloads in an inline loader with escaped slashes.
+  const paths = new Set(html.replaceAll("\\u002f", "/").match(pageAssets) ?? []);
+  const weight = [...paths].reduce(
+    (sum, path) => {
+      const bytes = readFileSync(join(dir, "..", path));
+      return sum + (path.endsWith(".woff2") ? bytes.length : gzipSync(bytes, { level: 9 }).length);
+    },
+    gzipSync(html, { level: 9 }).length,
+  );
+  console.log(`check-bundle-size: page weight ${page}: ${kb(weight)} (limit ${kb(limit)})`);
+  if (weight > limit) {
+    console.error(`check-bundle-size: ${page} is over its page weight budget.`);
+    process.exit(1);
+  }
+}
 // The font family search, the font provider it shares with the figure exporter, and bidi-js are chunks
 // that load only with the figure exporter.
 const figure = ({ name }) => /^(?:figures|font-search|figure-fonts|bidi|decompress)-/.test(name);
@@ -109,8 +132,7 @@ for (const path of precachedPages) {
   installFiles.add(file);
   const html = readFileSync(join(dir, "..", file), "utf8");
   pageBytes += Buffer.byteLength(html);
-  for (const asset of html.match(/\/(?:assets|fonts)\/[^"'\s)\\]+\.(?:js|css|woff2)(?=["'\s)\\])/g) ?? [])
-    installFiles.add(asset);
+  for (const asset of html.match(pageAssets) ?? []) installFiles.add(asset);
 }
 const sizes = [...installFiles].map((path) => ({ path, bytes: readFileSync(join(dir, "..", path)).length }));
 const searchAssets = JSON.parse(sw.match(/const SEARCH_ASSETS = (\[.*?\]);/)?.[1] ?? "null");
