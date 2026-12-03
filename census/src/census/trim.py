@@ -15,15 +15,13 @@ the trimmed cache still answers for the pinned originals.
 import csv
 import gzip
 import hashlib
-import sys
-from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from lxml import etree
 
 from census.jats import _CANDIDATE_TAGS, _CON_ID_RE, _TITLE_WORD_RE, _lead
-from census.net import replacing
+from census.net import file_lock, replacing
 from census.rows import Rows, parse_file
 from census.runinfo import sha256
 from census.store import PARSER_VERSION
@@ -139,23 +137,8 @@ def manifest(cache: Path) -> dict[str, dict[str, str]]:
         return {row["unit"]: row for row in csv.DictReader(fh)}
 
 
-@contextmanager
-def output_lock(out: Path, *, shared: bool = False) -> Generator[None]:
-    """Exclude writers, or take a shared lease alongside other workers."""
-    with (out / ".trim.lock").open("a+b") as lock:
-        try:
-            if sys.platform == "win32":
-                import msvcrt
-
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBRLCK if shared else msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-
-                mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
-                fcntl.flock(lock.fileno(), mode | fcntl.LOCK_NB)
-        except (BlockingIOError, PermissionError) as error:
-            raise ValueError(f"another census trim is already running in {out}") from error
-        yield
+def output_lock(out: Path, *, shared: bool = False) -> AbstractContextManager[None]:
+    return file_lock(out / ".trim.lock", f"another census trim is already running in {out}", shared=shared)
 
 
 def write_manifest(cache: Path, rows: dict[str, dict[str, str]]) -> None:

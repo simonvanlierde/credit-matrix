@@ -74,6 +74,9 @@ Then the staging original is removed. In addition to the trimmed copies, at most
 plus one originals are staged at a time. Use a separate output directory for a standalone
 `census trim`.
 
+Only one `census bulk` run can write a snapshot at a time, even with separate databases or output directories.
+On Windows, `--trim-to` uses at most one worker because the file lock cannot be shared.
+
 On failure or interruption, rerun with the same snapshot, database and `--trim-to`. A failed trim
 keeps its staged original and stops the run. If that download is damaged, inspect or remove the
 failed staging file before retrying. If worker processes survive a stopped command, let them

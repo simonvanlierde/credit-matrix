@@ -19,6 +19,7 @@ from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
+from sys import platform
 
 import duckdb
 
@@ -139,20 +140,23 @@ def _check_finished(db: Path, counts: dict[str, int]) -> None:
 
 
 def cmd_bulk(args: argparse.Namespace) -> None:
-    if args.trim_to is None:
-        _run_bulk(args)
-        return
-    if args.cache.resolve() in (args.trim_to.resolve(), (args.trim_to / ".bulk-downloads").resolve()):
-        raise Failure("--trim-to must be separate from --cache")
-    args.trim_to.mkdir(parents=True, exist_ok=True)
-    with trim.output_lock(args.trim_to):
-        _run_bulk(args)
+    pin_file = SNAPSHOTS / f"{args.snapshot}.files.csv"
+    # The CSV is replaced when hashes are published, so lock a stable file beside it.
+    lock = pin_file.with_name(f".{pin_file.name}.lock")
+    with net.file_lock(lock, f"another census bulk run is already using snapshot {args.snapshot}"):
+        if args.trim_to is None:
+            _run_bulk(args, pin_file)
+            return
+        if args.cache.resolve() in (args.trim_to.resolve(), (args.trim_to / ".bulk-downloads").resolve()):
+            raise Failure("--trim-to must be separate from --cache")
+        args.trim_to.mkdir(parents=True, exist_ok=True)
+        with trim.output_lock(args.trim_to):
+            _run_bulk(args, pin_file)
 
 
-def _run_bulk(args: argparse.Namespace) -> None:
+def _run_bulk(args: argparse.Namespace, pin_file: Path) -> None:
     out = args.trim_to
     db = _open_db(args, "bulk") if out is None else None
-    pin_file = SNAPSHOTS / f"{args.snapshot}.files.csv"
     if pin_file.exists():
         with pin_file.open(newline="", encoding="utf-8") as f:
             files = list(csv.DictReader(f))
@@ -165,7 +169,8 @@ def _run_bulk(args: argparse.Namespace) -> None:
         streamed = bulk.StreamedBulkSource(files, args.cache, out, args.snapshot)
         db = _open_db(args, "bulk")
         streamed.reconcile(db)
-        counts = pipeline.run(streamed, db, args.processes, args.limit, save=streamed.save)
+        processes = min(args.processes, 1) if platform == "win32" else args.processes
+        counts = pipeline.run(streamed, db, processes, args.limit, save=streamed.save)
     else:
         assert db is not None
         for tmp in args.cache.glob("*.xml.gz.*.tmp"):  # half downloads of a killed run
@@ -827,7 +832,7 @@ def main(argv: list[str] | None = None) -> int:
         "--trim-to",
         type=Path,
         metavar="DIR",
-        help="keep verified trimmed copies in DIR and discard completed downloads, never files in --cache",
+        help="keep verified copies in DIR and discard staged originals, never --cache files (one worker on Windows)",
     )
     cmd.add_argument("--limit", type=int, help="read at most this many unread files, to try a run")
     cmd.set_defaults(func=cmd_bulk)

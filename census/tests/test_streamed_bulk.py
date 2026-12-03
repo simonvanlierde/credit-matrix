@@ -1,3 +1,4 @@
+import csv
 import gzip
 
 import pytest
@@ -217,3 +218,56 @@ def test_normal_bulk_checks_source_pin_before_network(run, monkeypatch):
     monkeypatch.setattr(bulk, "list_files", unexpected)
     assert cli.main(["bulk", "--snapshot", "new", "--db", str(db)]) == 1
     assert not (cli.SNAPSHOTS / "new.files.csv").exists()
+
+
+@pytest.mark.parametrize("streamed_first", [False, True])
+def test_bulk_excludes_another_writer_of_the_same_snapshot(run, monkeypatch, capsys, streamed_first):
+    args, _, db, cache, out = run
+    cache.mkdir()
+    (cache / UNIT).write_bytes(PAYLOAD)
+    other_cache = cache.with_name("other-cache")
+    other_cache.mkdir()
+    (other_cache / UNIT).write_bytes(gzip.compress(gzip.decompress(PAYLOAD) + b"\n"))
+    other_db = db.with_name("other.duckdb")
+    other = ["bulk", "--snapshot", "t", "--db", str(other_db), "--cache", str(other_cache), "--processes", "0"]
+    if not streamed_first:
+        args = [*args[: args.index("--trim-to")], "--processes", "0"]
+        other += ["--trim-to", str(out.with_name("other-trim"))]
+
+    publish = cli._write_files
+    overlap = []
+
+    def publish_with_overlap(path, files):
+        monkeypatch.setattr(cli, "_write_files", publish)
+        overlap.append(cli.main(other))
+        publish(path, files)
+
+    monkeypatch.setattr(cli, "_write_files", publish_with_overlap)
+    assert cli.main(args) == 0
+    assert overlap == [1]
+    assert "another census bulk run is already using snapshot t" in capsys.readouterr().err
+    assert not other_db.exists()
+    with (cli.SNAPSHOTS / "t.files.csv").open(newline="", encoding="utf-8") as file:
+        assert next(csv.DictReader(file))["sha256"] == trim.sha256(cache / UNIT)
+
+    (other_cache / UNIT).write_bytes(PAYLOAD)
+    assert cli.main(other) == 0
+
+
+@pytest.mark.parametrize(("platform", "requested", "workers"), [("win32", 2, 1), ("win32", 0, 0), ("linux", 2, 2)])
+def test_streamed_bulk_selects_supported_worker_count(run, monkeypatch, platform, requested, workers):
+    args, _, _, cache, _ = run
+    cache.mkdir()
+    (cache / UNIT).write_bytes(PAYLOAD)
+    monkeypatch.setattr(bulk, "download", net.download)
+    monkeypatch.setattr(cli, "platform", platform, raising=False)
+    real_run = cli.pipeline.run
+    used = []
+
+    def record_workers(source, db, processes, limit, **kwargs):
+        used.append(processes)
+        return real_run(source, db, processes, limit, **kwargs)
+
+    monkeypatch.setattr(cli.pipeline, "run", record_workers)
+    assert cli.main([*args, "--processes", str(requested)]) == 0
+    assert used == [workers]
