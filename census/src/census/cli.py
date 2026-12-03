@@ -19,6 +19,7 @@ from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
+from sys import platform
 
 import duckdb
 
@@ -139,8 +140,23 @@ def _check_finished(db: Path, counts: dict[str, int]) -> None:
 
 
 def cmd_bulk(args: argparse.Namespace) -> None:
-    db = _open_db(args, "bulk")
     pin_file = SNAPSHOTS / f"{args.snapshot}.files.csv"
+    # The CSV is replaced when hashes are published, so lock a stable file beside it.
+    lock = pin_file.with_name(f".{pin_file.name}.lock")
+    with net.file_lock(lock, f"another census bulk run is already using snapshot {args.snapshot}"):
+        if args.trim_to is None:
+            _run_bulk(args, pin_file)
+            return
+        if args.cache.resolve() in (args.trim_to.resolve(), (args.trim_to / ".bulk-downloads").resolve()):
+            raise Failure("--trim-to must be separate from --cache")
+        args.trim_to.mkdir(parents=True, exist_ok=True)
+        with trim.output_lock(args.trim_to):
+            _run_bulk(args, pin_file)
+
+
+def _run_bulk(args: argparse.Namespace, pin_file: Path) -> None:
+    out = args.trim_to
+    db = _open_db(args, "bulk") if out is None else None
     if pin_file.exists():
         with pin_file.open(newline="", encoding="utf-8") as f:
             files = list(csv.DictReader(f))
@@ -149,16 +165,24 @@ def cmd_bulk(args: argparse.Namespace) -> None:
         # replace files, and the hashes written at the end show which content was read.
         files = bulk.list_files()
         _write_files(pin_file, files)
-    for tmp in args.cache.glob("*.xml.gz.*.tmp"):  # half downloads of a killed run
-        tmp.unlink(missing_ok=True)
-    source = bulk.BulkSource(files, args.cache)
-    if unchecked := [u for u, row in source.trimmed.items() if store.PARSER_VERSION not in row["parser"].split()]:
-        print(
-            f"warning: {len(unchecked)} trimmed copies, e.g. {unchecked[0]}, were never checked against parser"
-            f" {store.PARSER_VERSION}; while the originals exist, `census trim --out {args.cache}` checks them",
-            file=sys.stderr,
-        )
-    counts = pipeline.run(source, db, args.processes, args.limit)
+    if out is not None:
+        streamed = bulk.StreamedBulkSource(files, args.cache, out, args.snapshot)
+        db = _open_db(args, "bulk")
+        streamed.reconcile(db)
+        processes = min(args.processes, 1) if platform == "win32" else args.processes
+        counts = pipeline.run(streamed, db, processes, args.limit, save=streamed.save)
+    else:
+        assert db is not None
+        for tmp in args.cache.glob("*.xml.gz.*.tmp"):  # half downloads of a killed run
+            tmp.unlink(missing_ok=True)
+        source = bulk.BulkSource(files, args.cache)
+        if unchecked := [u for u, row in source.trimmed.items() if store.PARSER_VERSION not in row["parser"].split()]:
+            print(
+                f"warning: {len(unchecked)} trimmed copies, e.g. {unchecked[0]}, were never checked against parser"
+                f" {store.PARSER_VERSION}; while the originals exist, `census trim --out {args.cache}` checks them",
+                file=sys.stderr,
+            )
+        counts = pipeline.run(source, db, args.processes, args.limit)
     with store.connect(db, read_only=True) as con:
         hashes = dict(con.execute("SELECT unit, sha256 FROM units WHERE finished").fetchall())
     # Only empty hashes are filled in: a pinned one is the content the snapshot read, and a file that no
@@ -180,6 +204,8 @@ def cmd_trim(args: argparse.Namespace) -> None:
         raise Failure("--out must be a new directory: trim never writes into the cache it reads")
     args.out.mkdir(parents=True, exist_ok=True)
     with trim.output_lock(args.out):
+        if (args.out / ".bulk-snapshot").exists():
+            raise Failure("--out belongs to a streamed bulk run; choose a different --out")
         _trim_snapshot(args, pinned)
 
 
@@ -802,6 +828,12 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--processes", type=int, default=16, help="files downloaded and parsed at once (0: none)")
     cmd.add_argument("--fresh", action="store_true", help="delete the database first (downloaded files are reused)")
     cmd.add_argument("--cache", type=Path, default=DATA / "bulk", help="where the bulk files are kept (about 169 GB)")
+    cmd.add_argument(
+        "--trim-to",
+        type=Path,
+        metavar="DIR",
+        help="keep verified copies in DIR and discard staged originals, never --cache files (one worker on Windows)",
+    )
     cmd.add_argument("--limit", type=int, help="read at most this many unread files, to try a run")
     cmd.set_defaults(func=cmd_bulk)
     cmd = sub.add_parser(

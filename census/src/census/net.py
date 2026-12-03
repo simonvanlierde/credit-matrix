@@ -5,6 +5,7 @@ import http.client
 import io
 import os
 import random
+import sys
 import threading
 import time
 import urllib.error
@@ -80,3 +81,22 @@ def replacing(path: Path) -> Generator[Path]:
         tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+@contextmanager
+def file_lock(path: Path, busy: str, *, shared: bool = False) -> Generator[None]:
+    """Lock a stable file without waiting. Windows leases are always exclusive."""
+    with path.open("a+b") as lock:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
+                fcntl.flock(lock.fileno(), mode | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError) as error:
+            raise ValueError(busy) from error
+        yield

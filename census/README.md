@@ -65,6 +65,26 @@ can hold both kinds of file. After a parser change, rerun `census trim`. It pars
 beside its original and adds the parser to `trimmed.csv`. `census bulk` warns about copies the current
 parser never matched. A parser that reads more of the body needs the originals, and Europe PMC keeps no old files.
 
+For a new snapshot, use `uv run census bulk --snapshot SNAPSHOT --trim-to data/bulk-trim-SNAPSHOT`
+to keep trimmed files as the download runs. Use a new output directory and keep it for the duration
+of that snapshot. Files already in `--cache` are read without changing them. Fresh downloads stay
+in a staging directory inside `--trim-to` until the trimmed copy passes the same row comparison
+as `census trim`, its fingerprints are in `trimmed.csv`, and the unit is committed to the database.
+Then the staging original is removed. In addition to the trimmed copies, at most the worker count
+plus one originals are staged at a time. Use a separate output directory for a standalone
+`census trim`.
+
+Only one `census bulk` run can write a snapshot at a time, even with separate databases or output directories.
+On Windows, `--trim-to` uses at most one worker because the file lock cannot be shared.
+
+On failure or interruption, rerun with the same snapshot, database and `--trim-to`. A failed trim
+keeps its staged original and stops the run. If that download is damaged, inspect or remove the
+failed staging file before retrying. If worker processes survive a stopped command, let them
+finish before retrying. Verified copies can be reused without a download.
+For a later reparse, use the resulting directory as `--cache` without `--trim-to`. It still cannot
+answer for body text that was removed, so test new statement readers on originals before
+running the next full download.
+
 ### Interrupted or changed parser
 
 - **Interrupted run:** repeat the same command without `--fresh`. Finished files are kept and the
