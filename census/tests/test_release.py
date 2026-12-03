@@ -104,6 +104,38 @@ def test_release_holds_no_restricted_text_and_verify_sees_a_changed_input(setup)
     assert release.verify(out, cache)
 
 
+def test_release_describes_parquet_columns(setup):
+    con, cache, tmp = setup
+    out = tmp / "release"
+    release.release(con, out, "t", cache, tmp / "ledger", partial=True)
+    package = json.loads((out / "datapackage.json").read_text())
+    parquet = {r["name"]: r for r in package["resources"] if r["path"].endswith(".parquet")}
+    assert set(parquet) == {"articles", "assignments", "openalex_assignments", "statements"}
+    types = {"VARCHAR": "string", "INTEGER": "integer", "BOOLEAN": "boolean"}
+    card = (out / "data/readme.md").read_text()
+    for resource in parquet.values():
+        assert resource["format"] == "parquet"
+        assert resource["mediatype"] == "application/vnd.apache.parquet"
+        columns = con.execute("DESCRIBE SELECT * FROM read_parquet(?)", [str(out / resource["path"])]).fetchall()
+        fields = resource["schema"]["fields"]
+        assert [(f["name"], f["type"]) for f in fields] == [(name, types[kind]) for name, kind, *_ in columns]
+        for field in fields:
+            assert field["description"]
+            assert field["description"] in card
+    descriptions = {
+        (name, field["name"]): field["description"]
+        for name, resource in parquet.items()
+        for field in resource["schema"]["fields"]
+    }
+    assert "article byline" in descriptions["assignments", "author_position"]
+    assert "consortium members" in descriptions["assignments", "author_position"]
+    assert "OpenAlex author list" in descriptions["openalex_assignments", "author_position"]
+    assert "position and role" in descriptions["articles", "openalex_agrees"]
+    assert "not matched by identity" in descriptions["articles", "openalex_agrees"]
+    assert all("schema" not in r for r in package["resources"] if not r["path"].endswith(".parquet"))
+    assert release.verify(out, cache) == []
+
+
 def test_release_refuses_a_bulk_file_that_is_not_the_one_read(setup):
     con, cache, tmp = setup
     work = tmp / "ledger"
