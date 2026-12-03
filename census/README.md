@@ -1,8 +1,8 @@
 # CRediT census
 
 The CRediT census counts how articles report who did what. It reads author roles from
-[Europe PMC’s open-access articles](https://europepmc.org/) using article tags, contribution
-statements and a model that maps prose such as “designed the study” to CRediT roles.
+[Europe PMC’s open-access articles](https://www.ebi.ac.uk/training/online/courses/europepmc-quick-tour/what-is-europe-pmc/)
+using article tags, contribution statements and a model that maps prose such as “designed the study” to CRediT roles.
 Europe PMC primarily covers biomedicine. The counts describe what articles report and what the
 census can extract, not what each author actually did.
 
