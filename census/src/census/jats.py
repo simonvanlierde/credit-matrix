@@ -39,6 +39,59 @@ _TITLE_WORD_RE = re.compile(r"author|contribut|credit", re.IGNORECASE)
 """A word every match of the two title patterns holds."""
 _CON_ID_RE = re.compile(r"con\d+")
 _CANDIDATE_TAGS = {"sec", "fn-group", "notes", "fn"}
+# A paragraph that opens with its own heading, in any section ("DISCLOSURES", "Notes", none): "Author
+# contributions:", "Specific author contributions.", "Authors' contributions:", "Contributions:", "Author
+# contribution statement:", "CRediT authorship contribution statement:", then a colon, full stop or dash
+# (JBC prints "Author contributions—Y. W."; a hyphen only before a space, never "contribution-based").
+# A footnote marker may come first ("*", "a"). A bare "Contributions:" in the body is the paper's own, as
+# with _BARE_TITLE_RE.
+_LEAD_RE = re.compile(
+    r"[\W\d]*(?:(?:[a-z]\W+)?(?:specific )?(?P<who>(?:the )?authors?\W{0,3} ?|credit authorship )|(?:specific )?)"
+    r"contributions?(?: statement)? ?(?:[:.\u2013\u2014]|-(?=\s|$))",
+    re.IGNORECASE,
+)
+# A notice about another article: its roles belong to that article.
+_NOTICE_TYPES = {
+    "correction",
+    "erratum",
+    "retraction",
+    "partial-retraction",
+    "removal",
+    "expression-of-concern",
+    "addendum",
+}
+
+
+def _lead(p: etree._Element) -> bool:
+    """Could `p` open with _LEAD_RE? Looks at its first 60 characters only, read across children when its
+    own text is shorter, so most paragraphs cost a substring test."""
+    head = (p.text or "").lstrip()
+    if len(head) < 60 and len(p):
+        head = ""
+        for chunk in p.itertext():
+            head = (head + chunk).lstrip()
+            if len(head) >= 60:
+                break
+    return "ontribut" in head[:60].lower()
+
+
+def _lead_statement(p: etree._Element) -> str | None:
+    """The text of `p` after its lead phrase, if `p` opens with one and belongs to the article's own matter:
+    not a reference list, not front matter but its notes, not a reply or a sub-article other than a
+    translation."""
+    if not _lead(p) or not (match := _LEAD_RE.match(text := _text(p))):
+        return None
+    tags = set()
+    for a in p.iterancestors():
+        if a.tag in ("ref-list", "response") or (
+            a.tag == "sub-article" and a.get("article-type") not in (None, "translation")
+        ):
+            return None
+        tags.add(a.tag)
+    front = "front" in tags or "front-stub" in tags
+    if (front and not tags & {"author-notes", "notes"}) or (not match.group("who") and "body" in tags):
+        return None
+    return text[match.end() :].strip()
 
 
 @dataclass
@@ -184,6 +237,13 @@ def _statement_candidates(root: etree._Element, nodes: list[etree._Element]):
         text = " ".join(_text(child) for child in el if child.tag != "title")
         if find_roles(clean(text)):
             yield text
+    if root.get("article-type") in _NOTICE_TYPES:
+        return
+    # After every titled hit, so an article that has one reads the same; back matter first, as for those.
+    for part in ([back] if back is not None else []) + [child for child in root if child is not back]:
+        for p in part.iter("p"):
+            if (text := _lead_statement(p)) and find_roles(clean(text)):
+                yield text
 
 
 def parse_article(xml: bytes) -> Article:
@@ -221,8 +281,9 @@ def parse_element(root: etree._Element) -> Article:
         if c.get("contrib-type", "author") == "author"
     ]
     article.authors = [_author(c) for c in contribs]
-    # One walk for the footnotes and the statement candidates: each walk visits the whole article.
-    nodes = [el for el in root.iter() if el.tag in _CANDIDATE_TAGS]
+    # One walk for the footnotes and the statement candidates: each walk visits the whole article. lxml
+    # filters the tags, about 7 times faster than testing each element in Python.
+    nodes = list(root.iter(*_CANDIDATE_TAGS))
     fns = {
         fn.get("id", ""): _text(fn)
         for fn in nodes
