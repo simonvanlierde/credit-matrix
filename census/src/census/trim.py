@@ -24,7 +24,7 @@ from lxml import etree
 
 from census.jats import _CANDIDATE_TAGS, _CON_ID_RE, _TITLE_WORD_RE, _lead
 from census.net import replacing
-from census.rows import parse_file
+from census.rows import Rows, parse_file
 from census.runinfo import sha256
 from census.store import PARSER_VERSION
 
@@ -101,16 +101,18 @@ def trim_file(src: Path, dest: Path) -> None:
         out.write(b"</articles>")
 
 
-def trim_unit(src: Path, out: Path, pinned: str) -> dict[str, str]:
+def trim_unit(src: Path, out: Path, pinned: str, *, original: list[Rows] | None = None) -> dict[str, str]:
     """Trim `src` into `out` and return its manifest row. Raises ValueError, leaving nothing in `out`, when
-    `src` is not the pinned file or the copy parses to other rows than the original."""
+    `src` is not the pinned file or the copy parses to other rows than the original. Pass rows already read
+    from the pinned original to avoid parsing it again."""
     unit = src.name
     if (digest := sha256(src)) != pinned:
         raise ValueError(f"sha256 {digest} is not the pinned {pinned}")
     tmp = out / f".{unit}.part"
     try:
         trim_file(src, tmp)
-        full, trimmed = parse_file(src, unit), parse_file(tmp, unit)
+        full = parse_file(src, unit) if original is None else original
+        trimmed = parse_file(tmp, unit)
         if full != trimmed:
             differ = [a.article["pmcid"] for a, b in zip(full, trimmed, strict=False) if a != b]
             raise ValueError(f"{len(full)} articles, {len(trimmed)} trimmed, differing: {differ[:5]}")
@@ -138,18 +140,19 @@ def manifest(cache: Path) -> dict[str, dict[str, str]]:
 
 
 @contextmanager
-def output_lock(out: Path) -> Generator[None]:
-    """Hold the lock across both copy writes and manifest updates."""
+def output_lock(out: Path, *, shared: bool = False) -> Generator[None]:
+    """Exclude writers, or take a shared lease alongside other workers."""
     with (out / ".trim.lock").open("a+b") as lock:
         try:
             if sys.platform == "win32":
                 import msvcrt
 
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBRLCK if shared else msvcrt.LK_NBLCK, 1)
             else:
                 import fcntl
 
-                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
+                fcntl.flock(lock.fileno(), mode | fcntl.LOCK_NB)
         except (BlockingIOError, PermissionError) as error:
             raise ValueError(f"another census trim is already running in {out}") from error
         yield

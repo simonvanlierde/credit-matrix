@@ -3,10 +3,13 @@
 import sys
 import time
 from collections import deque
+from collections.abc import Callable
 from concurrent.futures import Executor, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Protocol
+
+import duckdb
 
 from census import store
 from census.rows import Rows
@@ -16,7 +19,7 @@ from census.rows import Rows
 OUTAGE_UNITS, OUTAGE_SHARE = 5, 0.95
 
 
-class Source(Protocol):
+class Source[U: store.Unit](Protocol):
     """Where articles come from. Implementations must pickle: units are read in worker processes.
 
     `read` returns the unit's rows and its record for the units table. Reading a unit again replaces its rows, so a unit
@@ -27,7 +30,7 @@ class Source(Protocol):
 
     def units(self) -> list[str]: ...
 
-    def read(self, unit: str) -> tuple[list[Rows], store.Unit]: ...
+    def read(self, unit: str) -> tuple[list[Rows], U]: ...
 
 
 class _InProcess(Executor):
@@ -37,14 +40,22 @@ class _InProcess(Executor):
         return map(fn, *iterables, strict=True)
 
 
-def _read(job: tuple[Source, str]) -> tuple[list[Rows], store.Unit]:
+def _read[U: store.Unit](job: tuple[Source[U], str]) -> tuple[list[Rows], U]:
     source, unit = job
     return source.read(unit)
 
 
-def run(source: Source, db: Path, processes: int | None = None, limit: int | None = None) -> dict[str, int]:
+def run[U: store.Unit](
+    source: Source[U],
+    db: Path,
+    processes: int | None = None,
+    limit: int | None = None,
+    *,
+    save: Callable[[duckdb.DuckDBPyConnection, list[Rows], U], bool] | None = None,
+) -> dict[str, int]:
     """Read every unfinished unit of `source` into `db`, or the first `limit` of them. `processes=0` reads
-    in this process.
+    in this process. If supplied, `save` persists a worker result in the parent and returns whether
+    to continue. Otherwise each result is written with `store.insert`.
 
     Returns counts per style, plus "retry" (articles left for the next run) and "stopped" (an outage,
     or a worker process that died).
@@ -57,11 +68,16 @@ def run(source: Source, db: Path, processes: int | None = None, limit: int | Non
         start, articles = time.monotonic(), 0
         pool = _InProcess() if processes == 0 else ProcessPoolExecutor(processes)
         with pool:
-            # buffersize keeps only a few units' rows waiting in memory, not all of them.
-            results = pool.map(_read, ((source, unit) for unit in pending), buffersize=2 * (processes or 8))
+            # A streamed result still has a temporary original on disk until the parent saves it.
+            window = (processes or 8) * (2 if save is None else 1)
+            results = pool.map(_read, ((source, unit) for unit in pending), buffersize=window)
             try:
                 for i, (rows, unit) in enumerate(results, 1):
-                    store.insert(con, rows, unit)
+                    keep_going = True
+                    if save is None:
+                        store.insert(con, rows, unit)
+                    else:
+                        keep_going = save(con, rows, unit)
                     for r in rows:
                         counts[r.style] = counts.get(r.style, 0) + 1
                     retries = unit["retries"]
@@ -70,8 +86,10 @@ def run(source: Source, db: Path, processes: int | None = None, limit: int | Non
                     recent.append(retries > 0 and retries >= OUTAGE_SHARE * (retries + len(rows)))
                     rate = articles / (time.monotonic() - start)
                     print(f"{i}/{len(pending)} units, {articles} articles, {rate:.0f} a second", file=sys.stderr)
-                    if len(recent) == OUTAGE_UNITS and all(recent):
-                        print(f"stopped: the last {OUTAGE_UNITS} units could not be downloaded", file=sys.stderr)
+                    outage = len(recent) == OUTAGE_UNITS and all(recent)
+                    if outage or not keep_going:
+                        why = f"the last {OUTAGE_UNITS} units could not be downloaded" if keep_going else unit["unit"]
+                        print(f"stopped: {why}", file=sys.stderr)
                         counts["stopped"] = 1
                         pool.shutdown(cancel_futures=True)
                         break
