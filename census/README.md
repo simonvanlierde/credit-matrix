@@ -262,10 +262,10 @@ and replaces the previous export only once the new one is written.
 
 `census release` writes the same export as a [sourceledger](https://github.com/simonvanlierde/sourceledger)
 release folder (`data/release/<snapshot>`): the export's files under `data/`, with `datapackage.json`
-(with a title, description, homepage and the licences the files carry) and `SHA256SUMS`, plus `inputs.csv` (each Europe PMC bulk file's name, size and sha256, and the size and sha256 of
-the `census trim` copy when the release read one) and
-`attribution.md`. The bulk files stay in `--cache`, either `data/bulk` or its `census trim` copies in
-`data/bulk-trim`. SourceLedger records the byte count and SHA-256 hash of each file it read in
+(with a title, description, homepage, licences and the names, types and descriptions of the Parquet columns)
+and `SHA256SUMS`. The release also includes `attribution.md` and `inputs.csv`, which lists each
+Europe PMC bulk file's name, size and SHA-256, plus the size and SHA-256 of any trimmed copy used.
+The bulk files stay in `--cache`, either `data/bulk` or its `census trim` copies in `data/bulk-trim`. SourceLedger records the byte count and SHA-256 hash of each file it read in
 `datapackage.json` and writes only the export files to the release. Keep the cache stable until the
 release finishes. Statement text stays limited to CC BY and CC0 articles.
 

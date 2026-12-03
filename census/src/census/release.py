@@ -165,6 +165,8 @@ def _release(
         inputs.append(source)
     for source in outputs:
         path = stage / Path(source["url"]).name
+        if path.suffix == ".parquet":
+            source["table_fields"] = _table_fields(path)
         source["max_bytes"] = max(1, path.stat().st_size)
         sl.record(source, path, raw=raw, log=log)
     processed = build / "processed"
@@ -172,6 +174,16 @@ def _release(
     _describe(processed / "datapackage.json", name)
     sl.release(inputs + outputs, out, raw=raw, log=log, processed=processed, name=name, external_inputs=external)
     return counts
+
+
+def _table_fields(path: Path) -> list[dict[str, str]]:
+    types = {"string": "string", "int32": "integer", "bool": "boolean"}
+    fields = []
+    for name, kind, description in export.parquet_columns(path):
+        if kind not in types:
+            raise ValueError(f"{path.name}: no Table Schema type for {name} ({kind})")
+        fields.append({"name": name, "type": types[kind], "description": description})
+    return fields
 
 
 def _describe(path: Path, snapshot: str) -> None:

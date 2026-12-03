@@ -39,6 +39,60 @@ LICENSES = {
     "statements.parquet": STATEMENT_LICENSE,
 }
 
+COLUMN_DESCRIPTIONS = {
+    "pmcid": "PubMed Central ID",
+    "doi": "DOI, or null",
+    "year": "Publication year",
+    "publisher": "Publisher name as written in the article",
+    "journal": "Journal title as written in the article",
+    "field": "OpenAlex field of the journal",
+    "domain": "OpenAlex domain of the journal's field",
+    "article_type": "JATS article type, such as research-article",
+    "style": "The article's contribution markup style",
+    "reader": "Source of the assigned roles: text, tags, rules or encoder, or null",
+    "n_authors": "Authors in the byline, excluding consortium members",
+    "n_authors_with_roles": "Authors with at least one role",
+    "license": "Licence URL or text as written in the article",
+    "source_unit": "Europe PMC bulk file the article came from, or null",
+    "version": "PMC article version for bucket sources, or null",
+    "xml_sha256": "SHA-256 of the article XML for bucket sources, or null",
+    "openalex_agrees": (
+        "True if the sets of position and role pairs match, false if they differ, "
+        "null without usable OpenAlex roles. Authors are not matched by identity."
+    ),
+    "role": "One of the 14 CRediT role slugs, such as writing-review-editing",
+    "orcid": "Bare ORCID iD as given in the article, or null",
+    "statement": "Extracted contribution text or per-author notes",
+}
+
+
+AUTHOR_POSITION = {
+    "assignments.parquet": "Position in the article byline, starting at 1 and excluding consortium members",
+    "openalex_assignments.parquet": "Position in the OpenAlex author list, starting at 1",
+}
+
+
+def parquet_columns(path: Path) -> list[tuple[str, str, str]]:
+    """Read column names and physical types from a census export, with their public descriptions."""
+    from pyarrow.parquet import read_schema
+
+    return [
+        (
+            field.name,
+            str(field.type),
+            AUTHOR_POSITION[path.name] if field.name == "author_position" else COLUMN_DESCRIPTIONS[field.name],
+        )
+        for field in read_schema(path)
+    ]
+
+
+def _column_table(path: Path) -> str:
+    header = ["| Column | Type | Meaning |", "| --- | --- | --- |"]
+    return "\n".join(
+        header + [f"| {name} | {kind} | {description} |" for name, kind, description in parquet_columns(path)]
+    )
+
+
 README = """# CRediT census: {name}
 
 Use these tables to study how open-access articles report author contributions. The
@@ -60,25 +114,7 @@ removal of an ORCID or name, use the
 
 One row per article that parsed.
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| pmcid | string | PubMed Central ID |
-| doi | string | DOI, or null |
-| year | int32 | publication year |
-| publisher | string | publisher name as the article gives it |
-| journal | string | journal title as the article gives it |
-| field | string | OpenAlex field of the journal, see below |
-| domain | string | OpenAlex domain of that field, see below |
-| article_type | string | JATS article-type, e.g. `research-article` |
-| style | string | the article's markup, which decides where its roles come from, see below |
-| reader | string | who read the roles: `text`, `tags`, `rules` or `encoder`, see below; null when nobody did |
-| n_authors | int32 | authors in the byline, members of a consortium author not counted |
-| n_authors_with_roles | int32 | authors with at least one role |
-| license | string | the raw licence URL or text from the article |
-| source_unit | string | Europe PMC bulk file the article was read from, or null |
-| version | int32 | PMC article version (bucket sources), or null |
-| xml_sha256 | string | sha256 of the article XML (bucket sources), or null |
-| openalex_agrees | bool | OpenAlex's roles equal this dataset's, see below; null without usable OpenAlex roles |
+{article_columns}
 
 `field` is the field holding the largest share of the journal's topic counts in OpenAlex,
 `Multidisciplinary` (in `domain` too) when that share is under {multidisciplinary}, and null when the
@@ -111,18 +147,15 @@ journal matched no OpenAlex source. Fields are per journal, not per article.
 
 One row per author and role.
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| pmcid | string | PubMed Central ID |
-| author_position | int32 | the author's place in the byline, from 1, consortium members not counted |
-| role | string | CRediT role slug from credit.niso.org, e.g. `writing-review-editing` (14 values) |
-| orcid | string | bare ORCID (`0000-0002-1825-0097`) when the article gives one, else null |
+{assignment_columns}
 
 ## openalex_assignments.parquet (CC0-1.0)
 
 OpenAlex's own per-author roles (CC0), fetched by DOI. If the file contains rows, `meta.json` records
 the cache's oldest fetch date, request count and SHA-256 under `provenance.openalex_roles_*`.
-Same columns as assignments.parquet without `orcid`. Roles outside the 14 CRediT values are left out.
+Roles outside the 14 CRediT values are left out.
+
+{openalex_columns}
 
 OpenAlex's roles count as an answer only for an article whose author count there equals `n_authors`
 here; an article it has no roles for, lacks, or counts differently has no rows. `openalex_agrees` in
@@ -145,12 +178,7 @@ statement, the per-author notes are joined in author order as `1: ...; 2: ...`.
 as published) or CC0. The `license` column identifies the terms for that row; the collection
 does not replace them with a single licence.
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| pmcid | string | PubMed Central ID |
-| license | string | the raw licence URL or text from the article |
-| style | string | the article's style, see below |
-| statement | string | the statement as extracted, see above and below |
+{statement_columns}
 
 Use the `reader` column of `articles.parquet` to see which source supplied the census roles.
 """
@@ -237,7 +265,17 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
             "provenance": provenance,
         }
         (tmp / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
-        (tmp / "README.md").write_text(README.format(name=name, multidisciplinary=MULTIDISCIPLINARY))
+        (tmp / "README.md").write_text(
+            README.format(
+                name=name,
+                multidisciplinary=MULTIDISCIPLINARY,
+                article_columns=_column_table(tmp / "articles.parquet"),
+                assignment_columns=_column_table(tmp / "assignments.parquet"),
+                openalex_columns=_column_table(tmp / "openalex_assignments.parquet"),
+                statement_columns=_column_table(tmp / "statements.parquet"),
+            ),
+            encoding="utf-8",
+        )
         tmp.chmod(0o755)  # mkdtemp makes it owner-only
         # Two renames, not one atomic swap: a kill between them leaves the old export at `.<name>.old`.
         old = out.with_name(f".{out.name}.old")
