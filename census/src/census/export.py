@@ -56,11 +56,19 @@ COLUMN_DESCRIPTIONS = {
     "source_unit": "Europe PMC bulk file the article came from, or null",
     "version": "PMC article version for bucket sources, or null",
     "xml_sha256": "SHA-256 of the article XML for bucket sources, or null",
-    "openalex_agrees": "True for matching author and role pairs, null without usable OpenAlex roles",
-    "author_position": "Position in the source author list, starting at 1",
+    "openalex_agrees": (
+        "True if the sets of position and role pairs match, false if they differ, "
+        "null without usable OpenAlex roles. Authors are not matched by identity."
+    ),
     "role": "One of the 14 CRediT role slugs, such as writing-review-editing",
     "orcid": "Bare ORCID iD as given in the article, or null",
     "statement": "Extracted contribution text or per-author notes",
+}
+
+
+AUTHOR_POSITION = {
+    "assignments.parquet": "Position in the article byline, starting at 1 and excluding consortium members",
+    "openalex_assignments.parquet": "Position in the OpenAlex author list, starting at 1",
 }
 
 
@@ -68,7 +76,14 @@ def parquet_columns(path: Path) -> list[tuple[str, str, str]]:
     """Read column names and physical types from a census export, with their public descriptions."""
     from pyarrow.parquet import read_schema
 
-    return [(field.name, str(field.type), COLUMN_DESCRIPTIONS[field.name]) for field in read_schema(path)]
+    return [
+        (
+            field.name,
+            str(field.type),
+            AUTHOR_POSITION[path.name] if field.name == "author_position" else COLUMN_DESCRIPTIONS[field.name],
+        )
+        for field in read_schema(path)
+    ]
 
 
 def _column_table(path: Path) -> str:
@@ -130,7 +145,7 @@ journal matched no OpenAlex source. Fields are per journal, not per article.
 
 ## assignments.parquet (CC0-1.0)
 
-One row per author and role. Positions follow the article byline and do not count consortium members.
+One row per author and role.
 
 {assignment_columns}
 
@@ -138,8 +153,9 @@ One row per author and role. Positions follow the article byline and do not coun
 
 OpenAlex's own per-author roles (CC0), fetched by DOI. If the file contains rows, `meta.json` records
 the cache's oldest fetch date, request count and SHA-256 under `provenance.openalex_roles_*`.
-Same columns as assignments.parquet without `orcid`. Positions follow OpenAlex's author order.
 Roles outside the 14 CRediT values are left out.
+
+{openalex_columns}
 
 OpenAlex's roles count as an answer only for an article whose author count there equals `n_authors`
 here; an article it has no roles for, lacks, or counts differently has no rows. `openalex_agrees` in
@@ -255,6 +271,7 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
                 multidisciplinary=MULTIDISCIPLINARY,
                 article_columns=_column_table(tmp / "articles.parquet"),
                 assignment_columns=_column_table(tmp / "assignments.parquet"),
+                openalex_columns=_column_table(tmp / "openalex_assignments.parquet"),
                 statement_columns=_column_table(tmp / "statements.parquet"),
             ),
             encoding="utf-8",

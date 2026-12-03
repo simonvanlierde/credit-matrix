@@ -122,6 +122,16 @@ def test_release_describes_parquet_columns(setup):
         for field in fields:
             assert field["description"]
             assert field["description"] in card
+    descriptions = {
+        (name, field["name"]): field["description"]
+        for name, resource in parquet.items()
+        for field in resource["schema"]["fields"]
+    }
+    assert "article byline" in descriptions["assignments", "author_position"]
+    assert "consortium members" in descriptions["assignments", "author_position"]
+    assert "OpenAlex author list" in descriptions["openalex_assignments", "author_position"]
+    assert "position and role" in descriptions["articles", "openalex_agrees"]
+    assert "not matched by identity" in descriptions["articles", "openalex_agrees"]
     assert all("schema" not in r for r in package["resources"] if not r["path"].endswith(".parquet"))
     assert release.verify(out, cache) == []
 
