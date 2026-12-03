@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+**Upgrade note:** Package readers and `normalizeRoster` now return `Contributor[]`, not
+`Author[]`. Use `isPerson` before reading person-only fields such as `surname`. If you build a
+typed `Person` object by hand, add `kind: "person"` or use `createAuthor`. `Author` and
+`AuthorSchema` remain deprecated aliases for `Person` and `PersonSchema`.
+See [the contributor types](src/core/README.md#domain-model).
+
+New JSON exports use version 2 and new share links use version 3. Upgrade older consumers before
+sending either format to them. This release still reads version 1 JSON and version 2 links.
+Saved drafts migrate to storage version 7. After deploying this release, [roll forward rather
+than back](docs/deploy.md#roll-back).
+
 ### Added
 
 - The shared name cases move to `conformance/names/people.json`, which adds the particles and suffixes the parser uses, display names a splitter must split, six ORCID forms people paste, and each name as a CSL-JSON name object. `real-names-v2.json` says where to find 2,376 real author names in the census's CC BY and CC0 articles, drawn seeded, without the names themselves; `fetch_real_names.py` rebuilds them from PubMed Central and checks each against its hash. The parser misses 30 of the 2,000 random ones, each listed by id. JSON Schemas describe both files, and `score.py` scores an outside splitter on them. Consumers pin a copy by its Git blob and SHA-256. See [the name cases](conformance/names/README.md).
@@ -18,7 +29,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ("The COVIDSurg Collaborative: Investigation."). The package exports `Contributor`, `Person`,
   `Group`, `createGroup`, `isGroup`, `isPerson` and `shortName`, and `PersonSchema`, `GroupSchema`
   and `ContributorSchema`.
-- Groups in every export: JATS `<collab>` (1.3) or `<collab-wrap>` (1.4, `--jats-version 1.4`) with
+- Group exports include JATS `<collab>` (1.3) or `<collab-wrap>` (1.4, `--jats-version 1.4`) with
   members as a `<contrib-group>` (nested in 1.4, linked by `<xref>` in 1.3), CodeMeta and RO-Crate `Organization` with `alternateName`
   and a ROR `@id`, Crossref `<organization>` (roles dropped), Tenzing with the whole name as the
   surname, and CSV rows of kind `group`. JATS imports read both forms. The Typst package reads
@@ -27,7 +38,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--json` prints them with their NISO ids, descriptions and URLs under `schema_version` 1. See
   the [CLI reference](docs/cli.md#roles).
 - [`contributors.schema.json`](src/core/contributors.schema.json) is the JSON Schema of the
-  contributors file (the version 1 JSON export), generated from the checks the CLI runs. It ships in
+  contributors file (versions 1 and 2), generated from the checks the CLI runs. It ships in
   the npm package, so `require.resolve("credit-matrix/contributors.schema.json")` finds it offline,
   and its `$id` is a fixed URL. The CLI reference shows how to start one from a list of names with
   `convert names.txt --to json`.
@@ -35,16 +46,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   [`simonvanlierde/credit-statement-reader`](https://huggingface.co/simonvanlierde/credit-statement-reader),
   under the MIT licence, with 8-bit-weight and fp32 ONNX copies. It reads statements written in
   CRediT terms and in the authors' own words, every author of a statement in one pass. On 200
-  statements held back until the model was chosen, it finds author-role pairs at F1 0.96 in prose
-  statements and 0.97 in CRediT ones; see its [model card](census/MODEL_CARD.md). The census reads
-  free-text statements with it too, and `census model publish` uploads it.
+  held-out statements, it scores F1 0.96 in prose and 0.97 in CRediT wording against labels from
+  language models. See the [model card](census/MODEL_CARD.md). The census reads free-text
+  statements with it too, and `census model publish` uploads it.
 - A pasted statement can be checked with that model in the app: "Read with the model" in the review
   downloads it once (75 MB, from Hugging Face) and reads all contributors in one pass in the
   browser, so the statement never leaves it. The rule parser's roles stay, and a role the model
   did not find is marked; roles only the model found are offered, and added only when picked. A
   statement in prose, where the rules find nothing, opens the review with the model on offer
-  instead of an error; its close calls show as "check this", and roles it nearly gave are listed
-  but not added.
+  instead of an error. Choose the person before assigning a role to shared initials. The review
+  warns when the model reads only part of a statement.
+- Browsers that support [WebMCP](docs/interface.md#webmcp) can expose app actions to an agent
+  in the same browser. Changes appear in the app and can be undone.
+- A new census build can [trim bulk files as they download](census/README.md#every-open-access-article).
+  It keeps the trimmed copy only after checking that it gives the same rows as the original.
 - The site is cross-origin isolated (`Cross-Origin-Embedder-Policy: credentialless`), so the
   statement reader runs up to four threads. Safari ignores `credentialless` and reads with one.
 - The CLI reference says [which statements OpenAlex reads](docs/cli.md#which-statements-openalex-reads):
@@ -70,22 +85,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ones, and in blind checks of those disagreements the printed text with that fallback was right
   more often than the tags. The dataset's `reader` column gains `text` for these articles. See
   [Who reads the roles](census/README.md#who-reads-the-roles).
-- The Published practice tab's note now says how many of 100 hand-checked articles had every role
-  right (85%, weighted by how common each kind of statement is), in place of the parser's F1
-  against publisher tags, which measured agreement with the tags, not accuracy.
-- The JSON export is version 2 (version 1 files still import), the share link is version 3
-  (version 2 links still open), and saved drafts migrate to storage version 7.
-- The package's readers (`fromJson`, `fromCsv`, `fromJats4rXml`, `importAny` and the rest) and
-  `normalizeRoster` now return `Contributor[]`, a person or a group per row, so `surname` and
-  `firstName` can be `undefined`; narrow with `isPerson`. `Author` and `AuthorSchema` are
-  deprecated aliases of `Person` and `PersonSchema`, kept for this release.
-- The [census page](https://credit.duinlab.nl/census) now counts roles that the census's encoder
-  reads from free-text statements, including statements in prose ("A.B. designed the study"), which
-  the rule parser read as giving no roles. Publisher tags and per-author role lists are read as
-  before. On 200 statements held back from training, the encoder scores F1 0.97 on CRediT wording
-  and 0.96 on prose, and the page's accuracy note now gives those scores. The share of
-  research articles with roles rises by 3 to 5 points a year (2025: 50% to 55%). The census
-  dataset's `articles.parquet` gains a `reader` column (`tags`, `rules` or `encoder`). See
+- The Published practice tab reports 84.5% weighted exact agreement on 100 articles with a DOI
+  and captured contribution text. A person reviewed proposed labels. This check covers the
+  snapshot shown in the app, not the latest parser or the articles without captured text.
+- On phones, the workspace keeps the team, grid and statement within reach without scrolling
+  through the entire grid. The welcome dialog scrolls when it is taller than the screen.
+- The census can count roles from free-text statements such as "A.B. designed the study".
+  Those roles count separately from explicit CRediT use. The census dataset's `articles.parquet`
+  gains a `reader` column with `tags`, `rules`, `encoder` or `text` for the method used. See
   [Who reads the roles](census/README.md#who-reads-the-roles).
 - The Published practice tab's field shares now count the roles the encoder reads too. Every field
   has more articles (Medicine 18% more). Mathematics and Veterinary now pass the 1,000-article
@@ -100,6 +107,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The Japanese and Simplified Chinese translations now distinguish co-author review links from
+  full-draft links more clearly and explain what data leaves the browser.
+- The census can recover contribution statements from paragraphs that open with their own heading
+  and from some prose sections without a dedicated contribution heading. A new build is needed to
+  apply these changes to earlier snapshots.
 - `IV` reads as a generational suffix, so "Josiah Carberry IV" and "Carberry, Josiah, IV" keep `Carberry` as the surname. `name-parts.json` and the shared name cases in `conformance/names/people.json` list it.
 - The name parser reads "Ana de Sousa Santos" with the compound surname "de Sousa Santos", as publishers mark up such names. It does so only when the particle is written in lower case or the whole name is in capitals, so "Li Da Wei Zhang" keeps the surname "Zhang", and it keeps devotional given names whole ("Maria de Fátima Silva", "Juan de Dios Romero"). It reads "Junior" and "Júnior" as a suffix, so "José da Silva Júnior" has the surname "da Silva", not "Júnior", but "Santos, Junior, Silva, Ana" still reads as two inverted names. It splits run-together initials ("Curie, M.S." and "J.R.R. Tolkien" give the initials MSC and JRT) and keeps a credential at the end of a name whole ("M.D."). `people.json` now uses format version 4. Its `name_parts` gains `junior` and `given_name_ends`, which the package exports as `NAME_GIVEN_ENDS`, and the Typst package splits names the same way. `display_splits` gains "Fernando de Castro Rodríguez", three "Family, Given" names, one with a suffix after a second comma, and rows for the capital-particle, all-caps, devotional and Júnior cases. A share link that left out a contributor's name parts, because they matched the old parse, now opens with the new one: an old link for "J.R.R. Tolkien" opens with the first name "J". Names saved in a draft keep their parts.
 - A CodeMeta person with a full `name` and only a `givenName` or only a `familyName` gets the other part from the name when the supplied part matches whole words at its start or end: "Ada Lovelace" with the given name "Ada" now has the surname "Lovelace", not an empty one. A family name may also lead ("Hua Luogeng"). A part that matches no whole words, such as "吳" in "吳健雄", leaves the name unsplit. `people.json` now uses format version 5, whose `codemeta_partial` cases hold this rule for CRediT Matrix, citesync and codemeta-drift.
