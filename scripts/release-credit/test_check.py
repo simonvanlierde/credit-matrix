@@ -100,14 +100,14 @@ def test_passing_release_and_no_writes(release):
     assert codes(root, review) == {("CITATION.cff", "unsupported-acknowledgements")}
 
 
-@pytest.mark.parametrize(
-    ("filename", "key"),
-    [
-        ("CITATION.cff", "authors"),
-        ("codemeta.json", "author"),
-        (".zenodo.json", "creators"),
-    ],
-)
+AUTHOR_FIELDS = [
+    ("CITATION.cff", "authors"),
+    ("codemeta.json", "author"),
+    (".zenodo.json", "creators"),
+]
+
+
+@pytest.mark.parametrize(("filename", "key"), AUTHOR_FIELDS)
 def test_one_missing_one_promoted(release, filename, key):
     root, review = release
     path = root / filename
@@ -117,19 +117,80 @@ def test_one_missing_one_promoted(release, filename, key):
     assert {(filename, "missing-author"), (filename, "promoted-contributor")} <= codes(
         root, review
     )
+    assert main([str(root), str(review)]) == 1
 
 
-def test_order_and_stale_version(release):
+@pytest.mark.parametrize(
+    ("filename", "key", "entry"),
+    [
+        (*AUTHOR_FIELDS[0], {"affiliation": "Unknown"}),
+        (*AUTHOR_FIELDS[1], {"affiliation": "Unknown"}),
+        (*AUTHOR_FIELDS[2], {"affiliation": "Unknown"}),
+        (*AUTHOR_FIELDS[1], {"@id": "https://example.org/other-person"}),
+    ],
+)
+def test_extra_unreadable_author_does_not_pass(release, filename, key, entry, capsys):
     root, review = release
-    path = root / ".zenodo.json"
+    path = root / filename
     data = json.loads(path.read_text(encoding="utf-8"))
-    data["creators"].reverse()
-    data["version"] = "0.9.0"
+    data[key].insert(1, entry)
     write_json(path, data)
-    assert {
-        (".zenodo.json", "author-order"),
-        (".zenodo.json", "version-mismatch"),
-    } <= codes(root, review)
+    assert main([str(root), str(review)]) == 3
+    assert f"{filename}: {key}[2]" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("filename", "key", "entity"),
+    [
+        (*AUTHOR_FIELDS[0], {"name": AUTHORS[1]}),
+        (*AUTHOR_FIELDS[1], {"@type": "Organization", "name": AUTHORS[1]}),
+        (
+            *AUTHOR_FIELDS[1],
+            {"@type": ["https://schema.org/Organization"], "name": AUTHORS[1]},
+        ),
+    ],
+)
+def test_organization_cannot_stand_in_for_a_person(release, filename, key, entity):
+    root, review = release
+    path = root / filename
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data[key][1] = entity
+    write_json(path, data)
+    assert (filename, "extra-author") in codes(root, review)
+    assert main([str(root), str(review)]) == 1
+
+
+def test_codemeta_role_annotation_is_not_an_extra_author(release):
+    root, review = release
+    path = root / "codemeta.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["author"].append(
+        {
+            "@type": "Role",
+            "roleName": "Software",
+            "schema:author": f"https://orcid.org/{ORCID}",
+        }
+    )
+    write_json(path, data)
+    assert ("codemeta.json", "role-details-not-checked") in codes(root, review)
+    assert main([str(root), str(review)]) == 0
+
+
+@pytest.mark.parametrize(("filename", "key"), AUTHOR_FIELDS)
+@pytest.mark.parametrize("change", ["order", "version"])
+def test_order_and_version_disagree_independently(release, filename, key, change):
+    root, review = release
+    path = root / filename
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if change == "order":
+        data[key].reverse()
+        code = "author-order"
+    else:
+        data["version"] = "0.9.0"
+        code = "version-mismatch"
+    write_json(path, data)
+    assert (filename, code) in codes(root, review)
+    assert main([str(root), str(review)]) == 1
 
 
 def test_bad_input_is_not_a_credit_disagreement(release, capsys):

@@ -6,6 +6,7 @@ software metadata files that will ship.
 
 Save the decision in a separate JSON file. List software authors in the
 approved order. Use `acknowledged` for approved credit below authorship.
+Both lists record individuals, not organizations.
 
 ```json
 {
@@ -32,7 +33,9 @@ contradicts the review. CFF has no separate contributor list.
 
 Exit codes are 0 for agreement (possibly with notes), 1 for disagreements,
 2 for wrong usage, and 3 when the check could not run. The check changes no
-files. It uses the readers from a pinned version of CiteSync.
+files. An author entry without a readable name prevents the check from completing.
+CodeMeta Role annotations are not author entries. The checker uses readers from
+a pinned version of CiteSync.
 
 Run the fixture tests from the repository root:
 

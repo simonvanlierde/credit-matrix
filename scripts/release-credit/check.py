@@ -8,13 +8,23 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from citesync.codecs import orcid_decode
-from citesync.errors import CheckError
-from citesync.formats import CITATION_FILES, Person, read_doc, same_name
-from citesync.mapping import load_mapping
+from citesync.errors import CheckError, UnreadableError
+from citesync.formats import (
+    CITATION_FILES,
+    Person,
+    load,
+    read_doc,
+    role_entries,
+    same_name,
+)
+from citesync.formats import (
+    person as decode_person,
+)
+from citesync.mapping import Mapping, load_mapping
 
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
 
@@ -62,6 +72,8 @@ def review_people(value: object, field: str) -> tuple[Person, ...]:
 
 
 def candidates(person: Person, reviewed: tuple[Person, ...]) -> list[int]:
+    if person.organization:
+        return []
     if person.orcid:
         by_id = [i for i, wanted in enumerate(reviewed) if wanted.orcid == person.orcid]
         if by_id:
@@ -169,6 +181,46 @@ def compare_people(
     return findings
 
 
+def read_authors(root: Path, filename: str, mapping: Mapping) -> tuple[Person, ...]:
+    """Read each author entry so an undecodable entry cannot disappear."""
+    fmt = CITATION_FILES[filename]
+    parent = mapping[fmt, "author"]
+    if parent is None:
+        raise UnreadableError(filename, "no author field in the metadata mapping")
+    key = parent.removesuffix("[]")
+    raw = load(root / filename, filename, mapping=mapping).get(key, [])
+    if fmt == "codemeta" and isinstance(raw, dict):
+        raw = [raw]
+    if not isinstance(raw, list):
+        raise UnreadableError(filename, f"{key} must list authors")
+    roles = role_entries({key: raw}) if fmt == "codemeta" else []
+    authors = []
+    for index, entry in enumerate(raw, 1):
+        if entry in roles:
+            continue
+        author = decode_person(fmt, entry, parent, mapping, "author")
+        if author is None or author.name is None:
+            raise UnreadableError(
+                filename, f"{key}[{index}] has no readable author name"
+            )
+        if fmt == "codemeta" and isinstance(entry, dict):
+            kind = entry.get("@type", entry.get("type"))
+            types = kind if isinstance(kind, list) else [kind]
+            if any(
+                value
+                in (
+                    "Organization",
+                    "schema:Organization",
+                    "http://schema.org/Organization",
+                    "https://schema.org/Organization",
+                )
+                for value in types
+            ):
+                author = replace(author, organization=True)
+        authors.append(author)
+    return tuple(authors)
+
+
 def audit(root: Path, review: Review) -> list[Finding]:
     mapping = load_mapping()
     findings = []
@@ -191,7 +243,7 @@ def audit(root: Path, review: Review) -> list[Finding]:
         findings.extend(
             compare_people(
                 filename,
-                doc.record.get("author", ()),
+                read_authors(root, filename, mapping),
                 review.authors,
                 review.acknowledged,
                 term="author",
