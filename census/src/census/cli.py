@@ -10,6 +10,7 @@ Order of use:
 
 import argparse
 import csv
+import http.client
 import json
 import os
 import re
@@ -414,6 +415,29 @@ def cmd_openalex(args: argparse.Namespace) -> None:
     print(
         f"{len(articles)} articles, {sent} requests sent: " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items()))
     )
+
+
+def cmd_byline_audit(args: argparse.Namespace) -> None:
+    from census import byline
+
+    with duckdb.connect(str(_db(args)), read_only=True) as con:
+        con.begin()
+        frame, sample = byline.sample(con, args.sample)
+    try:
+        report = byline.audit(sample)
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise Unfinished(f"could not finish the byline audit ({error})") from None
+    print(json.dumps(frame | report, indent=2), flush=True)
+
+
+def _positive_int(value: str) -> int:
+    try:
+        n = int(value)
+    except ValueError:
+        n = 0
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return n
 
 
 def _pairs_in(con: duckdb.DuckDBPyConnection, table: str, ids: list[str]) -> dict[str, set[tuple[int, str]]]:
@@ -952,6 +976,15 @@ def main(argv: list[str] | None = None) -> int:
         help="OpenAlex's answers, appended per request (default: census/data/openalex-roles.jsonl)",
     )
     cmd.set_defaults(func=cmd_openalex)
+    cmd = sub.add_parser(
+        "byline-audit",
+        parents=[snap, db],
+        help="audit equal-count OpenAlex bylines without changing the census",
+        description="Read the snapshot and look up a fixed sample of public DOIs in OpenAlex without an API key."
+        " Write only aggregate JSON to stdout. Exit 2 if the OpenAlex lookup cannot finish.",
+    )
+    cmd.add_argument("--sample", type=_positive_int, default=2000, help="sample size (default: %(default)s)")
+    cmd.set_defaults(func=cmd_byline_audit)
     cmd = sub.add_parser(
         "score",
         parents=[snap, db],
