@@ -151,7 +151,7 @@ def _lookup(dois: Iterable[str]) -> dict[str, list[dict]]:
     for i, group in enumerate(batched(sorted(set(dois)), openalex.BATCH, strict=False)):
         if i:
             time.sleep(openalex.PAUSE)
-        params = {"filter": "doi:" + "|".join(group), "select": "doi,authorships", "per-page": 100}
+        params = {"filter": "doi:" + "|".join(group), "select": "doi,authorships,is_authors_truncated", "per-page": 100}
         data = json.loads(net.get(f"{openalex.API}?{urllib.parse.urlencode(params)}", give_up=frozenset({429})))
         if data["meta"]["count"] > len(data["results"]):
             raise ValueError("an OpenAlex answer did not fit on one page")
@@ -174,6 +174,9 @@ def audit(articles: list[Article]) -> dict[str, Any]:
             verdicts["ambiguous_work" if candidates else "no_exact_work"] += 1
             continue
         work = candidates[0]
+        if work["is_authors_truncated"]:
+            verdicts["truncated_byline"] += 1
+            continue
         remote = [Author(x.get("raw_author_name") or "", x.get("raw_orcid")) for x in work["authorships"] or []]
         verdict, order = align(a.authors, remote)
         verdicts[verdict] += 1

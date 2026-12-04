@@ -396,7 +396,9 @@ DOIs. It uses exact DOI matches and compares the [raw names and ORCIDs on the wo
 not the names or identifiers on OpenAlex's resolved author profiles. It matches unique ORCIDs
 first, then unique normalized full names when there are no conflicting ORCIDs. A spelling
 difference alone does not establish a different author. Ambiguous identities, missing works,
-changed author counts, and conflicting ORCIDs have separate outcomes.
+changed author counts, and conflicting ORCIDs have separate outcomes. OpenAlex returns only
+the first 100 authorships for longer bylines in list results. The audit counts these works as
+`truncated_byline` and excludes them from the role comparison.
 
 The role comparison includes only fully matched bylines whose live position and role pairs are
 identical to the cached pairs. It shows how many OpenAlex pairs move, how often the resulting set

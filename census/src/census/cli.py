@@ -10,6 +10,7 @@ Order of use:
 
 import argparse
 import csv
+import http.client
 import json
 import os
 import re
@@ -424,9 +425,9 @@ def cmd_byline_audit(args: argparse.Namespace) -> None:
         frame, sample = byline.sample(con, args.sample)
     try:
         report = byline.audit(sample)
-        print(json.dumps(frame | report, indent=2), flush=True)
-    except (OSError, KeyError) as error:
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
         raise Unfinished(f"could not finish the byline audit ({error})") from None
+    print(json.dumps(frame | report, indent=2), flush=True)
 
 
 def _positive_int(value: str) -> int:
