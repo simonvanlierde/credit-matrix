@@ -65,6 +65,26 @@ def test_bucket_unit_reads_versions_and_reports_failures():
     assert rows[1].roles == [(1, "software"), (2, "software"), (2, "visualization")]
 
 
+@pytest.mark.parametrize("code", [403, 410, 503])
+def test_bucket_http_errors_other_than_404_are_retried(code):
+    # Only a 404 marks an article missing for good; any other status keeps its unit unfinished.
+    def refuse(url: str) -> bytes:
+        raise urllib.error.HTTPError(url, code, "refused", Message(), None)
+
+    source = pmc_s3.BucketSource(manifest("PMC1"), VERSIONS, refuse)
+    (unit,) = source.units()
+    assert source.read(unit) == (
+        [],
+        {
+            "unit": unit,
+            "articles": 0,
+            "retries": 1,
+            "finished": False,
+            "error": f"1 downloads failed, e.g. HTTP {code}",
+        },
+    )
+
+
 def test_run_resumes_unfinished_units_only(tmp_path):
     db = tmp_path / "run.duckdb"
     source = pmc_s3.BucketSource(manifest("PMC1", "PMC2", "PMC6"), VERSIONS, fake_fetch, workers=2, chunk=2)
