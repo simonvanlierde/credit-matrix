@@ -351,6 +351,51 @@ def test_byline_audit_rejects_mixed_cache_after_a_label_run(tmp_path, capsys, mo
     assert "different OpenAlex caches" in captured.err and captured.out == ""
 
 
+@pytest.mark.parametrize("added", [False, True])
+def test_same_cache_label_run_cannot_change_the_reported_comparison(tmp_path, added):
+    cache = tmp_path / "roles.jsonl"
+    work_a = ["10.1/a", 2, [[1, "software"]]]
+    work_b = ["10.1/b", 2, [[1, "resources"]]]
+    work_c = ["10.1/c", 2, [[1, "validation"]]]
+    cache.write_text(line(["10.1/a", "10.1/b", "10.1/c"], [work_a, work_b, work_c]))
+    db = tmp_path / "c.duckdb"
+    out = tmp_path / "out"
+    articles = [
+        article(1, "10.1/a", 2, [(1, "software")]),
+        article(2, "10.1/b", 2, [(1, "resources")]),
+        article(3, "10.1/c", 2, []),
+    ]
+    with make_db(db, articles) as con:
+        cohort: dict[str, tuple[str | None, int]] = {"PMC1": ("10.1/a", 2), "PMC2": ("10.1/b", 2)}
+        openalex.write(con, cohort, cache, full_refresh=True)
+        openalex.write(con, {"PMC1": cohort["PMC1"]}, cache)
+        # A label-only DOI ID stays available to scoring without changing the report.
+        assert openalex.write(con, {"10.1/c": ("10.1/c", 2)}, cache) == {"with roles": 1}
+        assert byline.sample(con, 2)[0]["eligible_articles"] == 2
+        assert export.export(con, out, "test", partial=True)["openalex_assignments"] == 2
+        if added:
+            # A label sheet can fetch roles for an article outside the census role cohort.
+            assert openalex.write(con, {"PMC3": ("10.1/c", 2)}, cache) == {"with roles": 1}
+            assert con.execute("SELECT role FROM openalex_assignments WHERE pmcid = 'PMC3'").fetchall() == [
+                ("validation",)
+            ]
+        else:
+            # A sheet with an abbreviated byline excludes PMC1 from label scoring.
+            assert openalex.write(con, {"PMC1": ("10.1/a", 1)}, cache) == {"author count differs": 1}
+            assert not con.execute("SELECT role FROM openalex_assignments WHERE pmcid = 'PMC1'").fetchall()
+        with pytest.raises(ValueError, match="label run changed the OpenAlex comparison"):
+            byline.sample(con, 2)
+        with pytest.raises(ValueError, match="label run changed the OpenAlex comparison"):
+            export.export(con, out, "test", partial=True)
+        openalex.write(con, cohort, cache, full_refresh=True)
+        assert byline.sample(con, 2)[0]["eligible_articles"] == 2
+        assert export.export(con, out, "test", partial=True)["openalex_assignments"] == 2
+        if added:
+            assert con.execute(
+                "SELECT role, cache_sha256 FROM openalex_assignments WHERE pmcid = 'PMC3'"
+            ).fetchall() == [("validation", None)]
+
+
 def test_paired_f1_differences_and_their_interval():
     gold = {"a": {(1, "software")}, "b": {(1, "software"), (2, "resources")}}
     systems = {"base": {"a": {(1, "software")}}, "same": {"a": {(1, "software")}}, "all": gold}

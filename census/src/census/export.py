@@ -21,7 +21,7 @@ DATASET_VERSION = "1.2.0"
 EXPORT_SCHEMA = "1"
 """Major schema version of the public files, separate from the local database's schema."""
 EXPORT_VERSION = hashlib.sha256(
-    b"".join((Path(__file__).parent / name).read_bytes() for name in ("export.py", "fields.py"))
+    b"".join((Path(__file__).parent / name).read_bytes() for name in ("export.py", "fields.py", "openalex.py"))
 ).hexdigest()[:12]
 """Changes with the code that shapes the export outside the parser."""
 

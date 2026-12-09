@@ -383,7 +383,8 @@ sends only DOIs, with no email. It needs no `--fresh`: like `model apply`, it wr
 `openalex_assignments` and the `openalex_roles_*` keys in `meta`. New rows keep OpenAlex's author
 count and the cache SHA-256. A label run checks the author count against its label sheet.
 `--all` refreshes the set of rows eligible for export from one cache. The comparison table keeps
-rows from earlier label runs for `score`.
+rows from earlier label runs for `score`. If a label run changes the comparison, the export and
+byline audit stop until you run `census openalex --all` with the full cache.
 
 ### Audit author order
 
