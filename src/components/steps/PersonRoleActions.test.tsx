@@ -136,7 +136,7 @@ it("closes a statement name's menu on a second click, and gives focus back to th
   // Radix registers its outside-pointerdown listener a tick after opening.
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-  // Radix closes on the pointerdown (outside the panel); the click must not reopen it.
+  // Radix treats the press as an outside interaction. The click must not reopen the menu.
   fireEvent.pointerDown(name);
   fireEvent.click(name);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
