@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CREDIT_ROLES, createAuthor } from "@/core";
 import { IntlProvider } from "@/lib/translations";
@@ -46,7 +46,7 @@ const scoreOf = (id: string, role: string) =>
     .authors.find((a) => a.id === id)
     ?.contributions.find((c) => c.role === role)?.score;
 
-it("opens the same person menu from the grid's name header and from the name in the statement", () => {
+it("opens the same person menu from the grid's name header and from the name in the statement", async () => {
   const { container } = renderBoth();
   const header = container.querySelector<HTMLElement>("[data-name-head='0']");
   const name = container.querySelector<HTMLElement>("section [data-author]:not([data-role])");
@@ -56,6 +56,7 @@ it("opens the same person menu from the grid's name header and from the name in 
   const fromGrid = menuItems();
   expect(screen.getByRole("dialog", { name: "Actions for Grace Hopper" })).toBeTruthy();
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   fireEvent.click(name);
   const fromStatement = menuItems();
@@ -135,17 +136,17 @@ it("closes a statement name's menu on a second click, and gives focus back to th
   // Radix registers its outside-pointerdown listener a tick after opening.
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-  // Radix closes on the pointerdown (outside the panel); the click must not reopen it.
+  // Radix treats the press as an outside interaction. The click must not reopen the menu.
   fireEvent.pointerDown(name);
   fireEvent.click(name);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   fireEvent.click(name);
-  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-  // Radix moves focus on close a tick later.
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(document.activeElement).toBe(name);
+  fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(name);
+  });
 });
 
 it("leaves the menu shut when a click ends a text selection over a name", () => {

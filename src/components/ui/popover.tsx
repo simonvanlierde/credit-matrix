@@ -18,8 +18,8 @@ export const PopoverAnchor = PopoverPrimitive.Anchor;
 /**
  * A click shortcut on running text: the panel hangs off the text, but the text stays text, with no
  * popup state and no tab stop. Only for a panel the keyboard already reaches from a real trigger
- * elsewhere. A click that ends a text selection does not open it, and a click on the text while
- * the panel is open closes it (the pointerdown already did, as an outside click). Spread
+ * elsewhere. A click that ends a text selection does not open it. When the panel is open, Radix
+ * handles a press on the text as an outside interaction, and the click must not reopen it. Spread
  * `contentProps` on the panel and wrap the text in `anchorOn`: with no trigger to go back to, closing it returns focus to the text.
  */
 export function useTextAnchor(open: boolean, onOpen: () => void) {

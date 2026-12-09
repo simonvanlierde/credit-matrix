@@ -125,7 +125,7 @@ jobs:
       # renovate.json5 included, which biome skips. After the install, so the
       # $schema paths in biome.json and wrangler.jsonc resolve and both files are
       # also checked against their schemas.
-      - uses: simonvanlierde/jsonvet@b56355ba1b7dd807944177a126592f8cb2cd3255 # v3.5.1
+      - uses: simonvanlierde/jsonvet@bcbb9c3eb6199f81d430fbf5643a6b774103e631 # v4.1.1
 
       # integrations/quarto/credit-matrix.test.ts renders a document with the filter.
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
@@ -135,7 +135,7 @@ jobs:
         with:
           typst-version: 0.15.1
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "0.13.x"
           save-cache: ${{ github.event_name != 'pull_request' }}
@@ -250,7 +250,7 @@ jobs:
           pnpm install --frozen-lockfile --filter credit-matrix... --include-workspace-root
           pnpm --filter credit-matrix build
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
 
@@ -275,7 +275,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "0.13.x"
           working-directory: census
@@ -306,7 +306,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "0.13.x"
           working-directory: census
