@@ -25,6 +25,7 @@ import { newContributors } from "@/core/merge-row";
 import { announce } from "@/lib/announce";
 import { type ImportMode, type ImportWrite, readImport } from "@/lib/apply-import";
 import { ConverterUnavailableError } from "@/lib/citation-import";
+import { makeContributorLabel } from "@/lib/contributor-label";
 import { closeOnBackdrop, useModalDialog } from "@/lib/dialog";
 import { type AuthorReading, combine, MODEL_BYTES, type ReaderResult, type ReadRole } from "@/lib/statement-reader";
 import { useFormatter, useTranslations } from "@/lib/translations";
@@ -132,10 +133,7 @@ function reviewStatement(
   accepted: ReadonlySet<string> = new Set(),
 ): StatementReview {
   const { assignments, unmatched } = parseStatement(text, authors.map(statementAuthor));
-  const names = new Map<string, number>();
-  for (const { name } of authors) names.set(name, (names.get(name) ?? 0) + 1);
-  // Match duplicate names to their unique chips in the contributor list.
-  const label = ({ name, initials }: Contributor) => (names.get(name) === 1 ? name : `${name} (${initials})`);
+  const label = makeContributorLabel(authors);
   const selected = new Map(
     unmatched.map(({ token, candidates }) => [token, candidates.find((i) => authors[i]?.id === picks[token])]),
   );
@@ -1052,7 +1050,9 @@ export function ImportModal({
                       key={row.id}
                       className="grid gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]"
                     >
-                      <span className="font-medium break-words text-on-surface">{row.name}</span>
+                      <span id={`statement-author-${row.id}`} className="font-medium break-words text-on-surface">
+                        {row.name}
+                      </span>
                       <div className="min-w-0 space-y-1">
                         {row.roles.length > 0 && (
                           // Commas only: an "and" would read as part of "Review and editing".
@@ -1087,7 +1087,7 @@ export function ImportModal({
                                 key={role}
                                 type="button"
                                 aria-pressed={accepted}
-                                aria-describedby={`statement-suggest-${row.id}`}
+                                aria-describedby={`statement-author-${row.id} statement-suggest-${row.id}`}
                                 onClick={() => {
                                   const key = suggestionKey(row.id, role);
                                   setReviewed({

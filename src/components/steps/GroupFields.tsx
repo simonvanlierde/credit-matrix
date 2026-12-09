@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { type Group, isPerson, isValidRor } from "@/core";
 import { MAX_AUTHOR_NAME_LENGTH, MAX_GROUP_MEMBERS } from "@/core/author";
 import { announce } from "@/lib/announce";
+import { makeContributorLabel } from "@/lib/contributor-label";
 import { useTranslations } from "@/lib/translations";
 import { useContributionStore } from "@/store/contribution-store";
 
@@ -22,7 +23,10 @@ export function GroupFields({ group, rowLocked }: { group: Group; rowLocked: boo
   const t = useTranslations();
   const updateGroup = useContributionStore((s) => s.updateGroup);
   const authors = useContributionStore((s) => s.authors);
-  const people = useMemo(() => authors.filter(isPerson), [authors]);
+  const [people, contactLabel] = useMemo(() => {
+    const contacts = authors.filter(isPerson);
+    return [contacts, makeContributorLabel(contacts)] as const;
+  }, [authors]);
   // A new group opens its details; a filled one stays folded, so a long list stays short.
   const [open, setOpen] = useState(group.members.length === 0 && !group.alias && !group.ror);
   const [alias, setAlias] = useState(group.alias ?? "");
@@ -66,13 +70,14 @@ export function GroupFields({ group, rowLocked }: { group: Group; rowLocked: boo
     // Same-name occurrences keep their links in list order, including unlinked ones.
     const links = new Map<string, (string | undefined)[]>();
     for (const { name, personId } of [...group.members].reverse()) {
-      const occurrences = links.get(name) ?? [];
+      const key = name.normalize("NFC");
+      const occurrences = links.get(key) ?? [];
       occurrences.push(personId);
-      links.set(name, occurrences);
+      links.set(key, occurrences);
     }
     const members = membersText
       .split(/\r?\n/)
-      .map((line) => line.trim())
+      .map((line) => line.trim().normalize("NFC"))
       .filter(Boolean)
       .map((name) => {
         const personId = links.get(name)?.pop();
@@ -196,7 +201,7 @@ export function GroupFields({ group, rowLocked }: { group: Group; rowLocked: boo
               <option value="">{t("groupContactNone")}</option>
               {people.map((person) => (
                 <option key={person.id} value={person.id}>
-                  {person.name}
+                  {contactLabel(person)}
                 </option>
               ))}
             </select>

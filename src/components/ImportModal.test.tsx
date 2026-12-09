@@ -705,6 +705,12 @@ describe("a pasted CRediT statement", () => {
     expect(listOf("Charles Darwin")).toContain("Methodology");
     await pick("A.L.", "Ada Lovelace");
     expect(screen.getAllByRole("button", { name: "Methodology" })).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: "Methodology", description: "Ada Lovelace Suggested roles" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Methodology", description: "Charles Darwin Suggested roles" }),
+    ).toBeTruthy();
     expect(listOf("Ada Lovelace")).toContain("Methodology");
     expect(noRolesLine()).toContain("Avery Lane (could be A.L.)");
   });

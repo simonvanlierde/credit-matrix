@@ -86,6 +86,40 @@ describe("a group row", () => {
     expect(group().contactId).toBe(person?.id);
   });
 
+  it("distinguishes same-name contacts and links the selected person", async () => {
+    const state = useContributionStore.getState();
+    await act(() => {
+      state.addAuthors([{ name: "Grace Hopper" }, { name: "Ada Lovelace" }]);
+    });
+    const second = useContributionStore.getState().authors.find((a) => a.initials === "GHo");
+    expect(second?.name).toBe("Grace Hopper");
+    const dropdown = screen.getByLabelText("Contact person (answers review requests)");
+    expect(screen.getByRole("option", { name: "Grace Hopper (GH)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Ada Lovelace" })).toBeTruthy();
+    const option = screen.getByRole<HTMLOptionElement>("option", { name: "Grace Hopper (GHo)" });
+    fireEvent.change(dropdown, { target: { value: option.value } });
+    expect(group().contactId).toBe(second?.id);
+    expect(group().members).toEqual([{ name: "Grace Hopper", personId: second?.id }]);
+  });
+
+  it("keeps a member and contact linked when a name is pasted in decomposed form", async () => {
+    const name = "Émilie du Châtelet";
+    let personId: string | null = null;
+    await act(() => {
+      personId = useContributionStore.getState().addAuthor(name);
+    });
+    expect(personId).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Contact person (answers review requests)"), {
+      target: { value: personId },
+    });
+    const members = screen.getByLabelText("Members (one name per line)");
+    fireEvent.change(members, { target: { value: name.normalize("NFD") } });
+    await act(async () => fireEvent.blur(members));
+
+    expect(group().members).toEqual([{ name, personId }]);
+    expect(group().contactId).toBe(personId);
+  });
+
   it.each([false, true])(
     "keeps same-name member links and contact when editing, leading unlinked member: %s",
     async (unlinked) => {
