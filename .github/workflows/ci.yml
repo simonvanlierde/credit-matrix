@@ -137,6 +137,10 @@ jobs:
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "0.13.x"
+          cache-dependency-glob: |
+            integrations/uv.lock
+            conformance/names/fetch_real_names.py
+            scripts/validate-crossref.sh
           save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
       - name: Install PDF inspection tools
@@ -273,6 +277,8 @@ jobs:
         with:
           version: "0.13.x"
           working-directory: census
+          cache-dependency-glob: uv.lock
+          cache-suffix: tracking
           save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
       - name: Lint, typecheck, test
@@ -304,6 +310,8 @@ jobs:
         with:
           version: "0.13.x"
           working-directory: census
+          cache-dependency-glob: uv.lock
+          cache-suffix: cpu-training
           save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
       - name: Install the CPU training stack
@@ -357,19 +365,12 @@ jobs:
 
       # The pinned wheels and the copied Pyodide runtime (scripts/vendor-citesync.mjs), so a
       # build downloads nothing from PyPI unless the manifest or the lockfile changes.
-      - name: Cache the citation converter (restore outside the default branch)
-        if: github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+      - name: Restore the citation converter
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: public/citesync
           key: ${{ runner.os }}-citesync-${{ hashFiles('scripts/citesync-runtime.json', 'pnpm-lock.yaml') }}
 
-      - name: Cache the citation converter
-        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: public/citesync
-          key: ${{ runner.os }}-citesync-${{ hashFiles('scripts/citesync-runtime.json', 'pnpm-lock.yaml') }}
 
       # The whole Playwright suite gates every push/PR: the axe scans *and*
       # the critical-workflow specs (import, undo, ORCID lookup, persistence,

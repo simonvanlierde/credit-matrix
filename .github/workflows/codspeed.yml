@@ -42,6 +42,8 @@ jobs:
         with:
           version: "0.13.x"
           working-directory: census
+          cache-dependency-glob: uv.lock
+          cache-suffix: benchmarks
           save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
       - name: Install dependencies
