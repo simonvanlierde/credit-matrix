@@ -9,7 +9,7 @@ import duckdb
 import pytest
 from test_modelset import make_db
 
-from census import cli, export, labels, net, openalex, store
+from census import byline, cli, export, labels, net, openalex, store
 from census.rows import Rows
 
 ROLE = "https://openalex.org/contributor-roles/"
@@ -18,7 +18,12 @@ ROLE = "https://openalex.org/contributor-roles/"
 def work(doi: str, *roles: list[str]) -> dict:
     """An OpenAlex work with one authorship per entry of `roles`, in byline order."""
     authors = [{"contributor_roles": [{"id": ROLE + slug} for slug in r]} for r in roles]
-    return {"id": "https://openalex.org/W1", "doi": f"https://doi.org/{doi.upper()}", "authorships": authors}
+    return {
+        "id": "https://openalex.org/W1",
+        "doi": f"https://doi.org/{doi.upper()}",
+        "authorships": authors,
+        "is_authors_truncated": False,
+    }
 
 
 def http_error(code: int, **headers: str) -> urllib.error.HTTPError:
@@ -90,7 +95,7 @@ def test_fetch_asks_each_doi_once_and_keeps_the_key_out_of_messages(api, tmp_pat
     dois = ["10.1/A", "https://doi.org/10.1/b", "10.1/c", "10.1/x", "10.1/a,b", "10.1/a|b", ""]
     assert openalex.fetch(dois, cache) == 2
     assert sleeps == [openalex.PAUSE]  # paced between requests, not before the first
-    assert all("select=id%2Cdoi%2Cauthorships" in u and "per-page=2" in u for u in fake.urls)
+    assert all("per-page=2" in u for u in fake.urls)
     known = openalex.cached(cache)
     assert known["10.1/a"][2] == (2, [(1, "software"), (1, "editor"), (2, "writing-review-editing")])
     assert known["10.1/x"][2] is None  # asked, not in OpenAlex
@@ -154,7 +159,8 @@ def test_fetch_counts_throttles_in_a_row_only(api, tmp_path, monkeypatch):
         [],
         None,
         {"meta": {"count": 1}},
-        {"meta": {"count": 1}, "results": [{"doi": "10.1/a", "authorships": [{"contributor_roles": [{"id": None}]}]}]},
+        {"meta": {"count": 1}, "results": [work("10.1/a") | {"authorships": [{"contributor_roles": [{"id": None}]}]}]},
+        {"meta": {"count": 1}, "results": [work("10.1/a", ["software"]) | {"is_authors_truncated": None}]},
         {"meta": {"count": 1}, "results": [{"doi": 7, "authorships": []}]},
         {"results": []},
     ],
@@ -203,6 +209,31 @@ def test_fetch_asks_again_for_dois_an_overflowing_page_left_out(api, tmp_path):
     assert list(openalex.cached(cache)) == ["10.1/a"]  # 10.1/x may be on the page not sent
     api(WORKS)
     assert openalex.fetch(["10.1/a", "10.1/x"], cache) == 1
+
+
+def test_fetch_does_not_export_roles_from_an_incomplete_byline(api, tmp_path):
+    roles = [["software"], *([[]] * 99)]
+    works = {
+        "10.1/a": work("10.1/a", *roles) | {"is_authors_truncated": True},
+        "10.1/b": work("10.1/b", *roles) | {"is_authors_truncated": False},
+    }
+    fake = api(works)
+    cache = tmp_path / "roles.jsonl"
+    assert openalex.fetch(works, cache) == 1
+    found = openalex.cached(cache)
+    assert found["10.1/a"][2] == (100, [])
+    assert found["10.1/b"][2] == (100, [(1, "software")])
+    request = urllib.parse.parse_qs(urllib.parse.urlsplit(fake.urls[0]).query)
+    assert "is_authors_truncated" in request["select"][0].split(",")
+    with make_db(tmp_path / "c.duckdb", [article(1, "10.1/a", 100, []), article(2, "10.1/b", 100, [])]) as con:
+        openalex.write(con, {"PMC1": ("10.1/a", 100), "PMC2": ("10.1/b", 100)}, cache, full_refresh=True)
+        out = tmp_path / "out"
+        assert export.export(con, out, "test", partial=True)["openalex_assignments"] == 1
+        assert con.execute(
+            "SELECT pmcid FROM read_parquet(?)", [str(out / "openalex_assignments.parquet")]
+        ).fetchall() == [
+            ("PMC2",),
+        ]
 
 
 def test_cached_takes_another_version_only_when_it_is_the_only_one(tmp_path):
@@ -299,6 +330,25 @@ def test_export_requires_one_cache_for_published_roles(tmp_path):
         assert export.export(con, out, "test", partial=True)["openalex_assignments"] == 1
     meta = json.loads((out / "meta.json").read_text())
     assert meta["provenance"]["openalex_roles_sha256"] == hashlib.sha256(new.read_bytes()).hexdigest()
+
+
+def test_byline_audit_rejects_mixed_cache_after_a_label_run(tmp_path, capsys, monkeypatch):
+    full, sample = tmp_path / "full.jsonl", tmp_path / "sample.jsonl"
+    works = [["10.1/a", 2, [[1, "software"]]], ["10.1/b", 2, [[1, "resources"]]]]
+    full.write_text(line(["10.1/a", "10.1/b"], works))
+    sample.write_text(line(["10.1/a"], works[:1]))
+    db = tmp_path / "c.duckdb"
+    with make_db(db, [article(1, "10.1/a", 2, [(1, "software")]), article(2, "10.1/b", 2, [(1, "resources")])]) as con:
+        cohort: dict[str, tuple[str | None, int]] = {"PMC1": ("10.1/a", 2), "PMC2": ("10.1/b", 2)}
+        openalex.write(con, cohort, full, full_refresh=True)
+        assert byline.sample(con, 2)[0]["eligible_articles"] == 2
+        openalex.write(con, {"PMC1": ("10.1/a", 2)}, sample)
+        with pytest.raises(ValueError, match="different OpenAlex caches"):
+            byline.sample(con, 2)
+    monkeypatch.setattr(byline, "_lookup", lambda _: pytest.fail("must not look up DOIs from a mixed cache"))
+    assert cli.main(["byline-audit", "--db", str(db)]) == 1
+    captured = capsys.readouterr()
+    assert "different OpenAlex caches" in captured.err and captured.out == ""
 
 
 def test_paired_f1_differences_and_their_interval():

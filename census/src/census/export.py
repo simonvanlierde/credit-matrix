@@ -13,7 +13,7 @@ from pathlib import Path
 
 import duckdb
 
-from census import readers, store
+from census import openalex, readers, store
 from census.fields import MULTIDISCIPLINARY, has_fields
 
 DATASET_VERSION = "1.2.0"
@@ -202,7 +202,7 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
     field = "f.field, f.domain" if fielded else "CAST(NULL AS VARCHAR) AS field, CAST(NULL AS VARCHAR) AS domain"
     join = "LEFT JOIN article_fields f USING (pmcid)" if fielded else ""
     provenance = dict(con.execute("SELECT key, value FROM meta ORDER BY key").fetchall())
-    _openalex_rows(con, provenance.get("openalex_roles_sha256"), partial=partial)
+    openalex.use_export_rows(con, provenance.get("openalex_roles_sha256"), partial=partial)
     queries = {
         "articles": f"""
             WITH differs AS (
@@ -288,40 +288,6 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
         shutil.rmtree(tmp, ignore_errors=True)
         raise
     return counts
-
-
-def _openalex_rows(con: duckdb.DuckDBPyConnection, digest: str | None, *, partial: bool) -> None:
-    """Select publishable OpenAlex roles and verify that they come from the cache named in meta.
-    Unless `partial`, refuse a database whose OpenAlex roles all lack that cache's digest: they
-    would ship as an empty file."""
-    has_digest = store.one(
-        con, "SELECT 1 FROM duckdb_columns() WHERE table_name = 'openalex_assignments' AND column_name = 'cache_sha256'"
-    )
-    if not has_digest:
-        con.execute(
-            "CREATE OR REPLACE TEMP VIEW oa_rows AS"
-            " SELECT NULL::VARCHAR AS pmcid, NULL::INTEGER AS author_position, NULL::VARCHAR AS role WHERE false"
-        )
-        exists = store.one(con, "SELECT 1 FROM duckdb_tables() WHERE table_name = 'openalex_assignments'")
-        unstamped = "SELECT 1 FROM openalex_assignments LIMIT 1" if exists else "SELECT 1 WHERE false"
-    else:
-        con.execute(
-            """CREATE OR REPLACE TEMP VIEW oa_rows AS
-            SELECT o.pmcid, o.author_position, o.role, o.cache_sha256
-            FROM openalex_assignments o JOIN census_articles a USING (pmcid)
-            WHERE a.style NOT IN ('error', 'missing', 'retry') AND o.n_authors = a.n_authors
-              AND o.cache_sha256 IS NOT NULL"""
-        )
-        if store.one(con, "SELECT 1 FROM oa_rows WHERE cache_sha256 IS DISTINCT FROM ? LIMIT 1", [digest]):
-            raise ValueError(
-                "roles come from different OpenAlex caches; rerun `census openalex --all` with the full cache"
-            )
-        unstamped = "SELECT 1 FROM openalex_assignments WHERE cache_sha256 IS NULL LIMIT 1"
-    if not partial and store.one(con, unstamped) and not store.one(con, "SELECT 1 FROM oa_rows LIMIT 1"):
-        raise ValueError(
-            "the database's OpenAlex roles carry no digest of its cache;"
-            " rerun `census openalex --all` with the full cache, or pass --partial to release without them"
-        )
 
 
 def commit() -> str | None:

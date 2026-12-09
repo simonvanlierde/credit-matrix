@@ -63,6 +63,12 @@ def askable(doi: str) -> bool:
 
 def _work(w: dict) -> Work:
     authors = w.get("authorships") or []
+    truncated = w.get("is_authors_truncated")
+    if not isinstance(truncated, bool):
+        raise ValueError("OpenAlex did not say whether a byline was truncated")
+    if truncated:
+        # Keep the DOI as answered without treating the returned prefix as a complete byline.
+        return len(authors), []
     pairs = [
         (i, r["id"].rstrip("/").rsplit("/", 1)[-1])
         for i, a in enumerate(authors, 1)
@@ -135,7 +141,11 @@ def fetch(dois: Iterable[str], cache: Path, key: str | None = None, pause: float
     batches = [todo[start : start + BATCH] for start in range(0, len(todo), BATCH)]
     while batches:
         batch = batches.pop(0)
-        params = {"filter": "doi:" + "|".join(batch), "select": "id,doi,authorships", "per-page": BATCH}
+        params = {
+            "filter": "doi:" + "|".join(batch),
+            "select": "id,doi,authorships,is_authors_truncated",
+            "per-page": BATCH,
+        }
         if key:
             params["api_key"] = key
         if sent:
@@ -196,6 +206,40 @@ TABLE = (
 _SCHEMA = pa.schema(
     [*store._ROLE_SCHEMA, ("n_authors", pa.int32()), ("cache_sha256", pa.dictionary(pa.int8(), pa.string()))]
 )
+
+
+def use_export_rows(con: duckdb.DuckDBPyConnection, digest: str | None, *, partial: bool) -> None:
+    """Select publishable OpenAlex roles and verify that they come from the cache named in meta.
+    Unless `partial`, refuse a database whose OpenAlex roles all lack that cache's digest: they
+    would ship as an empty file."""
+    has_digest = store.one(
+        con, "SELECT 1 FROM duckdb_columns() WHERE table_name = 'openalex_assignments' AND column_name = 'cache_sha256'"
+    )
+    if not has_digest:
+        con.execute(
+            "CREATE OR REPLACE TEMP VIEW oa_rows AS"
+            " SELECT NULL::VARCHAR AS pmcid, NULL::INTEGER AS author_position, NULL::VARCHAR AS role WHERE false"
+        )
+        exists = store.one(con, "SELECT 1 FROM duckdb_tables() WHERE table_name = 'openalex_assignments'")
+        unstamped = "SELECT 1 FROM openalex_assignments LIMIT 1" if exists else "SELECT 1 WHERE false"
+    else:
+        con.execute(
+            """CREATE OR REPLACE TEMP VIEW oa_rows AS
+            SELECT o.pmcid, o.author_position, o.role, o.cache_sha256
+            FROM openalex_assignments o JOIN articles a USING (pmcid)
+            WHERE a.style NOT IN ('error', 'missing', 'retry') AND o.n_authors = a.n_authors
+              AND o.cache_sha256 IS NOT NULL"""
+        )
+        if store.one(con, "SELECT 1 FROM oa_rows WHERE cache_sha256 IS DISTINCT FROM ? LIMIT 1", [digest]):
+            raise ValueError(
+                "roles come from different OpenAlex caches; rerun `census openalex --all` with the full cache"
+            )
+        unstamped = "SELECT 1 FROM openalex_assignments WHERE cache_sha256 IS NULL LIMIT 1"
+    if not partial and store.one(con, unstamped) and not store.one(con, "SELECT 1 FROM oa_rows LIMIT 1"):
+        raise ValueError(
+            "the database's OpenAlex roles carry no digest of its cache;"
+            " rerun `census openalex --all` with the full cache"
+        )
 
 
 def write(
