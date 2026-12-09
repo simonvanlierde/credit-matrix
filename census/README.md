@@ -390,11 +390,14 @@ uv run census byline-audit --sample 2000 > byline-audit.json
 ```
 
 The sample is reproducible for a given snapshot. It draws from articles with at least two
-authors, roles from both readers, and equal author counts in the pinned cache. Only public DOIs
-go to OpenAlex and the request uses no API key. The report contains counts, not author names or
-DOIs. It uses exact DOI matches and compares the [raw names and ORCIDs on the work](https://help.openalex.org/data/authorships/),
-not the names or identifiers on OpenAlex's resolved author profiles. It matches unique ORCIDs
-first, then unique normalized full names when there are no conflicting ORCIDs. A spelling
+authors, roles from both readers, and equal author counts in the pinned cache. The request sends
+the sampled DOI values, which come from public articles in the default snapshot. It sends no
+author names, ORCIDs or API key. The report contains aggregate counts, not author names or DOIs.
+The audit requires an exact primary DOI match. If OpenAlex answers with a work whose primary
+DOI is different, it does not count as a match. The audit compares the
+[raw names and ORCIDs on the work](https://help.openalex.org/data/authorships/), not the names or
+identifiers on OpenAlex's resolved author profiles. It matches unique ORCIDs with valid check
+digits first, then unique normalized full names when there are no conflicting ORCIDs. A spelling
 difference alone does not establish a different author. Ambiguous identities, missing works,
 changed author counts, and conflicting ORCIDs have separate outcomes. OpenAlex returns only
 the first 100 authorships for longer bylines in list results. The audit counts these works as
@@ -406,6 +409,12 @@ changes, and how many pairs and articles agree with the census before and after 
 set can stay the same if two authors with the same roles trade places. The cache did not retain
 identities, so even unchanged pairs are not proof that the frozen byline matched the live one.
 The audit neither corrects the published comparison nor estimates the error in historical bylines.
+
+The default sample takes up to 40 batches, with a one-second pause between batches. Network
+time and retries can add to this. If a lookup fails, the command exits 2 without a partial report.
+Try a smaller sample, or
+if OpenAlex returns HTTP 429, wait for the [shared keyless budget](https://help.openalex.org/api/authentication/)
+to reset before rerunning. The command starts the lookup from the beginning.
 
 Given definition-B gold files (JSON Lines of `pmcid` and `label`), `score` prints pair precision,
 recall and F1 for OpenAlex, the rule parser (`assignments`) and the published census (`census_roles`).

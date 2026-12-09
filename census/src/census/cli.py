@@ -10,7 +10,6 @@ Order of use:
 
 import argparse
 import csv
-import http.client
 import json
 import os
 import re
@@ -420,23 +419,24 @@ def cmd_openalex(args: argparse.Namespace) -> None:
 def cmd_byline_audit(args: argparse.Namespace) -> None:
     from census import byline
 
-    with duckdb.connect(str(_db(args)), read_only=True) as con:
+    with store.connect(_db(args), read_only=True) as con:
         con.begin()
         frame, sample = byline.sample(con, args.sample)
     try:
         report = byline.audit(sample)
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
+    except byline.LookupFailed as error:
         raise Unfinished(f"could not finish the byline audit ({error})") from None
     print(json.dumps(frame | report, indent=2), flush=True)
 
 
-def _positive_int(value: str) -> int:
+def _sample_size(value: str) -> int:
+    limit = 2**63 - 1  # DuckDB LIMIT takes a signed BIGINT.
     try:
         n = int(value)
     except ValueError:
         n = 0
-    if n < 1:
-        raise argparse.ArgumentTypeError("must be a positive integer")
+    if not 1 <= n <= limit:
+        raise argparse.ArgumentTypeError(f"must be an integer from 1 to {limit}")
     return n
 
 
@@ -980,10 +980,10 @@ def main(argv: list[str] | None = None) -> int:
         "byline-audit",
         parents=[snap, db],
         help="audit equal-count OpenAlex bylines without changing the census",
-        description="Read the snapshot and look up a fixed sample of public DOIs in OpenAlex without an API key."
+        description="Read the snapshot and send sampled DOIs to OpenAlex without an API key."
         " Write only aggregate JSON to stdout. Exit 2 if the OpenAlex lookup cannot finish.",
     )
-    cmd.add_argument("--sample", type=_positive_int, default=2000, help="sample size (default: %(default)s)")
+    cmd.add_argument("--sample", type=_sample_size, default=2000, help="sample size (default: %(default)s)")
     cmd.set_defaults(func=cmd_byline_audit)
     cmd = sub.add_parser(
         "score",

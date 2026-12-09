@@ -9,8 +9,10 @@ import pytest
 from census import byline, cli, openalex, store
 
 A = byline.Author
-O1 = "0000-0001-2345-6789"
-O2 = "0000-0002-2345-6789"
+O1 = "0000-0000-0000-001X"
+O2 = "0000-0000-0000-0028"
+O3 = "0000-0000-0000-0036"
+O4 = "0000-0000-0000-0044"
 
 
 @pytest.mark.parametrize(
@@ -25,6 +27,13 @@ O2 = "0000-0002-2345-6789"
         ([A("Ari Mora"), A("Ari Mora")], [A("Ari Mora"), A("Ari Mora")], ("unresolved", None)),
         ([A(""), A("")], [A(""), A("")], ("unresolved", None)),
         ([A("Ari Mora", O1), A("Bo Ito", O1)], [A("Ari Mora", O1), A("Bo Ito", O1)], ("unresolved", None)),
+        ([A("Ari Mora", "0000-0000-0000-0000")], [A("Bo Ito", "0000-0000-0000-0000")], ("unresolved", None)),
+        (
+            [A("A", O1), A("B", O2), A("C")],
+            [A("D", O3), A("E", O4), A("F")],
+            ("different_orcids", None),
+        ),
+        ([A("A", O1), A("B")], [A("C", O2), A("D")], ("unresolved", None)),
         ([A("Ari Mora")], [], ("different_count", None)),
     ],
 )
@@ -167,13 +176,14 @@ def test_moved_roles_can_leave_the_position_set_unchanged(monkeypatch):
     assert report["exact_articles_before"] == report["exact_articles_after"] == 1
 
 
-def test_cli_rejects_nonpositive_sample(capsys):
+@pytest.mark.parametrize("size", ["0", "-1", "9223372036854775808"])
+def test_cli_rejects_sample_outside_range(capsys, size):
     with pytest.raises(SystemExit) as result:
-        cli.main(["byline-audit", "--sample", "0"])
+        cli.main(["byline-audit", "--sample", size])
     assert result.value.code == 2
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "--sample: must be a positive integer" in captured.err
+    assert "--sample: must be an integer from 1 to 9223372036854775807" in captured.err
 
 
 @pytest.mark.parametrize(
@@ -184,12 +194,28 @@ def test_cli_rejects_nonpositive_sample(capsys):
         pytest.param(b"{", 2, id="invalid-json"),
         pytest.param(b'{"meta":{"count":1},"results":[]}', 2, id="page-overflow"),
         pytest.param(b'{"meta":{"count":1},"results":null}', 2, id="malformed-results"),
+        pytest.param(b'{"meta":{"count":0},"results":{}}', 2, id="empty-object-results"),
+        pytest.param(b'{"meta":{"count":-1},"results":[]}', 2, id="negative-result-count"),
+        pytest.param(b'{"meta":{"count":false},"results":[]}', 2, id="boolean-result-count"),
+        pytest.param(
+            b'{"meta":{"count":1},"results":[{"doi":"10.0000/example","is_authors_truncated":null,"authorships":[]}]}',
+            2,
+            id="null-truncation-flag",
+        ),
+        pytest.param(
+            b'{"meta":{"count":1},"results":[{"doi":"10.0000/example","is_authors_truncated":false,"authorships":null}]}',
+            2,
+            id="null-authorships",
+        ),
+        pytest.param(
+            TimeoutError("timeout at https://api.openalex.org/works?filter=doi:10.0000/example"), 2, id="timeout-url"
+        ),
         pytest.param(http.client.IncompleteRead(b"", 10), 2, id="incomplete-read"),
     ],
 )
 def test_cli_lookup_exit_code(tmp_path, monkeypatch, capsys, response, code):
     db = tmp_path / "census.duckdb"
-    with duckdb.connect(str(db)):
+    with store.connect(db):
         pass
     doi = "10.0000/example"
     article = byline.Article("PMC1", doi, [A("Ari Mora"), A("Bo Ito")], {(2, "software")}, {(1, "software")})
@@ -210,3 +236,17 @@ def test_cli_lookup_exit_code(tmp_path, monkeypatch, capsys, response, code):
         assert captured.out == ""
         assert len(captured.err.splitlines()) == 1
         assert "could not finish the byline audit" in captured.err
+        assert doi not in captured.err
+
+
+def test_cli_warns_on_stale_snapshot(tmp_path, capsys):
+    db = tmp_path / "census.duckdb"
+    with store.connect(db) as con:
+        con.execute(openalex.TABLE)
+        con.execute("UPDATE meta SET value = 'old' WHERE key = 'parser'")
+        con.execute("INSERT INTO meta VALUES ('openalex_roles_sha256', 'pinned')")
+
+    assert cli.main(["byline-audit", "--db", str(db)]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["census_parser"] == "old"
+    assert "was built by other code (parser old" in captured.err

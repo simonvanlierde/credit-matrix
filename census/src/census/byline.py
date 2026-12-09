@@ -2,10 +2,12 @@
 
 import datetime
 import hashlib
+import http.client
 import json
 import re
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
@@ -19,7 +21,11 @@ from census import net, openalex, readers
 from census.roles import ROLE_PATTERNS
 
 SEED = "credit-census-byline-v1"
-_ORCID = re.compile(r"(?:https?://orcid\.org/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dX])")
+_ORCID = re.compile(r"(?:https?://orcid\.org/)?([0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X])")
+
+
+class LookupFailed(Exception):
+    """OpenAlex did not return usable evidence for the audit."""
 
 
 @dataclass(frozen=True)
@@ -47,7 +53,15 @@ def _name(name: str) -> str:
 
 def _orcid(value: str | None) -> str:
     match = _ORCID.fullmatch((value or "").strip())
-    return match[1] if match else ""
+    if not match:
+        return ""
+    bare = match[1]
+    digits = bare.replace("-", "")
+    total = 0
+    for digit in digits[:-1]:
+        total = (total + int(digit)) * 2
+    check = (12 - total % 11) % 11  # ISO 7064 MOD 11-2
+    return bare if digits[-1] == ("X" if check == 10 else str(check)) else ""
 
 
 def _unique(values: Sequence[str], positions: Iterable[int]) -> dict[str, int]:
@@ -81,7 +95,8 @@ def align(local: list[Author], remote: list[Author]) -> tuple[str, list[int] | N
         return ("same_order" if order == list(range(1, n + 1)) else "reordered"), order
     left_ids = {local_ids[i] for i in left - set(mapping.values())}
     right_ids = {remote_ids[j] for j in right - mapping.keys()}
-    if ("" not in left_ids and right_ids - {""}) or ("" not in right_ids and left_ids - {""}):
+    # Shared IDs are already matched. Each remaining distinct ID needs a separate slot.
+    if len((left_ids | right_ids) - {""}) > n - len(mapping):
         return "different_orcids", None
     return "unresolved", None
 
@@ -152,11 +167,25 @@ def _lookup(dois: Iterable[str]) -> dict[str, list[dict]]:
         if i:
             time.sleep(openalex.PAUSE)
         params = {"filter": "doi:" + "|".join(group), "select": "doi,authorships,is_authors_truncated", "per-page": 100}
-        data = json.loads(net.get(f"{openalex.API}?{urllib.parse.urlencode(params)}", give_up=frozenset({429})))
-        if data["meta"]["count"] > len(data["results"]):
-            raise ValueError("an OpenAlex answer did not fit on one page")
-        for work in data["results"]:
-            if (doi := openalex.normal(work.get("doi") or "")) in group:
+        try:
+            data = json.loads(net.get(f"{openalex.API}?{urllib.parse.urlencode(params)}", give_up=frozenset({429})))
+            count, results = data["meta"]["count"], data["results"]
+        except urllib.error.HTTPError as error:
+            raise LookupFailed(f"OpenAlex returned HTTP {error.code}") from None
+        except (OSError, http.client.HTTPException) as error:
+            raise LookupFailed(f"an OpenAlex request failed ({type(error).__name__})") from None
+        except ValueError, KeyError, TypeError:
+            raise LookupFailed("OpenAlex returned an invalid response") from None
+        if type(count) is not int or count < 0 or not isinstance(results, list):
+            raise LookupFailed("OpenAlex returned an invalid result count or list")
+        if count > len(results):
+            raise LookupFailed("an OpenAlex answer did not fit on one page")
+        if count != len(results):
+            raise LookupFailed("OpenAlex returned an inconsistent result count")
+        for work in results:
+            if not isinstance(work, dict) or "doi" not in work or not isinstance(work["doi"], (str, type(None))):
+                raise LookupFailed("OpenAlex returned an invalid work DOI")
+            if (doi := openalex.normal(work["doi"] or "")) in group:
                 works[doi].append(work)
     return works
 
@@ -174,14 +203,32 @@ def audit(articles: list[Article]) -> dict[str, Any]:
             verdicts["ambiguous_work" if candidates else "no_exact_work"] += 1
             continue
         work = candidates[0]
-        if work["is_authors_truncated"]:
+        truncated = work.get("is_authors_truncated")
+        if not isinstance(truncated, bool):
+            raise LookupFailed("OpenAlex did not say whether a byline was truncated")
+        if truncated:
             verdicts["truncated_byline"] += 1
             continue
-        remote = [Author(x.get("raw_author_name") or "", x.get("raw_orcid")) for x in work["authorships"] or []]
+        authorships = work.get("authorships")
+        if not isinstance(authorships, list) or any(
+            not isinstance(a, dict)
+            or not isinstance(a.get("raw_author_name"), (str, type(None)))
+            or not isinstance(a.get("raw_orcid"), (str, type(None)))
+            for a in authorships
+        ):
+            raise LookupFailed("OpenAlex returned invalid authorships")
+        remote = [Author(a.get("raw_author_name") or "", a.get("raw_orcid")) for a in authorships]
         verdict, order = align(a.authors, remote)
         verdicts[verdict] += 1
         if verdict == "different_count":
             continue
+        for authorship in authorships:
+            roles = authorship.get("contributor_roles")
+            if roles is not None and (
+                not isinstance(roles, list)
+                or any(not isinstance(r, dict) or not isinstance(r.get("id"), str) or not r["id"] for r in roles)
+            ):
+                raise LookupFailed("OpenAlex returned invalid contributor roles")
         _, live = openalex._work(work)
         if {(p, role) for p, role in live if role in ROLE_PATTERNS} != a.cached:
             role_drift += 1
