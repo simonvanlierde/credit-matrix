@@ -383,6 +383,8 @@ count and the cache SHA-256. A label run checks the author count against its lab
 `--all` refreshes the set of rows eligible for export from one cache. The comparison table keeps
 rows from earlier label runs for `score`.
 
+### Audit author order
+
 Audit that position match on a sample without updating the database or role cache:
 
 ```sh

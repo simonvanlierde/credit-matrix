@@ -67,6 +67,9 @@ than back](docs/deploy.md#roll-back).
   an `openalex_agrees` flag in `articles.parquet`. The new file can be empty, and the flag is
   null for articles without usable OpenAlex roles. `census release` packages the export with
   column metadata, input hashes and file checksums.
+- `census byline-audit` samples the cached comparison to check whether OpenAlex and the census
+  put the same authors in the same positions. It reports aggregate results without changing the
+  role cache or reconstructing historical bylines. See [Audit author order](census/README.md#audit-author-order).
 - The site is cross-origin isolated (`Cross-Origin-Embedder-Policy: credentialless`), so the
   statement reader runs up to four threads. Safari ignores `credentialless` and reads with one.
 - The CLI reference says [which statements OpenAlex reads](docs/cli.md#which-statements-openalex-reads):
