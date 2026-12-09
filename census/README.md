@@ -383,6 +383,39 @@ count and the cache SHA-256. A label run checks the author count against its lab
 `--all` refreshes the set of rows eligible for export from one cache. The comparison table keeps
 rows from earlier label runs for `score`.
 
+Audit that position match on a sample without updating the database or role cache:
+
+```sh
+uv run census byline-audit --sample 2000 > byline-audit.json
+```
+
+The sample is reproducible for a given snapshot. It draws from articles with at least two
+authors, roles from both readers, and equal author counts in the pinned cache. The request sends
+the sampled DOI values, which come from public articles in the default snapshot. It sends no
+author names, ORCIDs or API key. The report contains aggregate counts, not author names or DOIs.
+The audit requires an exact primary DOI match. If OpenAlex answers with a work whose primary
+DOI is different, it does not count as a match. The audit compares the
+[raw names and ORCIDs on the work](https://help.openalex.org/data/authorships/), not the names or
+identifiers on OpenAlex's resolved author profiles. It matches unique ORCIDs with valid check
+digits first, then unique normalized full names when there are no conflicting ORCIDs. A spelling
+difference alone does not establish a different author. Ambiguous identities, missing works,
+changed author counts, and conflicting ORCIDs have separate outcomes. OpenAlex returns only
+the first 100 authorships for longer bylines in list results. The audit counts these works as
+`truncated_byline` and excludes them from the role comparison.
+
+The role comparison includes only fully matched bylines whose live position and role pairs are
+identical to the cached pairs. It shows how many OpenAlex pairs move, how often the resulting set
+changes, and how many pairs and articles agree with the census before and after the remap. A role
+set can stay the same if two authors with the same roles trade places. The cache did not retain
+identities, so even unchanged pairs are not proof that the frozen byline matched the live one.
+The audit neither corrects the published comparison nor estimates the error in historical bylines.
+
+The default sample takes up to 40 batches, with a one-second pause between batches. Network
+time and retries can add to this. If a lookup fails, the command exits 2 without a partial report.
+Try a smaller sample, or
+if OpenAlex returns HTTP 429, wait for the [shared keyless budget](https://help.openalex.org/api/authentication/)
+to reset before rerunning. The command starts the lookup from the beginning.
+
 Given definition-B gold files (JSON Lines of `pmcid` and `label`), `score` prints pair precision,
 recall and F1 for OpenAlex, the rule parser (`assignments`) and the published census (`census_roles`).
 It scores all articles and the subset where OpenAlex has roles, each set and
