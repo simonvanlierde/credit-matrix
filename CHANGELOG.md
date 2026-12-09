@@ -6,10 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-**Upgrade note:** Package readers and `normalizeRoster` now return `Contributor[]`, not
-`Author[]`. Use `isPerson` before reading person-only fields such as `surname`. If you build a
-typed `Person` object by hand, add `kind: "person"` or use `createAuthor`. `Author` and
-`AuthorSchema` remain deprecated aliases for `Person` and `PersonSchema`.
+**Upgrade note:** `normalizeRoster`, `fromCsv`, `fromJats4rXml` and `fromCrossrefContributors`
+now return `Contributor[]`, not `Author[]`. The `authors` field from `fromJson`, `importAny`
+and `decodeShareHash` changes the same way.
+Use `isPerson` before reading person-only fields such as `surname`. `fromTenzing` and
+`parseAuthorText` still return only people (`Person[]`). If you build a typed `Person` object
+by hand, add `kind: "person"` or use `createAuthor`. `Author` and `AuthorSchema` remain
+deprecated aliases for `Person` and `PersonSchema`.
 See [the contributor types](src/core/README.md#domain-model).
 
 New JSON exports use version 2 and new share links use version 3. Upgrade older consumers before
@@ -45,13 +48,13 @@ than back](docs/deploy.md#roll-back).
 - The census's statement-reading model is on Hugging Face as
   [`simonvanlierde/credit-statement-reader`](https://huggingface.co/simonvanlierde/credit-statement-reader),
   under the MIT licence, with 8-bit-weight and fp32 ONNX copies. It reads statements written in
-  CRediT terms and in the authors' own words, every author of a statement in one pass. On 200
-  held-out statements, it scores F1 0.96 in prose and 0.97 in CRediT wording against labels from
-  language models. See the [model card](census/MODEL_CARD.md). The census reads free-text
+  CRediT terms and in the authors' own words. It reads contributors together and splits long
+  bylines into batches. On 200 held-out statements, it scores F1 0.96 in prose and 0.97 in
+  CRediT wording against labels from language models. See the [model card](census/MODEL_CARD.md). The census reads free-text
   statements with it too, and `census model publish` uploads it.
 - A pasted statement can be checked with that model in the app: "Read with the model" in the review
-  downloads it once (75 MB, from Hugging Face) and reads all contributors in one pass in the
-  browser, so the statement never leaves it. The rule parser's roles stay, and a role the model
+  downloads it once (75 MB, from Hugging Face) and reads the statement in the browser, so the
+  statement never leaves it. The rule parser's roles stay, and a role the model
   did not find is marked; roles only the model found are offered, and added only when picked. A
   statement in prose, where the rules find nothing, opens the review with the model on offer
   instead of an error. Choose the person before assigning a role to shared initials. The review
@@ -60,6 +63,10 @@ than back](docs/deploy.md#roll-back).
   in the same browser. Changes appear in the app and can be undone.
 - A new census build can [trim bulk files as they download](census/README.md#every-open-access-article).
   It keeps the trimmed copy only after checking that it gives the same rows as the original.
+- [Census exports](census/README.md#tables) now include `openalex_assignments.parquet` and
+  an `openalex_agrees` flag in `articles.parquet`. The new file can be empty, and the flag is
+  null for articles without usable OpenAlex roles. `census release` packages the export with
+  column metadata, input hashes and file checksums.
 - The site is cross-origin isolated (`Cross-Origin-Embedder-Policy: credentialless`), so the
   statement reader runs up to four threads. Safari ignores `credentialless` and reads with one.
 - The CLI reference says [which statements OpenAlex reads](docs/cli.md#which-statements-openalex-reads):
@@ -92,7 +99,8 @@ than back](docs/deploy.md#roll-back).
   through the entire grid. The welcome dialog scrolls when it is taller than the screen.
 - The census can count roles from free-text statements such as "A.B. designed the study".
   Those roles count separately from explicit CRediT use. The census dataset's `articles.parquet`
-  gains a `reader` column with `tags`, `rules`, `encoder` or `text` for the method used. See
+  gains a `reader` column with `tags`, `rules`, `encoder` or `text` for the method used, or
+  null when no reader was used. See
   [Who reads the roles](census/README.md#who-reads-the-roles).
 - The Published practice tab's field shares now count the roles the encoder reads too. Every field
   has more articles (Medicine 18% more). Mathematics and Veterinary now pass the 1,000-article
@@ -110,8 +118,9 @@ than back](docs/deploy.md#roll-back).
 - The Japanese and Simplified Chinese translations now distinguish co-author review links from
   full-draft links more clearly and explain what data leaves the browser.
 - The census can recover contribution statements from paragraphs that open with their own heading
-  and from some prose sections without a dedicated contribution heading. A new build is needed to
-  apply these changes to earlier snapshots.
+  and from some prose sections without a dedicated contribution heading. To apply the new
+  readers to older articles, [rebuild from the original full XML](census/README.md#every-open-access-article).
+  An older trimmed cache can be missing the text they now read. Published snapshots stay unchanged.
 - `IV` reads as a generational suffix, so "Josiah Carberry IV" and "Carberry, Josiah, IV" keep `Carberry` as the surname. `name-parts.json` and the shared name cases in `conformance/names/people.json` list it.
 - The name parser reads "Ana de Sousa Santos" with the compound surname "de Sousa Santos", as publishers mark up such names. It does so only when the particle is written in lower case or the whole name is in capitals, so "Li Da Wei Zhang" keeps the surname "Zhang", and it keeps devotional given names whole ("Maria de Fátima Silva", "Juan de Dios Romero"). It reads "Junior" and "Júnior" as a suffix, so "José da Silva Júnior" has the surname "da Silva", not "Júnior", but "Santos, Junior, Silva, Ana" still reads as two inverted names. It splits run-together initials ("Curie, M.S." and "J.R.R. Tolkien" give the initials MSC and JRT) and keeps a credential at the end of a name whole ("M.D."). `people.json` now uses format version 4. Its `name_parts` gains `junior` and `given_name_ends`, which the package exports as `NAME_GIVEN_ENDS`, and the Typst package splits names the same way. `display_splits` gains "Fernando de Castro Rodríguez", three "Family, Given" names, one with a suffix after a second comma, and rows for the capital-particle, all-caps, devotional and Júnior cases. A share link that left out a contributor's name parts, because they matched the old parse, now opens with the new one: an old link for "J.R.R. Tolkien" opens with the first name "J". Names saved in a draft keep their parts.
 - A CodeMeta person with a full `name` and only a `givenName` or only a `familyName` gets the other part from the name when the supplied part matches whole words at its start or end: "Ada Lovelace" with the given name "Ada" now has the surname "Lovelace", not an empty one. A family name may also lead ("Hua Luogeng"). A part that matches no whole words, such as "吳" in "吳健雄", leaves the name unsplit. `people.json` now uses format version 5, whose `codemeta_partial` cases hold this rule for CRediT Matrix, citesync and codemeta-drift.
