@@ -132,6 +132,10 @@ function reviewStatement(
   accepted: ReadonlySet<string> = new Set(),
 ): StatementReview {
   const { assignments, unmatched } = parseStatement(text, authors.map(statementAuthor));
+  const names = new Map<string, number>();
+  for (const { name } of authors) names.set(name, (names.get(name) ?? 0) + 1);
+  // Match duplicate names to their unique chips in the contributor list.
+  const label = ({ name, initials }: Contributor) => (names.get(name) === 1 ? name : `${name} (${initials})`);
   const selected = new Map(
     unmatched.map(({ token, candidates }) => [token, candidates.find((i) => authors[i]?.id === picks[token])]),
   );
@@ -162,7 +166,7 @@ function reviewStatement(
     return {
       ...u,
       modelChoice,
-      candidates: u.candidates.flatMap((i) => (authors[i] ? [{ id: authors[i].id, name: authors[i].name }] : [])),
+      candidates: u.candidates.flatMap((i) => (authors[i] ? [{ id: authors[i].id, name: label(authors[i]) }] : [])),
     };
   });
   return summarize(
@@ -173,6 +177,7 @@ function reviewStatement(
     matches,
     accepted,
     rulesRead,
+    label,
   );
 }
 
@@ -193,6 +198,7 @@ function summarize(
   unmatched: StatementReview["unmatched"],
   accepted: ReadonlySet<string>,
   rulesFound: boolean,
+  label: (author: Contributor) => string,
 ): StatementReview {
   const rows = authors.map((author, i) => {
     const set = new Set(author.contributions.filter((c) => c.score > 0).map((c) => c.role));
@@ -206,7 +212,7 @@ function summarize(
     for (const { role } of suggested.filter((s) => s.accepted)) notes.set(role, undefined);
     return {
       id: author.id,
-      name: author.name,
+      name: label(author),
       roles: byCreditOrder(notes.keys()).map((role) => {
         const note = notes.get(role);
         return { role, set: set.has(role), ...(note ? { note } : {}) };

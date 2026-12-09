@@ -63,15 +63,19 @@ export function GroupFields({ group, rowLocked }: { group: Group; rowLocked: boo
 
   function commitMembers() {
     if (membersText === storedMembers) return;
-    // A name that stays keeps its link to a person row, once.
-    const links = new Map(group.members.flatMap((m) => (m.personId ? [[m.name, m.personId] as const] : [])));
+    // Same-name occurrences keep their links in list order, including unlinked ones.
+    const links = new Map<string, (string | undefined)[]>();
+    for (const { name, personId } of [...group.members].reverse()) {
+      const occurrences = links.get(name) ?? [];
+      occurrences.push(personId);
+      links.set(name, occurrences);
+    }
     const members = membersText
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
       .map((name) => {
-        const personId = links.get(name);
-        links.delete(name);
+        const personId = links.get(name)?.pop();
         return personId ? { name, personId } : { name };
       });
     saveMembers({ members });

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isGroup } from "@/core";
 import { MAX_GROUP_MEMBERS } from "@/core/author";
@@ -85,6 +85,34 @@ describe("a group row", () => {
     expect(group().members).toEqual([{ name: "Ada Lovelace" }, { name: "Grace Hopper", personId: person?.id }]);
     expect(group().contactId).toBe(person?.id);
   });
+
+  it.each([false, true])(
+    "keeps same-name member links and contact when editing, leading unlinked member: %s",
+    async (unlinked) => {
+      const state = useContributionStore.getState();
+      await act(() => {
+        const [first, second] = state.addAuthors([{ name: "Grace Hopper" }, { name: "Grace Hopper" }]);
+        if (!first || !second) throw new Error("failed to add the two person rows");
+        state.updateGroup(group().id, {
+          members: [
+            ...(unlinked ? [{ name: "Grace Hopper" }] : []),
+            { name: "Grace Hopper", personId: first },
+            { name: "Grace Hopper", personId: second },
+          ],
+          contactId: first,
+        });
+      });
+      const { members: original, contactId } = group();
+      expect(contactId).toBeTruthy();
+
+      const members = screen.getByLabelText("Members (one name per line)");
+      const added = { name: "Ada Lovelace" };
+      fireEvent.change(members, { target: { value: [...original, added].map((m) => m.name).join("\n") } });
+      await act(async () => fireEvent.blur(members));
+      expect(group().members).toEqual([...original, added]);
+      expect(group().contactId).toBe(contactId);
+    },
+  );
 
   it("refuses more members than a group holds, and says so", () => {
     const members = screen.getByLabelText("Members (one name per line)");

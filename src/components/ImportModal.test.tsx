@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { type Contributor, createAuthor, MAX_STATEMENT_LENGTH, toJson } from "@/core";
+import { type Contributor, createAuthor, MAX_STATEMENT_LENGTH, normalizeRoster, toJson } from "@/core";
 import { MAX_AUTHORS } from "@/core/author";
 import { type DoiLookupResult, lookupDoiWork } from "@/core/lookup";
 import { fetchOrcidKeys, type OrcidKey } from "@/core/orcid-proof";
@@ -449,6 +449,23 @@ describe("a pasted CRediT statement", () => {
     expect(screen.getByRole("combobox", { name: "YL" }).textContent).toBe(english.statementLeaveOut);
     expect(noRolesLine()).toContain("Yibo Lu (could be YL)");
   });
+
+  it.each(["AL", "Ada Lovelace"])(
+    "distinguishes contributors with the same name when %s is ambiguous",
+    async (token) => {
+      const authors = normalizeRoster([createAuthor("Ada Lovelace"), createAuthor("Ada Lovelace")]);
+      const { onApplyStatement } = renderModal(2, undefined, { authors });
+      paste(`${token}: conceptualization, software.`);
+      await review();
+      await pick(token, "Ada Lovelace (ALo)");
+
+      expect(listOf("Ada Lovelace (ALo)")).toBe("Conceptualization, Software");
+      expect(noRolesLine()).toContain("Ada Lovelace (AL)");
+      fireEvent.click(screen.getByRole("button", { name: english.statementApply }));
+      const [next] = onApplyStatement.mock.calls[0] ?? [];
+      expect(next.map((a: Contributor) => a.contributions.find((c) => c.role === "Software")?.score)).toEqual([0, 100]);
+    },
+  );
 
   it("adds roles at Equal in a Levels draft, and names the level", async () => {
     const { onApplyStatement } = renderModal(4, undefined, { authors: roster(), graded: true });
