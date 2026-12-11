@@ -164,11 +164,14 @@ const docsAssets = Object.fromEntries(
   ),
 );
 const precachedPages = paths.filter((path) => !/^\/docs(?:\/|$)/.test(path));
-const assets = (await readdir(join(OUT, "assets"), { recursive: true }))
+const assetFiles = await readdir(join(OUT, "assets"), { recursive: true });
+const readerAsset = (file) => /^(?:statement-reader\.worker-[\w-]+\.js|ort-wasm-[\w-]+\.wasm)$/.test(file);
+const readerAssets = assetFiles.filter(readerAsset).map((file) => `/assets/${file}`);
+const assets = assetFiles
   .filter((file) => /\.(?:js|css)$|^NotoSans-Regular-[\w-]+\.ttf$|^harfbuzz-subset-[\w-]+\.wasm$/.test(file))
   .filter((file) => !docsChunks.has(file))
   // The statement reader and WebMCP tools load on demand; the service worker caches them then, like any same-origin file.
-  .filter((file) => !file.startsWith("statement-reader.worker-") && !file.startsWith("webmcp-"))
+  .filter((file) => !readerAsset(file) && !file.startsWith("webmcp-"))
   // Web-font decoding is needed only for a selected WOFF2 file.
   .filter((file) => !file.startsWith("decompress-"))
   .map((file) => `/assets/${file}`)
@@ -182,6 +185,7 @@ if (
 if (!sw.includes("const ASSETS = [];")) throw new Error("postbuild: missing service worker asset placeholder");
 if (!sw.includes("const SEARCH_ASSETS = [];")) throw new Error("postbuild: missing search asset placeholder");
 if (!sw.includes("const DOCS_ASSETS = {};")) throw new Error("postbuild: missing docs asset placeholder");
+if (!sw.includes("const READER_ASSETS = [];")) throw new Error("postbuild: missing reader asset placeholder");
 if (!sw.includes("const PAGES = [];")) throw new Error("postbuild: missing service worker page placeholder");
 if (!sw.includes("const PRECACHED_PAGES = [];"))
   throw new Error("postbuild: missing service worker precached page placeholder");
@@ -191,6 +195,7 @@ await writeFile(
     .replace(placeholder, `"credit-matrix-${buildId}"`)
     .replace("const SEARCH_ASSETS = [];", `const SEARCH_ASSETS = ${JSON.stringify(searchAssets)};`)
     .replace("const DOCS_ASSETS = {};", `const DOCS_ASSETS = ${JSON.stringify(docsAssets)};`)
+    .replace("const READER_ASSETS = [];", `const READER_ASSETS = ${JSON.stringify(readerAssets)};`)
     .replace("const ASSETS = [];", `const ASSETS = ${JSON.stringify(assets)};`)
     .replace("const PAGES = [];", `const PAGES = ${JSON.stringify(paths)};`)
     .replace("const PRECACHED_PAGES = [];", `const PRECACHED_PAGES = ${JSON.stringify(precachedPages)};`),

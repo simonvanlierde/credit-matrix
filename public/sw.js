@@ -22,8 +22,8 @@
  *
  * The cache is named per build (scripts/postbuild.mjs stamps BUILD_ID), so
  * activating a new version drops the previous build's chunks instead of
- * letting them pile up. It first fetches the docs pages, and search, that
- * the old caches held, so a visited docs page stays offline.
+ * letting them pile up. It first refreshes the optional assets an older
+ * build cached, so they can still work offline.
  *
  */
 
@@ -33,6 +33,7 @@ const ASSETS = [];
 // Search is warmed on the first docs visit, never during app installation.
 const SEARCH_ASSETS = [];
 const DOCS_ASSETS = {};
+const READER_ASSETS = [];
 let searchCaching;
 
 self.addEventListener("message", (event) => {
@@ -134,33 +135,32 @@ async function cachedPage(request) {
 async function dropOldCaches() {
   // Only this app's caches: the statement reader's model (statement-reader) outlives builds.
   const old = (await caches.keys()).filter((key) => key !== CACHE && key.startsWith("credit-matrix-"));
-  await carryVisitedDocs(old).catch(() => {
-    // Reading an old cache failed: those docs lose their offline copy, the update still activates.
+  await carryOptionalAssets(old).catch(() => {
+    // Reading an old cache failed. The update still activates.
   });
   // transformers-cache: the model an earlier reader kept through transformers.js, which nothing reads now.
   await Promise.all([...old, "transformers-cache"].map((key) => caches.delete(key)));
   await self.clients.claim();
 }
 
-/**
- * Install skips the docs, so the docs pages and search an older build cached on a visit are fetched
- * again for this build before its cache goes; otherwise a deploy costs them their offline copy.
- */
-async function carryVisitedDocs(keys) {
+/** Refresh on-demand assets cached by a previous build before dropping its caches. */
+async function carryOptionalAssets(keys) {
   const visited = new Set();
   let search = false;
+  let reader = false;
   for (const key of keys) {
     for (const request of await (await caches.open(key)).keys()) {
       const path = new URL(request.url).pathname;
       if (/^\/docs(?:\/|$)/.test(path) && PAGES.includes(path)) visited.add(path);
       search ||= path.startsWith("/pagefind/");
+      reader ||= path.startsWith("/assets/ort-wasm-");
     }
   }
-  // Pages and search apart, so a failed search fetch still keeps the pages. A failure here only
-  // costs an offline copy; activation goes on.
+  // A failure only costs that group's offline copy. Each download has the cachePaths deadline.
   await Promise.allSettled([
     cachePaths([...visited].flatMap((path) => [path, ...(DOCS_ASSETS[path] ?? [])])),
     search && cachePaths(SEARCH_ASSETS),
+    reader && cachePaths(READER_ASSETS),
   ]);
 }
 
