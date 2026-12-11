@@ -94,6 +94,32 @@ it("keeps a person listed as both author and contributor once, as an author", as
   ]);
 });
 
+it("keeps distinct organizations and people when importing CodeMeta contributor names", async () => {
+  const { authors } = await importAny(
+    JSON.stringify({
+      "@type": "SoftwareSourceCode",
+      author: [
+        { type: "Person", name: "Ada Example" },
+        { type: "Organization", name: "Methods Group", id: "https://ror.org/05dxps055" },
+        { type: "Organization", name: "Data Working Group" },
+      ],
+      contributor: [
+        { type: "Organization", name: "Ada Example" },
+        { type: "Organization", name: "Methods Group", id: "https://ror.org/05a28rw58" },
+        { type: "Organization", name: "Methods Consortium", id: "https://ror.org/05dxps055" },
+        { type: "Organization", name: "data working group" },
+      ],
+    }),
+  );
+  expect(authors).toMatchObject([
+    { kind: "person", name: "Ada Example", contributorType: "author" },
+    { kind: "group", name: "Methods Group", ror: "05dxps055", contributorType: "author" },
+    { kind: "group", name: "Data Working Group", contributorType: "author" },
+    { kind: "group", name: "Ada Example", contributorType: "non-author" },
+    { kind: "group", name: "Methods Group", ror: "05a28rw58", contributorType: "non-author" },
+  ]);
+});
+
 it("preserves structured family names and name order", async () => {
   const result = await importAny(
     JSON.stringify({
