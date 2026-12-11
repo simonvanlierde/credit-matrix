@@ -108,6 +108,7 @@ def sample(con: duckdb.DuckDBPyConnection, size: int) -> tuple[dict[str, Any], l
     if not digest:
         raise ValueError("the database has no pinned OpenAlex role cache")
     con.execute("SET threads=2")
+    openalex.use_export_rows(con, digest, partial=False)
     readers.use_roles(con)
     chosen = con.execute(
         """
@@ -116,8 +117,7 @@ def sample(con: duckdb.DuckDBPyConnection, size: int) -> tuple[dict[str, Any], l
                    regexp_replace(lower(trim(a.doi)), '^https://doi[.]org/', '') AS doi
             FROM articles a
             SEMI JOIN census_roles c USING (pmcid)
-            SEMI JOIN openalex_assignments o ON o.pmcid = a.pmcid AND o.n_authors = a.n_authors
-                     AND o.cache_sha256 = ?
+            SEMI JOIN oa_rows USING (pmcid)
             WHERE a.n_authors >= 2 AND len(a.authors) = a.n_authors
                   AND a.style NOT IN ('error', 'missing', 'retry')
         )
@@ -125,7 +125,7 @@ def sample(con: duckdb.DuckDBPyConnection, size: int) -> tuple[dict[str, Any], l
         WHERE doi LIKE '10.%' AND NOT regexp_matches(doi, '[,|]')
         ORDER BY sha256(? || pmcid), pmcid LIMIT ?
         """,
-        [digest, SEED, size],
+        [SEED, size],
     ).fetchall()
     ids = [row[0] for row in chosen]
     local: dict[str, Pairs] = defaultdict(set)
@@ -135,9 +135,7 @@ def sample(con: duckdb.DuckDBPyConnection, size: int) -> tuple[dict[str, Any], l
     ).fetchall():
         local[pmcid].add((position, role))
     for pmcid, position, role in con.execute(
-        """SELECT o.pmcid, o.author_position, o.role FROM openalex_assignments o JOIN articles a USING (pmcid)
-           WHERE o.pmcid IN (SELECT unnest(?)) AND o.cache_sha256 = ? AND o.n_authors = a.n_authors""",
-        [ids, digest],
+        "SELECT pmcid, author_position, role FROM oa_rows WHERE pmcid IN (SELECT unnest(?))", [ids]
     ).fetchall():
         cached[pmcid].add((position, role))
     articles = [
