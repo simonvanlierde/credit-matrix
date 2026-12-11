@@ -425,6 +425,23 @@ describe("a pasted CRediT statement", () => {
     expect(roles(next[2])).toEqual([]);
   });
 
+  it("leaves out ambiguous roles when a contributor id is leave-out", async () => {
+    const authors = [
+      createAuthor("Ada Lovelace"),
+      createAuthor("Yibo Lu", { id: "leave-out" }),
+      createAuthor("Yang Lin"),
+    ];
+    const { onApplyStatement } = renderModal(3, undefined, { authors });
+    paste("AL: conceptualization. YL: data curation.");
+    await review();
+    await pick("YL", "Yang Lin");
+    await pick("YL", english.statementLeaveOut);
+    fireEvent.click(screen.getByRole("button", { name: english.statementApply }));
+    const [next, added] = onApplyStatement.mock.calls[0] ?? [];
+    expect(added).toBe(1);
+    expect(next[1].contributions.every((c: { score: number }) => c.score === 0)).toBe(true);
+  });
+
   it("leaves an ambiguous token's roles out when switched back to Leave out", async () => {
     const { onApplyStatement } = renderModal(4, undefined, { authors: roster() });
     paste("AL: conceptualization. YL: data curation.");

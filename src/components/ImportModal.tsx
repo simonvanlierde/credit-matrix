@@ -247,8 +247,8 @@ function withStatementRoles(authors: Contributor[], review: StatementReview, sco
   return [next, added];
 }
 
-/** The picker value for an ambiguous token left out; Radix reserves the empty string. */
-const LEAVE_OUT = "leave-out";
+/** A nonempty picker value outside the contributor ID alphabet. */
+const LEAVE_OUT = ":leave-out";
 
 /** What a resolved import is waiting to write, once any replace is confirmed. */
 interface PendingImport extends ImportWrite {
