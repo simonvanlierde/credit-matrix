@@ -42,6 +42,9 @@ export default {
     "public",
     "coverage",
     "reports",
+    // Local agent folders hold links to skill directories, which the sandbox copy fails on (EISDIR).
+    "/.claude",
+    "/.agents",
   ],
   reporters: ["clear-text", "progress", "json", "html"],
   jsonReporter: { fileName: "reports/mutation/mutation.json" },
