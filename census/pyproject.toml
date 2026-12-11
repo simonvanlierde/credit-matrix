@@ -30,10 +30,7 @@ dev = [
   "types-lxml>=2026.2.16",
 ]
 # census release: sourceledger's record of the bulk files behind an export, and its release folder.
-release = [
-  # TODO: use sourceledger>=0.9 from PyPI after 2026-12-09 19:57 UTC, when the seven-day hold ends.
-  "sourceledger @ https://github.com/simonvanlierde/sourceledger/archive/e287a620ba6d8e2abe2d8fd0d4e96a7b0890052b.tar.gz",
-]
+release = ["sourceledger>=0.9"]
 tracking = [
   "alembic>=1.16",
   "mlflow-skinny>=3.17",

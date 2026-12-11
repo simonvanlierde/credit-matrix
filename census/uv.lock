@@ -383,11 +383,11 @@ dev = [
     { name = "pytest", specifier = ">=9.1" },
     { name = "pytest-codspeed", specifier = ">=5.0.3" },
     { name = "ruff", specifier = ">=0.17" },
-    { name = "sourceledger", url = "https://github.com/simonvanlierde/sourceledger/archive/e287a620ba6d8e2abe2d8fd0d4e96a7b0890052b.tar.gz" },
+    { name = "sourceledger", specifier = ">=0.9" },
     { name = "ty", specifier = ">=0.0.86" },
     { name = "types-lxml", specifier = ">=2026.2.16" },
 ]
-release = [{ name = "sourceledger", url = "https://github.com/simonvanlierde/sourceledger/archive/e287a620ba6d8e2abe2d8fd0d4e96a7b0890052b.tar.gz" }]
+release = [{ name = "sourceledger", specifier = ">=0.9" }]
 tracking = [
     { name = "alembic", specifier = ">=1.16" },
     { name = "mlflow-skinny", specifier = ">=3.17" },
@@ -2103,17 +2103,11 @@ wheels = [
 [[package]]
 name = "sourceledger"
 version = "0.9.0"
-source = { url = "https://github.com/simonvanlierde/sourceledger/archive/e287a620ba6d8e2abe2d8fd0d4e96a7b0890052b.tar.gz" }
-sdist = { hash = "sha256:888ff1b75b5395f82c0534d3630a9a68dbe8ce9960e5b9043d07644a605a9e34" }
-
-[package.metadata]
-requires-dist = [
-    { name = "mlcroissant", marker = "extra == 'release'", specifier = ">=1.1.1" },
-    { name = "openpyxl", marker = "extra == 'xlsx'", specifier = ">=3.1" },
-    { name = "pyarrow", marker = "extra == 'parquet'", specifier = ">=23" },
-    { name = "roc-validator", marker = "extra == 'release'", specifier = ">=0.13.1" },
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b0/e9/1608c3eb0faaf530409b7be7515fdbcb284e18b02f89ab59f4f6fa48072b/sourceledger-0.9.0.tar.gz", hash = "sha256:1e10561bf119a161915bf261b388affd21322097b257ce31e4fcc9e7d5d127e6", size = 74545, upload-time = "2026-12-02T19:56:16.306Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b2/9b/68b4035ef782f31facd49eaa62bc0b0674c5a943349073c3eb9d0f72bb93/sourceledger-0.9.0-py3-none-any.whl", hash = "sha256:27f84573142931e19ca988570a7ca0913f97eeb257ea49e1e9cf4296ec738dcf", size = 79036, upload-time = "2026-12-02T19:56:14.092Z" },
 ]
-provides-extras = ["xlsx", "parquet", "release"]
 
 [[package]]
 name = "sqlalchemy"
