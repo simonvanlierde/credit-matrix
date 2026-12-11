@@ -102,8 +102,27 @@ describe("a group row", () => {
     expect(group().members).toEqual([{ name: "Grace Hopper", personId: second?.id }]);
   });
 
-  it("keeps a member and contact linked when a name is pasted in decomposed form", async () => {
-    const name = "Émilie du Châtelet";
+  it("distinguishes a generated contact label from a literal name", async () => {
+    const state = useContributionStore.getState();
+    let literalId: string | null | undefined;
+    await act(() => {
+      [, literalId] = state.addAuthors([{ name: "Grace Hopper" }, { name: "Grace Hopper (GH)" }]);
+    });
+    expect(literalId).toBeTruthy();
+    const dropdown = screen.getByLabelText<HTMLSelectElement>("Contact person (answers review requests)");
+    const options = [...dropdown.options].filter((option) => option.value);
+    expect(new Set(options.map((option) => option.text)).size).toBe(3);
+    const literal = options.find((option) => option.value === literalId);
+    expect(literal?.text).toContain("Grace Hopper (GH)");
+    fireEvent.change(dropdown, { target: { value: literal?.value } });
+    expect(group().contactId).toBe(literalId);
+  });
+
+  it.each([
+    ["decomposed Unicode", "Émilie du Châtelet", "Émilie du Châtelet".normalize("NFD")],
+    ["a pasted tab", "Grace Hopper", "Grace\tHopper"],
+    ["a semicolon", "Hopper, Grace", "Hopper; Grace"],
+  ])("keeps a member and contact linked when a name contains %s", async (_case, name, pastedName) => {
     let personId: string | null = null;
     await act(() => {
       personId = useContributionStore.getState().addAuthor(name);
@@ -113,7 +132,7 @@ describe("a group row", () => {
       target: { value: personId },
     });
     const members = screen.getByLabelText("Members (one name per line)");
-    fireEvent.change(members, { target: { value: name.normalize("NFD") } });
+    fireEvent.change(members, { target: { value: pastedName } });
     await act(async () => fireEvent.blur(members));
 
     expect(group().members).toEqual([{ name, personId }]);

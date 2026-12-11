@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { type Group, isPerson, isValidRor } from "@/core";
 import { MAX_AUTHOR_NAME_LENGTH, MAX_GROUP_MEMBERS } from "@/core/author";
+import { normalizeGroupMemberName } from "@/core/parse-authors";
 import { announce } from "@/lib/announce";
 import { makeContributorLabel } from "@/lib/contributor-label";
 import { useTranslations } from "@/lib/translations";
@@ -70,14 +71,14 @@ export function GroupFields({ group, rowLocked }: { group: Group; rowLocked: boo
     // Same-name occurrences keep their links in list order, including unlinked ones.
     const links = new Map<string, (string | undefined)[]>();
     for (const { name, personId } of [...group.members].reverse()) {
-      const key = name.normalize("NFC");
+      const key = normalizeGroupMemberName(name);
       const occurrences = links.get(key) ?? [];
       occurrences.push(personId);
       links.set(key, occurrences);
     }
     const members = membersText
       .split(/\r?\n/)
-      .map((line) => line.trim().normalize("NFC"))
+      .map(normalizeGroupMemberName)
       .filter(Boolean)
       .map((name) => {
         const personId = links.get(name)?.pop();

@@ -171,10 +171,12 @@ describe("group model", () => {
 
   it("accepts a group name at the limit and caps aliases and member names at that limit", () => {
     const name = "A".repeat(MAX_AUTHOR_NAME_LENGTH);
-    expect(createGroup(name, { alias: ` ${name}B `, members: [{ name: `${name}C` }] })).toMatchObject({
+    const shorter = name.slice(1);
+    const members = [{ name: `${name}C` }, { name: `${shorter} B` }];
+    expect(createGroup(name, { alias: ` ${name}B `, members })).toMatchObject({
       name,
       alias: name,
-      members: [{ name }],
+      members: [{ name }, { name: shorter }],
     });
     expect(() => createGroup(`${name}B`)).toThrow(`Author name must be ${MAX_AUTHOR_NAME_LENGTH} characters or fewer.`);
     expect(() => createGroup("123")).toThrow("Author name must contain at least one letter.");
