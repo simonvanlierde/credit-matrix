@@ -86,10 +86,11 @@ export function fromJats4rXml(xmlString: string, { parser }: { parser?: XmlParse
     // Editors, reviewers and other non-credited contrib types are not authors.
     const contribType = contrib.getAttribute("contrib-type");
     if (contribType && contribType !== "author" && contribType !== "contributor") return [];
+    const collab = contrib.querySelector("collab-name") ?? contrib.querySelector("collab");
     // Parse role elements. The `vocab-term-identifier` URL is authoritative; then
     // `vocab-term`, then the text content, read whatever their case or dash
-    // ("Writing - original draft").
-    const roleEls = Array.from(contrib.querySelectorAll("role"));
+    // ("Writing - original draft"). A group's nested members do not supply group roles.
+    const roleEls = Array.from(contrib.querySelectorAll(collab ? ":scope > role" : "role"));
     const scoreByRole = new Map<string, number>();
     for (const el of roleEls) {
       const name =
@@ -112,14 +113,15 @@ export function fromJats4rXml(xmlString: string, { parser }: { parser?: XmlParse
     const equalContribution = contrib.getAttribute("equal-contrib") === "yes";
     const corresponding = contrib.getAttribute("corresp") === "yes";
 
-    const collab = contrib.querySelector("collab-name") ?? contrib.querySelector("collab");
     if (collab) {
       // JATS 1.3 has <collab> in the contrib; 1.4 wraps a <collab-name> and the member list in <collab-wrap>.
       const name = squash(textOutsideMembers(collab));
       if (!name) return [];
       const holder = holderOf(contrib);
       const cleaned = holder && cleanedByHolder.get(holder);
-      const ror = normalizeRor(squash(contrib.querySelector('contrib-id[contrib-id-type="ror"]')?.textContent));
+      const ror = normalizeRor(
+        squash(contrib.querySelector(':scope > contrib-id[contrib-id-type="ror"]')?.textContent),
+      );
       try {
         const group = createGroup(name, {
           contributions,

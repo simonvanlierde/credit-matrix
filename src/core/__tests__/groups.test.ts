@@ -398,6 +398,28 @@ describe("JATS", () => {
     expect(fromJats4rXml(xml)).toHaveLength(2);
   });
 
+  it.each([
+    { jatsVersion: "1.3", groupRor: ROR },
+    { jatsVersion: "1.4", groupRor: ROR },
+    { jatsVersion: "1.4", groupRor: undefined },
+  ] as const)("keeps group and member attribution separate in JATS $jatsVersion", ({ jatsVersion, groupRor }) => {
+    const group = createGroup("Methods Group", {
+      ror: groupRor,
+      members: [{ name: "Ada Example" }],
+      contributions: [{ role: "Methodology", score: 100 }],
+    });
+    const xml = toJats4rXml([group], { jatsVersion }).replace(
+      "<string-name>Ada Example</string-name>",
+      '<contrib-id contrib-id-type="ror">https://ror.org/05a28rw58</contrib-id>' +
+        '<string-name>Ada Example</string-name><role vocab="credit" vocab-term="Software">Software</role>',
+    );
+    const [row, ...rest] = fromJats4rXml(xml);
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ kind: "group", name: "Methods Group", members: [{ name: "Ada Example" }] });
+    expect(row && isGroup(row) ? row.ror : undefined).toBe(groupRor);
+    expect(row?.contributions.filter((c) => c.score > 0)).toEqual([{ role: "Methodology", score: 100 }]);
+  });
+
   it.each(["1.3", "1.4"] as const)(
     "writes no member list or member reference for an empty group in JATS %s",
     (jatsVersion) => {
