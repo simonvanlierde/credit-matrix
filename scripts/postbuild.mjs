@@ -26,11 +26,12 @@
 
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { paths } from "../.vite-ssr/entry-server.mjs";
 
 const OUT = "out";
+const WOFF2_LICENSE = "LICENSE-woff2-encoder.txt";
 const INLINE_SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
 // The page's first element after the charset, so it covers every script.
 const HEAD_START = /<head>/;
@@ -66,6 +67,9 @@ if (tooLong !== -1)
 const workerPath = join(OUT, "citesync-worker.js");
 if ((await readFile(workerPath, "utf8")).includes("https://"))
   throw new Error(`postbuild: ${workerPath} names an https:// origin; serve its files from /citesync/`);
+
+// The static site distributes the same decoder as the npm package.
+await copyFile(join("src/core/vendor", WOFF2_LICENSE), join(OUT, "assets", WOFF2_LICENSE));
 
 const swPath = join(OUT, "sw.js");
 const sw = await readFile(swPath, "utf8");
