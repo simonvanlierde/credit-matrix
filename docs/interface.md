@@ -28,7 +28,7 @@ The tools refuse what the page would refuse or confirm first:
 
 - `import_contributors` reads the same formats as the Import dialog, except share links (open those
   in the address bar) and CRediT statements. It checks a file's ORCID sign-ins against ORCID's keys,
-  as the dialog does. Switching to another draft while the file is read cancels the import.
+  as the dialog does. If a different draft is open when the file is ready, the tool cancels the import.
 - `replace` works only on an empty draft. On a draft with contributors the page asks the user to
   confirm a replace, so the tool leaves that to the Import dialog.
 - A draft holds at most 420 contributors (`MAX_AUTHORS`).
