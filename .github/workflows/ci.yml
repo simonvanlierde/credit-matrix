@@ -89,9 +89,9 @@ jobs:
           web=false census=false
           grep -qv '^census/' <<<"$files" && web=true
           grep -qE '^(census/|\.github/workflows/)' <<<"$files" && census=true
-          # Tests that read the other part's files: src/core/__tests__/statement.test.ts reads
-          # the parser parity corpus, census/tests/test_jats.py reads the CRediT slugs.
-          grep -qE '^census/(tests/corpus\.jsonl|src/census/(statement|roles)\.py)$' <<<"$files" && web=true
+          # The app reads the model manifest and the core reads the shared name rules. Its tests
+          # also read the parser parity fixtures. Census tests read the core's CRediT slugs.
+          grep -qxE 'census/(model\.json|tests/(corpus\.jsonl|writing-cases\.json)|src/census/((statement|roles)\.py|name-parts\.json))' <<<"$files" && web=true
           grep -qx 'src/core/credit-roles.ts' <<<"$files" && census=true
           echo "web=$web" >>"$GITHUB_OUTPUT"
           echo "census=$census" >>"$GITHUB_OUTPUT"

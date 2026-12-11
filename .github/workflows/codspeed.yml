@@ -26,6 +26,36 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  changes:
+    name: Benchmark inputs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      census-only: ${{ steps.files.outputs.census-only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: .github/workflows/codspeed.yml
+          sparse-checkout-cone-mode: false
+
+      - id: files
+        shell: bash
+        run: |
+          # Compare the tested merge commit to its base parent. Treat renames as an
+          # addition and deletion so moving a file into census still checks its old path.
+          if ! files=$(git diff --name-only --no-renames HEAD^1 HEAD); then
+            echo '::warning::Could not compare the PR merge commit with its base. Running both benchmarks.'
+            exit 0
+          fi
+          # Keep the shared parser inputs that also run TypeScript checks in CI.
+          if [[ -n "$files" ]] && ! grep -qv '^census/' <<<"$files" &&
+            ! grep -qxE 'census/(tests/corpus\.jsonl|src/census/((statement|roles)\.py|name-parts\.json))' <<<"$files"; then
+            echo 'census-only=true' >>"$GITHUB_OUTPUT"
+          fi
+
   census:
     name: Benchmarks (census)
     runs-on: ubuntu-latest
@@ -60,6 +90,9 @@ jobs:
 
   core:
     name: Benchmarks (TypeScript core)
+    needs: changes
+    # Run on main and dispatch, or if PR path detection could not prove the change census-only.
+    if: ${{ !cancelled() && needs.changes.outputs.census-only != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
