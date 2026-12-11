@@ -233,6 +233,17 @@ describe("importing over a draft", () => {
   }
   const names = () => useContributionStore.getState().authors.map((author) => author.name);
 
+  it("does not keep a pending import after a share link opens a different draft", async () => {
+    await importOver("Grace Hopper");
+    const replace = screen.getByRole("button", { name: english.replaceWorkspace });
+    const link = await buildShareUrl({ authors: [createAuthor("Alan Turing")] });
+    window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: link }));
+    await waitFor(() => expect(names()).toEqual(["Alan Turing"]));
+    expect(screen.queryByRole("button", { name: english.replaceWorkspace })).toBeNull();
+    fireEvent.click(replace);
+    expect(names()).toEqual(["Alan Turing"]);
+  });
+
   it("replaces with an Undo that brings the draft back", async () => {
     await importOver("Grace Hopper");
     fireEvent.click(screen.getByRole("button", { name: english.replaceWorkspace }));
