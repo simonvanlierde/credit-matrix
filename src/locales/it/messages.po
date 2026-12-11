@@ -2053,6 +2053,9 @@ msgstr "Impossibile salvare o caricare il carattere su questo dispositivo. Conse
 msgid "aboutPrivacyFonts"
 msgstr "I caratteri personalizzati delle figure rimangono nello spazio IndexedDB di questo browser finché non li rimuovi o cancelli i dati del sito. Non vengono mai caricati né inclusi nelle bozze condivise o nelle esportazioni JSON. Le figure scaricate incorporano il carattere."
 
+msgid "aboutPrivacyWebMcp"
+msgstr "Nei browser che supportano WebMCP, l’agente del browser può leggere i nomi, gli iD ORCID e i ruoli delle persone nella bozza aperta. La gestione di questi dati dipende dall’agente."
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "Scegli un carattere più piccolo di 32 MiB."
 
