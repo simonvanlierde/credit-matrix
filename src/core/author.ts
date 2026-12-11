@@ -238,7 +238,8 @@ export type Contributor = Person | Group;
 
 /** True for a person row; groups have no ORCID, name parts or corresponding flag. */
 export function isPerson(contributor: Contributor): contributor is Person {
-  return contributor.kind === "person";
+  // JavaScript clients can pass a person row from before groups added a kind.
+  return contributor.kind === "person" || contributor.kind === undefined;
 }
 
 /** The name a chip row or figure label shows: a group's alias when it has one, else the name. */
