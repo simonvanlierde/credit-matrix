@@ -172,8 +172,12 @@ export function buildWebMcpTools(t: Translate): ModelContextTool[] {
         await ensureHydrated();
         signal?.throwIfAborted();
         checkWritable(mode);
+        const { activeDraftId } = useContributionStore.getState();
         const parsed = await readImport(text, signal);
         signal?.throwIfAborted();
+        if (useContributionStore.getState().activeDraftId !== activeDraftId) {
+          throw new Error("The open draft changed during import.");
+        }
         if (parsed.authors.length === 0) throw new Error("No contributors found in the input.");
         if (parsed.authors.length > MAX_AUTHORS) throw new Error(`Too many contributors (limit ${MAX_AUTHORS}).`);
         checkWritable(mode);
