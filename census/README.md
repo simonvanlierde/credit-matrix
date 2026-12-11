@@ -239,7 +239,7 @@ about the same.
   finished.
 - `meta`: the source, schema version, parser hash, the applied encoder run, inventory date, the OpenAlex snapshot date
   and code hash the fields came from, and the oldest fetch date, request count and SHA-256 of the
-  cache read by the latest `census openalex` write.
+  OpenAlex cache. Once `census openalex --all` completes, these refer to its comparison cache.
 
 The database is local working data with author names in it. `census export` writes the public
 dataset to `data/export/<snapshot>/`:
@@ -382,7 +382,9 @@ of reruns; a 429 that says the budget is spent stops the run at once and says wh
 sends only DOIs, with no email. It needs no `--fresh`: like `model apply`, it writes only
 `openalex_assignments` and the `openalex_roles_*` keys in `meta`. New rows keep OpenAlex's author
 count and the cache SHA-256. A label run checks the author count against its label sheet.
-`--all` refreshes the set of rows eligible for export from one cache. The comparison table keeps
+`--all` exits 2 and preserves the previous comparison if any queryable DOI is still missing an
+answer from the cache. Once all are answered, it refreshes the set of rows eligible for export
+from one cache. The comparison table keeps
 rows from earlier label runs for `score`. If a label run changes the comparison, the export and
 byline audit stop until you run `census openalex --all` with the full cache.
 

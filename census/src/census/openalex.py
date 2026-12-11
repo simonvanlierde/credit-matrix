@@ -41,7 +41,7 @@ Cached = dict[str, tuple[int, str, Work | None]]
 
 
 class Stopped(Exception):
-    """OpenAlex throttled the run or a request failed after its retries; the cache keeps what came back."""
+    """The cache has only part of the requested answers; rerun to resume."""
 
 
 def normal(doi: str) -> str:
@@ -268,8 +268,10 @@ def write(
 ) -> Counter[str]:
     """Replace the `openalex_assignments` rows of `articles` (id -> (DOI, author count)) with OpenAlex's
     roles from `cache`. Record the cache hash on each new row and summarize the entire cache in `meta`.
-    A full refresh keeps rows outside its cohort for scoring but clears their eligibility for export.
-    A label run that changes an existing comparison makes it unavailable until a full refresh.
+    A full refresh with unanswered DOIs raises Stopped before changing the comparison. A complete
+    refresh keeps other rows for scoring but clears their eligibility for export. It pins the
+    comparison cache in meta until another full refresh. A label run that changes the existing
+    comparison makes it unavailable until a full refresh.
     Returns the counts of articles per outcome."""
     known, oldest, requests, digest = _read_cache(cache)
     counts: Counter[str] = Counter()
@@ -296,6 +298,8 @@ def write(
                     rows.append([pmcid, position, slug, work[0], digest])
                 else:
                     counts["pairs with a non-CRediT role (left out)"] += 1
+    if full_refresh and (missing := counts["not asked yet"]):
+        raise Stopped(f"OpenAlex answers missing for {missing} of {len(articles)} articles")
     pmcids = list(articles)
     con.begin()
     try:
@@ -310,12 +314,11 @@ def write(
             con.execute("UPDATE openalex_assignments SET cache_sha256 = NULL WHERE cache_sha256 IS NOT NULL")
             con.execute("DELETE FROM meta WHERE key IN (?, ?)", [_LABELS_CHANGED, FULL_REFRESH_KEY])
             # A complete cache can produce zero exportable rows while score-only rows remain.
-            if requests and not counts["not asked yet"]:
-                con.execute("INSERT INTO meta VALUES (?, ?)", [FULL_REFRESH_KEY, digest])
+            con.execute("INSERT INTO meta VALUES (?, ?)", [FULL_REFRESH_KEY, digest])
         store._insert(con, "openalex_assignments", _SCHEMA, rows)
         if prior is not None and prior != _label_comparison_rows(con, pmcids):
             con.execute("INSERT OR REPLACE INTO meta VALUES (?, 'true')", [_LABELS_CHANGED])
-        if requests:
+        if full_refresh or (requests and not store.one(con, "SELECT 1 FROM meta WHERE key = ?", [FULL_REFRESH_KEY])):
             con.execute(
                 "INSERT OR REPLACE INTO meta VALUES"
                 " ('openalex_roles_fetched', ?), ('openalex_roles_requests', ?), ('openalex_roles_sha256', ?)",

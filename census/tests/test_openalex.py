@@ -351,6 +351,24 @@ def test_byline_audit_rejects_mixed_cache_after_a_label_run(tmp_path, capsys, mo
     assert "different OpenAlex caches" in captured.err and captured.out == ""
 
 
+def test_score_only_cache_leaves_the_published_comparison_pinned(tmp_path):
+    full, sample = tmp_path / "full.jsonl", tmp_path / "sample.jsonl"
+    full.write_text(line(["10.1/a"], [["10.1/a", 2, [[1, "software"]]]]))
+    sample.write_text(line(["10.1/sample"], [["10.1/sample", 2, [[1, "resources"]]]]))
+    digest = hashlib.sha256(full.read_bytes()).hexdigest()
+    with make_db(tmp_path / "c.duckdb", [article(1, "10.1/a", 2, [(1, "software")])]) as con:
+        openalex.write(con, {"PMC1": ("10.1/a", 2)}, full, full_refresh=True)
+        openalex.write(con, {"10.1/sample": ("10.1/sample", 2)}, sample)
+        assert con.execute("SELECT role FROM openalex_assignments WHERE pmcid = '10.1/sample'").fetchall() == [
+            ("resources",)
+        ]
+        audit, _ = byline.sample(con, 2)
+        assert (audit["eligible_articles"], audit["openalex_roles_sha256"]) == (1, digest)
+        out = tmp_path / "out"
+        assert export.export(con, out, "test", partial=True)["openalex_assignments"] == 1
+        assert json.loads((out / "meta.json").read_text())["provenance"]["openalex_roles_sha256"] == digest
+
+
 @pytest.mark.parametrize("added", [False, True])
 def test_same_cache_label_run_cannot_change_the_reported_comparison(tmp_path, added):
     cache = tmp_path / "roles.jsonl"
@@ -407,22 +425,23 @@ def test_empty_openalex_comparison_after_full_refresh(tmp_path, complete):
         con.execute("CREATE VIEW article_fields AS SELECT pmcid, 'Example' AS field, 'Example' AS domain FROM articles")
         openalex.write(con, {"10.1/label": ("10.1/label", 2)}, cache)
         cohort: dict[str, tuple[str | None, int]] = {"PMC1": ("10.1/a", 2)}
-        openalex.write(con, cohort, cache, full_refresh=True)
-        assert con.execute("SELECT pmcid, role, cache_sha256 FROM openalex_assignments").fetchall() == [
-            ("10.1/label", "software", None)
-        ]
         if complete:
+            openalex.write(con, cohort, cache, full_refresh=True)
+            assert con.execute("SELECT pmcid, role, cache_sha256 FROM openalex_assignments").fetchall() == [
+                ("10.1/label", "software", None)
+            ]
             assert byline.sample(con, 2)[0]["eligible_articles"] == 0
             assert export.export(con, tmp_path / "out", "empty")["openalex_assignments"] == 0
             con.execute("UPDATE articles SET doi = '10.1/changed' WHERE pmcid = 'PMC1'")
-            openalex.write(con, {"PMC1": ("10.1/changed", 2)}, cache, full_refresh=True)
-            with pytest.raises(ValueError, match="carry no digest"):
-                byline.sample(con, 2)
+            with pytest.raises(openalex.Stopped, match="OpenAlex answers missing"):
+                openalex.write(con, {"PMC1": ("10.1/changed", 2)}, cache, full_refresh=True)
+            assert byline.sample(con, 2)[0]["eligible_articles"] == 0
         else:
-            with pytest.raises(ValueError, match="carry no digest"):
-                byline.sample(con, 2)
-            with pytest.raises(ValueError, match="carry no digest"):
-                export.export(con, tmp_path / "out", "empty")
+            with pytest.raises(openalex.Stopped, match="OpenAlex answers missing"):
+                openalex.write(con, cohort, cache, full_refresh=True)
+            assert con.execute("SELECT pmcid, role, cache_sha256 FROM openalex_assignments").fetchall() == [
+                ("10.1/label", "software", hashlib.sha256(cache.read_bytes()).hexdigest())
+            ]
 
 
 def test_paired_f1_differences_and_their_interval():
@@ -535,6 +554,28 @@ def test_cli_all_asks_only_articles_with_census_roles_and_exits_2_when_throttled
     assert [urllib.parse.parse_qs(urllib.parse.urlsplit(u).query)["filter"] for u in fake.urls] == [["doi:10.1/a"]]
     assert cli.main(["openalex", "--all", str(tmp_path / "set.csv"), "--db", str(db)]) == 1
     assert "give label sheets or --all, not both" in capsys.readouterr().err
+
+
+def test_cli_all_resumes_an_incomplete_page_before_replacing_the_comparison(api, tmp_path, capsys):
+    db, previous, cache = (tmp_path / name for name in ("c.duckdb", "previous.jsonl", "roles.jsonl"))
+    previous.write_text(line(["10.1/a", "10.1/b"], [["10.1/a", 2, [[1, "resources"]]]]))
+    digest = hashlib.sha256(previous.read_bytes()).hexdigest()
+    with make_db(db, [article(i, doi, 2, [(1, "software")]) for i, doi in enumerate(("10.1/a", "10.1/b"), 1)]) as con:
+        openalex.write(con, {"PMC1": ("10.1/a", 2), "PMC2": ("10.1/b", 2)}, previous, full_refresh=True)
+    argv = ["openalex", "--all", "--db", str(db), "--cache", str(cache)]
+    api({"10.1/a": WORKS["10.1/a"]}, hidden=1)
+    assert cli.main(argv) == 2
+    assert "OpenAlex answers missing for 1 of 2 articles" in capsys.readouterr().err
+    assert list(openalex.cached(cache)) == ["10.1/a"]
+    with duckdb.connect(str(db), read_only=True) as con:
+        audit, _ = byline.sample(con, 2)
+        assert (audit["eligible_articles"], audit["openalex_roles_sha256"]) == (1, digest)
+    api(WORKS)
+    assert cli.main(argv) == 0
+    assert set(openalex.cached(cache)) == {"10.1/a", "10.1/b"}
+    with duckdb.connect(str(db), read_only=True) as con:
+        audit, _ = byline.sample(con, 2)
+        assert audit["openalex_roles_sha256"] == hashlib.sha256(cache.read_bytes()).hexdigest()
 
 
 def test_cli_asks_a_doi_id_sheet_by_its_ids_and_counts_authors_from_the_byline(api, tmp_path, capsys):
