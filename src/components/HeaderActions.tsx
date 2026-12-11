@@ -505,7 +505,7 @@ export function HeaderActions() {
 
       <ImportModal
         open={importOpen}
-        existingContributorCount={authorCount}
+        getExistingContributorCount={() => useContributionStore.getState().authors.length}
         onImport={(next, mode) => {
           if (!isCurrentImportDraft()) throw new Error("The open draft changed during import.");
           applyImport(next, mode, t);

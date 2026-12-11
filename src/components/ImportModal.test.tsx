@@ -62,7 +62,7 @@ function renderModal(
     <IntlProvider locale="en" messages={en}>
       <ImportModal
         open
-        existingContributorCount={existingContributorCount}
+        getExistingContributorCount={() => existingContributorCount}
         authors={authors}
         graded={graded}
         onImport={onImport}
@@ -786,7 +786,7 @@ describe("a pasted CRediT statement", () => {
       <IntlProvider locale="en" messages={en}>
         <ImportModal
           open
-          existingContributorCount={2}
+          getExistingContributorCount={() => 2}
           authors={[createAuthor("Charles Darwin"), ada]}
           graded={false}
           onImport={vi.fn()}

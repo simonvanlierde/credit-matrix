@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { StrictMode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthor, toJson } from "@/core";
+import * as citation from "@/lib/citation-import";
 import { buildShareUrl } from "@/lib/share";
 import { english } from "@/lib/test-messages";
 import { IntlProvider } from "@/lib/translations";
@@ -242,6 +243,46 @@ describe("importing over a draft", () => {
     expect(screen.queryByRole("button", { name: english.replaceWorkspace })).toBeNull();
     fireEvent.click(replace);
     expect(names()).toEqual(["Alan Turing"]);
+  });
+
+  it("requires confirmation when the empty draft fills while a citation file is read", async () => {
+    render(
+      <IntlProvider locale="en" messages={en}>
+        <HeaderActions />
+        <StatusBanner />
+      </IntlProvider>,
+    );
+    await act(() => useContributionStore.persist.rehydrate());
+    act(() => useContributionStore.getState().createDraft());
+    const before = useContributionStore.getState().activeDraftId;
+    const conversion = Promise.withResolvers<string>();
+    const started = Promise.withResolvers<void>();
+    const restore = vi.spyOn(citation, "convertCitation").mockImplementationOnce(() => {
+      started.resolve();
+      return conversion.promise;
+    });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: english.import }));
+      fireEvent.change(screen.getByLabelText(english.pasteRawData), {
+        target: {
+          value: "cff-version: 1.2.0\ntitle: Engine\nauthors:\n  - given-names: Grace\n    family-names: Hopper\n",
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: english.importData }));
+      await started.promise;
+      const link = await buildShareUrl({ authors: [createAuthor("Alan Turing")] });
+      window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: link }));
+      await waitFor(() => expect(names()).toEqual(["Alan Turing"]));
+      expect(useContributionStore.getState().activeDraftId).toBe(before);
+      await act(async () =>
+        conversion.resolve(JSON.stringify({ author: [{ givenName: "Grace", familyName: "Hopper" }] })),
+      );
+      expect(names()).toEqual(["Alan Turing"]);
+      fireEvent.click(screen.getByRole("button", { name: english.replaceWorkspace }));
+      expect(names()).toEqual(["Grace Hopper"]);
+    } finally {
+      restore.mockRestore();
+    }
   });
 
   it("replaces with an Undo that brings the draft back", async () => {
