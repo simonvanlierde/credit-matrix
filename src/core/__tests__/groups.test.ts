@@ -420,6 +420,19 @@ describe("JATS", () => {
     expect(row?.contributions.filter((c) => c.score > 0)).toEqual([{ role: "Methodology", score: 100 }]);
   });
 
+  it.each([false, true])("reads roles from a legacy collab (alternatives: %s)", (alternatives) => {
+    const collab =
+      '<collab>Example <role vocab="credit" vocab-term="Software" degree-contribution="supporting">Software</role>Group</collab>';
+    const group = alternatives ? `<collab-alternatives>${collab}</collab-alternatives>` : collab;
+    const xml = `<article><contrib-group><contrib>${group}<role vocab="credit">Methodology</role></contrib></contrib-group></article>`;
+    const [row] = fromJats4rXml(xml);
+    expect(row?.name).toBe("Example Group");
+    expect(row?.contributions.filter((c) => c.score > 0)).toEqual([
+      { role: "Methodology", score: 100 },
+      { role: "Software", score: 33 },
+    ]);
+  });
+
   it.each(["1.3", "1.4"] as const)(
     "writes no member list or member reference for an empty group in JATS %s",
     (jatsVersion) => {

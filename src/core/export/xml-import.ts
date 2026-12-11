@@ -33,7 +33,7 @@ export interface XmlParser {
 
 /**
  * Parse a JATS4R XML string (as produced by `toJats4rXml()` or the original
- * Python app) back into an Author array. `parser` defaults to the global
+ * Python app) back into a contributor array. `parser` defaults to the global
  * `DOMParser`; pass one where there is none, such as linkedom's in Node.
  */
 export function fromJats4rXml(xmlString: string, { parser }: { parser?: XmlParser } = {}): Contributor[] {
@@ -90,7 +90,11 @@ export function fromJats4rXml(xmlString: string, { parser }: { parser?: XmlParse
     // Parse role elements. The `vocab-term-identifier` URL is authoritative; then
     // `vocab-term`, then the text content, read whatever their case or dash
     // ("Writing - original draft"). A group's nested members do not supply group roles.
-    const roleEls = Array.from(contrib.querySelectorAll(collab ? ":scope > role" : "role"));
+    const roleEls = Array.from(
+      contrib.querySelectorAll(
+        collab ? ":scope > role, :scope > collab > role, :scope > collab-alternatives > collab > role" : "role",
+      ),
+    );
     const scoreByRole = new Map<string, number>();
     for (const el of roleEls) {
       const name =
@@ -157,8 +161,8 @@ export function fromJats4rXml(xmlString: string, { parser }: { parser?: XmlParse
   return deduplicateAuthorInitials(authors);
 }
 
-/** Elements whose text is not part of a group's name: its member list and the xref to it. */
-const NOT_THE_NAME = new Set(["contrib-group", "contrib", "xref"]);
+/** Legacy collabs can hold member details and roles among the name's text nodes. */
+const NOT_THE_NAME = new Set(["contrib-group", "contrib", "role", "xref"]);
 
 /** The text of a `<collab>` or `<collab-name>`, inline markup such as `<italic>` included. */
 function textOutsideMembers(node: Omit<XmlNode, "nodeType">): string {
