@@ -396,6 +396,35 @@ def test_same_cache_label_run_cannot_change_the_reported_comparison(tmp_path, ad
             ).fetchall() == [("validation", None)]
 
 
+@pytest.mark.parametrize("complete", [True, False])
+def test_empty_openalex_comparison_after_full_refresh(tmp_path, complete):
+    cache = tmp_path / "roles.jsonl"
+    cache.write_text(
+        line(["10.1/label", "10.1/a"] if complete else ["10.1/label"], [["10.1/label", 2, [[1, "software"]]]])
+    )
+    with make_db(tmp_path / "c.duckdb", [article(1, "10.1/a", 2, [(1, "software")])]) as con:
+        con.execute("INSERT INTO units (unit, finished) VALUES ('fixture.xml.gz', true)")
+        con.execute("CREATE VIEW article_fields AS SELECT pmcid, 'Example' AS field, 'Example' AS domain FROM articles")
+        openalex.write(con, {"10.1/label": ("10.1/label", 2)}, cache)
+        cohort: dict[str, tuple[str | None, int]] = {"PMC1": ("10.1/a", 2)}
+        openalex.write(con, cohort, cache, full_refresh=True)
+        assert con.execute("SELECT pmcid, role, cache_sha256 FROM openalex_assignments").fetchall() == [
+            ("10.1/label", "software", None)
+        ]
+        if complete:
+            assert byline.sample(con, 2)[0]["eligible_articles"] == 0
+            assert export.export(con, tmp_path / "out", "empty")["openalex_assignments"] == 0
+            con.execute("UPDATE articles SET doi = '10.1/changed' WHERE pmcid = 'PMC1'")
+            openalex.write(con, {"PMC1": ("10.1/changed", 2)}, cache, full_refresh=True)
+            with pytest.raises(ValueError, match="carry no digest"):
+                byline.sample(con, 2)
+        else:
+            with pytest.raises(ValueError, match="carry no digest"):
+                byline.sample(con, 2)
+            with pytest.raises(ValueError, match="carry no digest"):
+                export.export(con, tmp_path / "out", "empty")
+
+
 def test_paired_f1_differences_and_their_interval():
     gold = {"a": {(1, "software")}, "b": {(1, "software"), (2, "resources")}}
     systems = {"base": {"a": {(1, "software")}}, "same": {"a": {(1, "software")}}, "all": gold}

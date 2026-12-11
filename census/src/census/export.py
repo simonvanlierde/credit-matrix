@@ -203,6 +203,7 @@ def export(con: duckdb.DuckDBPyConnection, out: Path, name: str, partial: bool =
     join = "LEFT JOIN article_fields f USING (pmcid)" if fielded else ""
     provenance = dict(con.execute("SELECT key, value FROM meta ORDER BY key").fetchall())
     openalex.use_export_rows(con, provenance.get("openalex_roles_sha256"), partial=partial)
+    provenance.pop(openalex.FULL_REFRESH_KEY, None)
     queries = {
         "articles": f"""
             WITH differs AS (

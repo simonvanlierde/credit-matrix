@@ -212,12 +212,13 @@ _EXPORT_ROWS = """
     WHERE a.style NOT IN ('error', 'missing', 'retry') AND o.n_authors = a.n_authors
       AND o.cache_sha256 IS NOT NULL"""
 _LABELS_CHANGED = "openalex_roles_changed_by_labels"
+FULL_REFRESH_KEY = "openalex_roles_full_sha256"
 
 
 def use_export_rows(con: duckdb.DuckDBPyConnection, digest: str | None, *, partial: bool) -> None:
     """Select publishable OpenAlex roles and verify that they come from the cache named in meta.
-    Unless `partial`, refuse a database whose OpenAlex roles all lack that cache's digest: they
-    would ship as an empty file."""
+    Unless `partial`, use the completed refresh record to distinguish an empty comparison
+    with score-only roles from a database whose legacy roles lack the cache digest."""
     has_digest = store.one(
         con, "SELECT 1 FROM duckdb_columns() WHERE table_name = 'openalex_assignments' AND column_name = 'cache_sha256'"
     )
@@ -239,7 +240,12 @@ def use_export_rows(con: duckdb.DuckDBPyConnection, digest: str | None, *, parti
         raise ValueError(
             "a label run changed the OpenAlex comparison; rerun `census openalex --all` with the full cache"
         )
-    if not partial and store.one(con, unstamped) and not store.one(con, "SELECT 1 FROM oa_rows LIMIT 1"):
+    if (
+        not partial
+        and store.one(con, unstamped)
+        and not store.one(con, "SELECT 1 FROM oa_rows LIMIT 1")
+        and not store.one(con, "SELECT 1 FROM meta WHERE key = ? AND value = ?", [FULL_REFRESH_KEY, digest])
+    ):
         raise ValueError(
             "the database's OpenAlex roles carry no digest of its cache;"
             " rerun `census openalex --all` with the full cache"
@@ -302,7 +308,10 @@ def write(
         con.execute("DELETE FROM openalex_assignments WHERE pmcid IN (SELECT unnest(?))", [pmcids])
         if full_refresh:
             con.execute("UPDATE openalex_assignments SET cache_sha256 = NULL WHERE cache_sha256 IS NOT NULL")
-            con.execute("DELETE FROM meta WHERE key = ?", [_LABELS_CHANGED])
+            con.execute("DELETE FROM meta WHERE key IN (?, ?)", [_LABELS_CHANGED, FULL_REFRESH_KEY])
+            # A complete cache can produce zero exportable rows while score-only rows remain.
+            if requests and not counts["not asked yet"]:
+                con.execute("INSERT INTO meta VALUES (?, ?)", [FULL_REFRESH_KEY, digest])
         store._insert(con, "openalex_assignments", _SCHEMA, rows)
         if prior is not None and prior != _label_comparison_rows(con, pmcids):
             con.execute("INSERT OR REPLACE INTO meta VALUES (?, 'true')", [_LABELS_CHANGED])
