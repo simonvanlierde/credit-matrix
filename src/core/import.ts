@@ -1,13 +1,13 @@
 import type { Ask } from "./ask";
 import type { Contributor } from "./author";
 import {
+  isGroup,
   isValidOrcid,
   isValidRor,
   MAX_AUTHORS,
   MAX_IMPORT_BYTES,
   normalizeOrcid,
   normalizeRor,
-  orcidOf,
 } from "./author";
 import { fromCrossrefContributors, isCrossrefContributors } from "./export/crossref";
 import { fromCsv, headerCells } from "./export/csv";
@@ -186,8 +186,11 @@ function fromCodemeta(text: string): Contributor[] {
     throw new Error(`Use a file smaller than ${MAX_IMPORT_BYTES / 1_000_000} MB.`);
   const data = JSON.parse(text);
   const authors = readPeople(data?.author, "author");
-  // Zenodo and CodeMeta often list a person as both author and contributor: keep the author row.
-  const key = (person: Contributor) => orcidOf(person) ?? person.name.toLowerCase();
+  // Zenodo and CodeMeta can list the same contributor in both fields. Keep the author row.
+  const key = (row: Contributor) => {
+    if (isGroup(row) && row.ror) return `ror:${row.ror}`;
+    return `${row.kind}:${row.orcid ?? row.name.toLowerCase()}`;
+  };
   const listed = new Set(authors.map(key));
   const others = readPeople(data?.contributor, "non-author", (person) => !listed.has(key(person)));
   return deduplicateAuthorInitials([...authors, ...others]);

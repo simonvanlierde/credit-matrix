@@ -22,6 +22,7 @@ for (const width of [320, 375, 768, 1440]) {
     const trigger = page.getByRole("button", { name: "Heatmap", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Heatmap", exact: true });
+    await expect(dialog.getByRole("img")).toBeVisible({ timeout: 15_000 });
     await dialog.getByRole("button", { name: "Figure settings", exact: true }).click();
     await expect(dialog.getByLabel("Custom")).toBeVisible();
     const download = dialog.getByRole("button", { name: "Download PNG", exact: true });

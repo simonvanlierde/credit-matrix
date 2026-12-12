@@ -33,7 +33,7 @@ function claimMode(shared: ShareData): InputMode {
  */
 export function HeaderActions() {
   const t = useTranslations();
-  const [importOpen, setImportOpen] = useState(false);
+  const [importDraftId, setImportDraftId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareStatus, copyShareUrl] = useCopyStatus({
     copied: t("annLinkCopied"),
@@ -41,6 +41,9 @@ export function HeaderActions() {
   // Only the count is needed at render time; the array itself is read inside
   // the handlers via getState(), so score edits don't re-render the nav bar.
   const authorCount = useContributionStore((s) => s.authors.length);
+  const claim = useContributionStore((s) => s.claim);
+  const activeDraftId = useContributionStore((s) => s.activeDraftId);
+  const importOpen = activeDraftId === importDraftId && claim === null;
   // The open dialog matches a pasted statement against the roster; closed, it needs none.
   const importAuthors = useContributionStore((s) => (importOpen ? s.authors : NO_AUTHORS));
   const graded = useContributionStore((s) => s.inputMode === "levels");
@@ -48,7 +51,6 @@ export function HeaderActions() {
   const setTitle = useContributionStore((s) => s.setTitle);
   const setClaim = useContributionStore((s) => s.setClaim);
   const setInputMode = useContributionStore((s) => s.setInputMode);
-  const claim = useContributionStore((s) => s.claim);
   const createDraft = useContributionStore((s) => s.createDraft);
   const switchDraft = useContributionStore((s) => s.switchDraft);
   const deleteDraft = useContributionStore((s) => s.deleteDraft);
@@ -367,11 +369,18 @@ export function HeaderActions() {
     return occupied ? "occupied" : "fresh";
   }
 
+  // Check again when a pending import finishes. A share link can open another draft while the dialog is up.
+  function isCurrentImportDraft() {
+    const state = useContributionStore.getState();
+    return state.activeDraftId === importDraftId && state.claim === null;
+  }
+
   /**
    * Add a pasted statement's roles in one write. Undo restores the roster only while it is still
    * the one this wrote: after an edit or a draft switch it would throw away newer work.
    */
   function handleApplyStatement(next: Contributor[], added: number, level?: string) {
+    if (!isCurrentImportDraft()) throw new Error("The open draft changed during import.");
     const before = useContributionStore.getState().authors;
     loadAuthors(next);
     const applied = useContributionStore.getState().authors;
@@ -400,7 +409,7 @@ export function HeaderActions() {
     const shared = hashAt === -1 ? null : await decodeShareHash(url.slice(hashAt));
     if (!shared || shared.authors.length === 0) return "errShareLinkBroken";
     const orcid = await verifyIncoming(shared);
-    return current() ? openFromLink(shared, orcid) : null;
+    return current() && isCurrentImportDraft() ? openFromLink(shared, orcid) : null;
   }
 
   /** Asking happens per person in the Team tab, which holds each co-author's own link. */
@@ -481,7 +490,7 @@ export function HeaderActions() {
         </Popover>
         <button
           type="button"
-          onClick={() => setImportOpen(true)}
+          onClick={() => setImportDraftId(useContributionStore.getState().activeDraftId)}
           disabled={claim !== null}
           aria-label={t("import")}
           title={claim !== null ? t("claimLockedHint") : t("import")}
@@ -496,13 +505,16 @@ export function HeaderActions() {
 
       <ImportModal
         open={importOpen}
-        existingContributorCount={authorCount}
-        onImport={(next, mode) => applyImport(next, mode, t)}
+        getExistingContributorCount={() => useContributionStore.getState().authors.length}
+        onImport={(next, mode) => {
+          if (!isCurrentImportDraft()) throw new Error("The open draft changed during import.");
+          applyImport(next, mode, t);
+        }}
         onLink={handleLink}
         authors={importAuthors}
         graded={graded}
         onApplyStatement={handleApplyStatement}
-        onClose={() => setImportOpen(false)}
+        onClose={() => setImportDraftId(null)}
       />
     </>
   );

@@ -1359,7 +1359,7 @@ interface XmlParser {
 }
 /**
  * Parse a JATS4R XML string (as produced by `toJats4rXml()` or the original
- * Python app) back into an Author array. `parser` defaults to the global
+ * Python app) back into a contributor array. `parser` defaults to the global
  * `DOMParser`; pass one where there is none, such as linkedom's in Node.
  */
 export declare function fromJats4rXml(xmlString: string, { parser }?: {

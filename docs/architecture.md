@@ -109,6 +109,8 @@ that each repeat the statement), with its own BPE tokenizer (`src/lib/tokenizer.
 come from the Hub commit `census/model.json` pins. Each of the four (the tokenizer, the model
 config, `best.json` and the 8-bit model) must match the size and SHA-256 it records. They load when someone asks for them, never at install, and the worker caches
 them in its own Cache Storage entry (`statement-reader`), which the service worker leaves alone.
+If the previous build cached the reader's WebAssembly, the service worker tries to cache the new
+build's reader script and WebAssembly during the update. A new model revision needs a new download.
 `Cross-Origin-Embedder-Policy: credentialless` makes the site cross-origin isolated, so the
 reader runs up to four threads; Safari ignores `credentialless` and gets one. The rules' roles stay
 in the review: the model marks the ones it did not find and offers the ones they missed, and only
