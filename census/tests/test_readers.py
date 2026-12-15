@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -269,6 +271,33 @@ def test_apply_refuses_shards_from_different_inference_settings(tmp_path, monkey
 
         with pytest.raises(ValueError, match="different prediction inputs"):
             readers.apply_encoder(con, out, run)
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_prediction_shard_does_not_reopen_a_temporary_file(tmp_path, monkeypatch, interrupted):
+    run = fake_run(tmp_path / "run-1")
+    out = tmp_path / "parts"
+    rows = [{"pmcid": "PMC1", "statement": "Ann wrote the paper.", "authors": ["Ann Smith"]}]
+    monkeypatch.setattr(onepass, "reader", lambda *_: (lambda rows: ([[[]] for _ in rows], set()), 0.4, 1024))
+    write = pq.write_table
+
+    def write_shard(table, path):
+        # A writer must not need to reopen a file held open for deletion on Windows.
+        assert not Path(path).exists()
+        assert not (out / "part-00000.parquet").exists()
+        write(table, path)
+        if interrupted:
+            raise OSError("could not finish the shard")
+
+    monkeypatch.setattr(pq, "write_table", write_shard)
+    if interrupted:
+        with pytest.raises(OSError, match="could not finish the shard"):
+            encoder.predict_corpus(run, [rows], out, "cpu", total=1)
+        assert not list(out.iterdir())
+    else:
+        assert encoder.predict_corpus(run, [rows], out, "cpu", total=1) == 1
+        assert list(out.iterdir()) == [out / "part-00000.parquet"]
+        assert pq.read_table(out / "part-00000.parquet")["pmcid"].to_pylist() == ["PMC1"]
 
 
 @pytest.mark.parametrize(

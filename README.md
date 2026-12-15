@@ -20,8 +20,10 @@ show which export to use.
 
 Drafts stay in your browser. The app makes external requests for ORCID and DOI lookups,
 ORCID reply verification, and the optional model download. It reads statements and citation
-files locally. CRediT Matrix (formerly CRediT Generator) is independent of NISO and is not
-endorsed by it.
+files locally. When [WebMCP](docs/interface.md#webmcp) is enabled, your browser agent can read names,
+ORCID iDs and roles from the open draft. The app does not upload those tool results.
+
+CRediT Matrix (formerly CRediT Generator) is independent of NISO and is not endorsed by it.
 
 ![Sample draft with three contributors, a grid of their roles and contribution levels, and a Team panel for asking each person to check their row.](docs/screenshots/hero.png)
 

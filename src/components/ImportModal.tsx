@@ -25,6 +25,7 @@ import { newContributors } from "@/core/merge-row";
 import { announce } from "@/lib/announce";
 import { type ImportMode, type ImportWrite, readImport } from "@/lib/apply-import";
 import { ConverterUnavailableError } from "@/lib/citation-import";
+import { makeContributorLabel } from "@/lib/contributor-label";
 import { closeOnBackdrop, useModalDialog } from "@/lib/dialog";
 import { type AuthorReading, combine, MODEL_BYTES, type ReaderResult, type ReadRole } from "@/lib/statement-reader";
 import { useFormatter, useTranslations } from "@/lib/translations";
@@ -132,6 +133,7 @@ function reviewStatement(
   accepted: ReadonlySet<string> = new Set(),
 ): StatementReview {
   const { assignments, unmatched } = parseStatement(text, authors.map(statementAuthor));
+  const label = makeContributorLabel(authors);
   const selected = new Map(
     unmatched.map(({ token, candidates }) => [token, candidates.find((i) => authors[i]?.id === picks[token])]),
   );
@@ -162,7 +164,7 @@ function reviewStatement(
     return {
       ...u,
       modelChoice,
-      candidates: u.candidates.flatMap((i) => (authors[i] ? [{ id: authors[i].id, name: authors[i].name }] : [])),
+      candidates: u.candidates.flatMap((i) => (authors[i] ? [{ id: authors[i].id, name: label(authors[i]) }] : [])),
     };
   });
   return summarize(
@@ -173,6 +175,7 @@ function reviewStatement(
     matches,
     accepted,
     rulesRead,
+    label,
   );
 }
 
@@ -193,6 +196,7 @@ function summarize(
   unmatched: StatementReview["unmatched"],
   accepted: ReadonlySet<string>,
   rulesFound: boolean,
+  label: (author: Contributor) => string,
 ): StatementReview {
   const rows = authors.map((author, i) => {
     const set = new Set(author.contributions.filter((c) => c.score > 0).map((c) => c.role));
@@ -206,7 +210,7 @@ function summarize(
     for (const { role } of suggested.filter((s) => s.accepted)) notes.set(role, undefined);
     return {
       id: author.id,
-      name: author.name,
+      name: label(author),
       roles: byCreditOrder(notes.keys()).map((role) => {
         const note = notes.get(role);
         return { role, set: set.has(role), ...(note ? { note } : {}) };
@@ -1046,7 +1050,9 @@ export function ImportModal({
                       key={row.id}
                       className="grid gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]"
                     >
-                      <span className="font-medium break-words text-on-surface">{row.name}</span>
+                      <span id={`statement-author-${row.id}`} className="font-medium break-words text-on-surface">
+                        {row.name}
+                      </span>
                       <div className="min-w-0 space-y-1">
                         {row.roles.length > 0 && (
                           // Commas only: an "and" would read as part of "Review and editing".
@@ -1081,7 +1087,7 @@ export function ImportModal({
                                 key={role}
                                 type="button"
                                 aria-pressed={accepted}
-                                aria-describedby={`statement-suggest-${row.id}`}
+                                aria-describedby={`statement-author-${row.id} statement-suggest-${row.id}`}
                                 onClick={() => {
                                   const key = suggestionKey(row.id, role);
                                   setReviewed({

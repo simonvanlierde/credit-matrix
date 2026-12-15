@@ -239,7 +239,7 @@ about the same.
   finished.
 - `meta`: the source, schema version, parser hash, the applied encoder run, inventory date, the OpenAlex snapshot date
   and code hash the fields came from, and the oldest fetch date, request count and SHA-256 of the
-  cache read by the latest `census openalex` write.
+  OpenAlex cache. Once `census openalex --all` completes, these refer to its comparison cache.
 
 The database is local working data with author names in it. `census export` writes the public
 dataset to `data/export/<snapshot>/`:
@@ -372,16 +372,23 @@ for `--all`, `while uv run census openalex --all; [ $? -eq 2 ]; do sleep 3600; d
 after each exit 2 and ends on success or any other error. A DOI the filter refuses (400 or 414) is
 asked alone and, if still refused, recorded as not in OpenAlex. OpenAlex may answer a DOI with
 another version's work (`.1` with `.2`); when that work is the only one with the same base, its
-roles count, on purpose. `--all` asks about 2.4 million DOIs in about 47,000 requests: at least 13
-hours at one request a second, and a cache of up to about 1 GB. A request costs $0.0001 of
-OpenAlex's daily budget: $0.10 (1,000 requests) without a key, shared by everyone on the IP, or $1
+roles count, on purpose. New lookups omit roles when OpenAlex marks the byline as truncated.
+Older cache entries were made without checking that flag and are not rewritten. `--all` asks
+about 2.4 million DOIs in 47,000 requests: at least 13 hours at one request a second, and up to
+about 1 GB of cache. A request costs $0.0001 of OpenAlex's daily budget: $0.10 (1,000 requests)
+without a key, shared by everyone on the IP, or $1
 (10,000) with a free key. So `--all` needs `OPENALEX_API_KEY` and, on the free key, about five days
 of reruns; a 429 that says the budget is spent stops the run at once and says when it resets. It
 sends only DOIs, with no email. It needs no `--fresh`: like `model apply`, it writes only
 `openalex_assignments` and the `openalex_roles_*` keys in `meta`. New rows keep OpenAlex's author
 count and the cache SHA-256. A label run checks the author count against its label sheet.
-`--all` refreshes the set of rows eligible for export from one cache. The comparison table keeps
-rows from earlier label runs for `score`.
+`--all` exits 2 and preserves the previous comparison if any queryable DOI is still missing an
+answer from the cache. Once all are answered, it refreshes the set of rows eligible for export
+from one cache. The comparison table keeps
+rows from earlier label runs for `score`. If a label run changes the comparison, the export and
+byline audit stop until you run `census openalex --all` with the full cache.
+
+### Audit author order
 
 Audit that position match on a sample without updating the database or role cache:
 
