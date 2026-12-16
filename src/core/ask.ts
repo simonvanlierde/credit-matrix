@@ -243,7 +243,7 @@ export function askStep(state: AskState, event: AskEvent): { outcome: Outcome; p
       if (!author) return nothing("unmatched");
       const row = parsed.data;
       // A reply to a group answers as that group; a person's row cannot stand in for it.
-      if (row.kind !== author.kind) return nothing("broken");
+      if (row.kind !== (author.kind === undefined ? "person" : author.kind)) return nothing("broken");
       // A link from before send times were recorded counts as sent when opened.
       // A link cannot have been sent after it arrived; a hand-edited future `w`
       // would otherwise make every later reply to this ask look stale.

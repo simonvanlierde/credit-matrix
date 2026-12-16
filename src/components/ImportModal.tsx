@@ -41,7 +41,7 @@ export type LinkFailure = "errShareLinkBroken" | "mergeWrongDraft" | "mergeUnmat
 
 interface Props {
   open: boolean;
-  existingContributorCount: number;
+  getExistingContributorCount: () => number;
   /** `add` keeps the draft and appends the contributors it lacks; `replace` swaps the roster. */
   onImport: (next: PendingImport, mode: ImportMode) => void;
   /**
@@ -247,8 +247,8 @@ function withStatementRoles(authors: Contributor[], review: StatementReview, sco
   return [next, added];
 }
 
-/** The picker value for an ambiguous token left out; Radix reserves the empty string. */
-const LEAVE_OUT = "leave-out";
+/** A nonempty picker value outside the contributor ID alphabet. */
+const LEAVE_OUT = ":leave-out";
 
 /** What a resolved import is waiting to write, once any replace is confirmed. */
 interface PendingImport extends ImportWrite {
@@ -325,7 +325,7 @@ const FORMAT_LABEL: Record<Exclude<DetectedFormat, "unknown">, (t: ReturnType<ty
 
 export function ImportModal({
   open,
-  existingContributorCount,
+  getExistingContributorCount,
   authors: draftAuthors,
   graded,
   onImport,
@@ -333,6 +333,7 @@ export function ImportModal({
   onApplyStatement,
   onClose,
 }: Props) {
+  const existingContributorCount = getExistingContributorCount();
   const t = useTranslations();
   const { translateInterfaceRole, translateInterfaceUi } = useCreditTranslators();
   const formatter = useFormatter();
@@ -584,7 +585,8 @@ export function ImportModal({
 
   /** Import straight away, or hold it behind the replace confirmation. */
   function stageImport(next: PendingImport) {
-    if (existingContributorCount > 0 || next.doiNotice || next.toolchainDropped) {
+    // The draft can gain contributors while a file is being read.
+    if (getExistingContributorCount() > 0 || next.doiNotice || next.toolchainDropped) {
       setPending(next);
       return;
     }

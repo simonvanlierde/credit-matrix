@@ -80,6 +80,9 @@ person). A **`Person`** has identity fields (`id`, `name`, parsed name parts, de
 optional `orcid`), a `contributorType`, and a fixed array of 14 **`Contribution`** entries, one per
 CRediT role.
 
+The package still accepts existing JavaScript person rows without `kind`. For a new TypeScript
+`Person` object, set `kind: "person"` or use `createAuthor`.
+
 A **`Group`** is a consortium such as "The COVIDSurg Collaborative": one `name`, an optional `alias` (the
 chip and heatmap label; the default chip skips a leading "The" and keeps a one-word name whole), an optional `ror` id (format and
 check digits only, no lookup), optional `members` (names, each optionally tied to a person row by

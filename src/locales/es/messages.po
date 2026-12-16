@@ -2053,6 +2053,9 @@ msgstr "No se puede guardar o cargar la fuente en este dispositivo. Permite los 
 msgid "aboutPrivacyFonts"
 msgstr "Las fuentes personalizadas de las figuras permanecen en el almacenamiento IndexedDB de este navegador hasta que las elimines o borres los datos del sitio. Nunca se suben ni se incluyen en borradores compartidos o exportaciones JSON. Las figuras descargadas llevan la fuente incrustada."
 
+msgid "aboutPrivacyWebMcp"
+msgstr "Si tu navegador admite WebMCP, su agente puede leer los nombres, los iD de ORCID y los roles de las personas del borrador abierto. Cómo se tratan esos datos depende del agente."
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "Elige una fuente de menos de 32 MiB."
 

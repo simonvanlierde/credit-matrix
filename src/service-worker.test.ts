@@ -81,6 +81,10 @@ function loadWorker(globals: Record<string, unknown>) {
   const source = readFileSync("public/sw.js", "utf8")
     .replace("const PAGES = [];", 'const PAGES = ["/", "/about", "/docs/quarto", "/docs/typst"];')
     .replace(
+      "const READER_ASSETS = [];",
+      'const READER_ASSETS = ["/assets/statement-reader.worker-new.js", "/assets/ort-wasm-simd-threaded-new.wasm"];',
+    )
+    .replace(
       "const DOCS_ASSETS = {};",
       'const DOCS_ASSETS = {"/docs/quarto": ["/assets/docs.js", "/assets/a.png"], "/docs/typst": ["/assets/docs.js"]};',
     );
@@ -147,6 +151,32 @@ it("carries two visited docs pages that share a chunk in one list without repeat
     "/assets/a.png",
     "/docs/typst",
   ]);
+});
+
+it.each([false, true])("warms the current reader runtime only after earlier use: %s", async (used) => {
+  const paths = used ? ["/assets/statement-reader.worker-old.js", "/assets/ort-wasm-simd-threaded-old.wasm"] : [];
+  const addAll = vi.fn(async (_requests: { url: string }[]) => undefined);
+  const listeners = loadWorker({
+    caches: {
+      keys: async () => ["credit-matrix-v0-docs", "statement-reader"],
+      delete: vi.fn(),
+      open: async () => ({
+        keys: async () => paths.map((path) => ({ url: `https://example.org${path}` })),
+        match: async () => undefined,
+        addAll,
+      }),
+    },
+  });
+  let activation: Promise<void> | undefined;
+  listeners.activate?.({
+    waitUntil: (work) => {
+      activation = work;
+    },
+  });
+  await activation;
+  expect(addAll.mock.calls.flatMap(([requests]) => requests.map(({ url }) => url))).toEqual(
+    used ? ["/assets/statement-reader.worker-new.js", "/assets/ort-wasm-simd-threaded-new.wasm"] : [],
+  );
 });
 
 it.each([

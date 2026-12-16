@@ -2053,6 +2053,9 @@ msgstr "この端末でフォントを保存または読み込めません。サ
 msgid "aboutPrivacyFonts"
 msgstr "図のカスタムフォントは、削除するかサイトデータを消去するまで、このブラウザーのIndexedDBに保存されます。アップロードされることはなく、共有される下書きやJSONエクスポートにも含まれません。ダウンロードした図にはフォントが埋め込まれます。"
 
+msgid "aboutPrivacyWebMcp"
+msgstr "WebMCP に対応したブラウザーでは、ブラウザーエージェントが開いている下書きから貢献者の名前、ORCID iD、役割を読み取れます。これらのデータの扱いはエージェントによって異なります。"
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "32 MiB未満のフォントを選択してください。"
 
