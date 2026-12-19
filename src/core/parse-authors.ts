@@ -153,6 +153,12 @@ function isTitle(word: string): boolean {
  * comma read as a name, so "Santos Silva, M.A." and "Zhang Wei, M.D." lose what may be initials.
  */
 function withoutTitles(name: string): string {
+  // Most names have neither: skip the word split for them, as share links parse every name.
+  if (
+    !(CREDENTIALS.has(lastWord(name).replaceAll(".", "").toLowerCase()) || TITLES.has(firstWord(name).toLowerCase()))
+  ) {
+    return name;
+  }
   const words = name.trim().split(/\s+/);
   // A word before ", PhD" is a credential in any form ("Lovelace MD, PhD").
   let listed = false;
@@ -173,6 +179,28 @@ function withoutTitles(name: string): string {
   }
   while (words.length > 2 && isTitle(words[0] ?? "") && !isSurnamePart(words.slice(1).join(" "))) words.shift();
   return words.join(" ");
+}
+
+const WORD_END_RE = /[\s,]/u;
+const SPACE_RE = /\s/u;
+const TITLE_END_RE = /[\s.]/u;
+
+/** The last word of a name, without the spaces and commas after it. */
+function lastWord(name: string): string {
+  let end = name.length;
+  while (end > 0 && WORD_END_RE.test(name[end - 1] as string)) end -= 1;
+  let start = end;
+  while (start > 0 && !WORD_END_RE.test(name[start - 1] as string)) start -= 1;
+  return name.slice(start, end);
+}
+
+/** The first word of a name, up to a space or dot. */
+function firstWord(name: string): string {
+  let start = 0;
+  while (start < name.length && SPACE_RE.test(name[start] as string)) start += 1;
+  let end = start;
+  while (end < name.length && !TITLE_END_RE.test(name[end] as string)) end += 1;
+  return name.slice(start, end);
 }
 
 /** `nameWords` of a name whose last word keeps its dots. */
