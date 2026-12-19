@@ -1648,6 +1648,13 @@ export declare function importAny(text: string, { parser, convertCitation }?: {
   convertCitation?: (text: string, format: "cff" | "zenodo") => Promise<string>;
 }): Promise<Imported>;
 /**
+ * Degrees and licences written after a name ("Ph.D.", "MD"), lower case without dots. Exported so
+ * integrations that cannot run this code (the Typst package) read the same list.
+ */
+export declare const NAME_CREDENTIALS: readonly string[];
+/** Titles written before a name ("Dr.", "Prof."), lower case without the dot. */
+export declare const NAME_TITLES: readonly string[];
+/**
  * Given a list of raw name strings, parse them and assign unique initials.
  *
  * When two authors would share the same initials, we disambiguate by

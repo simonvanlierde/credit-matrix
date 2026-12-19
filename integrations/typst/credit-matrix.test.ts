@@ -9,9 +9,11 @@ import {
   createAuthor,
   fromJson,
   generateStatement,
+  NAME_CREDENTIALS,
   NAME_GIVEN_ENDS,
   NAME_PARTICLES,
   NAME_SUFFIXES,
+  NAME_TITLES,
   normalizeRoster,
   type StatementFormat,
 } from "@/core";
@@ -28,7 +30,13 @@ it("keeps translations.json in step with the core catalogs", async () => {
   const committed = readFileSync(new URL("translations.json", import.meta.url), "utf8");
   // Regenerate with: pnpm --filter credit-matrix build && node scripts/build-typst-translations.mjs
   expect(committed).toBe(
-    await renderTypstTranslations(i18n, CREDIT_ROLES, { NAME_PARTICLES, NAME_SUFFIXES, NAME_GIVEN_ENDS }),
+    await renderTypstTranslations(i18n, CREDIT_ROLES, {
+      NAME_PARTICLES,
+      NAME_SUFFIXES,
+      NAME_GIVEN_ENDS,
+      NAME_CREDENTIALS,
+      NAME_TITLES,
+    }),
   );
 });
 
@@ -327,6 +335,8 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "Smith, J.-",
       "Ada Lovelace M.D.",
       "Ada Lovelace Ph.D.",
+      "Ada Lovelace F.R.S.",
+      "Dr. Ada Lovelace, M.D., Ph.D.",
       "J.R.R.",
       "St.Clair Patterson",
       "Jane St.John Jr.",
@@ -377,6 +387,23 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "María de los Ángeles Pérez",
       "Ana De Sousa Santos",
       "Ada Lovelace M.D.",
+      "Ada Lovelace F.R.S.",
+      "Ada Lovelace MSc",
+      "Ada Lovelace MD",
+      "Ada Lovelace MD, PhD",
+      "Lovelace, Ada, M.D.",
+      "Lovelace, Ada M.D.",
+      "Curie, Marie M.S.",
+      "Lovelace, M.D.",
+      "de Lovelace, MD",
+      "Martin Luther King, Jr., Ph.D.",
+      "Prof. Dr. Ada Lovelace",
+      "Dr. Lovelace",
+      "Dr. de Lovelace",
+      "DR Ada Lovelace",
+      "Jun Ma",
+      "Ada Lovelace, Ma",
+      "",
     ];
     const typ = (text: string) => JSON.stringify(text).replace(/\\u([0-9a-fA-F]{4})/g, "\\u{$1}");
     const run = typst("eval", `import "lib.typ": *; (${names.map((name) => `_name-parts(${typ(name)})`).join(", ")},)`);

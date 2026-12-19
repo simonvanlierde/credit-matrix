@@ -289,6 +289,8 @@ _SUPERVISED_BY_RE = re.compile(r"\bsupervised\s+by\s+", re.IGNORECASE)
 _LIST_JOIN_RE = re.compile(r"\s*(?:,(?:\s*and\b)?|and\b)\s*", re.IGNORECASE)  # a comma or "and", not a full stop
 _SEMICOLON_AND_RE = re.compile(r";\s*and\s+")
 _LIST_END_RE = re.compile(r"\s*(?:[;.]|$)")
+_CLAUSE_STOP_RE = re.compile(r"[;.]")
+_SPACE_RE = re.compile(r"\s+")
 # "Writing, review, and editing" or "writing review editing" without a dash: review and editing, plus the
 # original draft unless the statement names someone for it. Stands in for the slug until the end of a parse.
 _EITHER = "writing"
@@ -426,8 +428,20 @@ def _joins(
         # "methodology, Y.-C.Z.; and Y.D.;": "and" adds one last name to the list. Not "; and Y.D., software" or
         # "; and Y.D. wrote", which open a clause.
         and_ = _SEMICOLON_AND_RE.match(text, pos)
-        if and_ and and_.end() == ordered[following][0] and _LIST_END_RE.match(text, ordered[following][1]):
-            return True
+        end = ordered[following][1]
+        if and_ and and_.end() == ordered[following][0]:
+            if _LIST_END_RE.match(text, end):
+                return True
+            # In a role-first statement, a dotted name also ends it before a new clause ("; and N.Z. Methodology,
+            # K.I."), but not before more names or "; and W.Z. Visualization.", which reads author first.
+            space = _SPACE_RE.match(text, end)
+            if (
+                ordered[0][2] == "R"
+                and text[end - 1] == "."
+                and space
+                and _opens_clause(text, ordered, starts, space.end())
+            ):
+                return True
         return _only_authors(text, ordered, starts, start + 1 if start else 0, pos)
     # A dotted author can close a comma list before its shared verb.
     following = bisect_left(starts, pos + 1 if text[pos] == "." else pos)
@@ -466,6 +480,22 @@ def _joins(
             return False
         i += 1
     return True
+
+
+def _opens_clause(text: str, ordered: Mentions, starts: list[int], pos: int) -> bool:
+    """Whether a clause of a role-first statement opens at `pos`: roles before their names ("Methodology, K.I.",
+    "Supervision: F.D.", "Methodology, Software, K.I.") or a sentence about all authors. Roles with no name
+    before the next semicolon or full stop ("Methodology, Software.") are the last author's own."""
+    if text.startswith("All ", pos):
+        return True
+    first = i = bisect_left(starts, pos)
+    if i == len(ordered) or starts[i] != pos:
+        return False
+    while ordered[i][2] == "R":
+        if i + 1 == len(ordered) or _CLAUSE_STOP_RE.search(text, ordered[i][1], ordered[i + 1][0]):
+            return False
+        i += 1
+    return i > first and ordered[i][2] == "A"
 
 
 def _only_authors(text: str, ordered: Mentions, starts: list[int], start: int, stop: int) -> bool:

@@ -242,6 +242,83 @@ describe("parseStatement", () => {
       [0, "conceptualization"],
       [1, "software"],
     ]);
+    // In a role-first statement, a dotted name ends the list before a role label or an "All authors" sentence,
+    // not before a bare role ("and N.Z. Methodology.") or more names.
+    expect(pairsOf("Conceptualization, A.P.; and N.Z. Methodology, A.P.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [0, "methodology"],
+      [1, "conceptualization"],
+    ]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z. Methodology, K.I.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "conceptualization"],
+    ]);
+    for (const text of [
+      "Conceptualization, A.P.; and N.Z. methodology, L.-J.Z.",
+      "Conceptualization, A.P.; and N.Z. All authors",
+    ]) {
+      expect(pairsOf(text, AUTHORS)).toContainEqual([1, "conceptualization"]);
+    }
+    expect(pairsOf("Conceptualization, A.P.; and N.Z. Methodology.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "methodology"],
+    ]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z. L.-J.Z. and Q.L. gave advice.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+    ]);
+    // Roles with no name before the full stop are the last author's own, in any statement.
+    for (const [text, pairs] of [
+      [
+        "Conceptualization, A.P.; and N.Z. Methodology, Software.",
+        [
+          [0, "conceptualization"],
+          [1, "methodology"],
+          [1, "software"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; and N.Z. Methodology: Software.",
+        [
+          [0, "conceptualization"],
+          [1, "methodology"],
+          [1, "software"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; and N.Z. Writing – original draft, Writing – review & editing.",
+        [
+          [0, "conceptualization"],
+          [1, "writing-original-draft"],
+          [1, "writing-review-editing"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; Supervision, Q.L.; and N.Z. Methodology, Software.",
+        [
+          [0, "conceptualization"],
+          [1, "methodology"],
+          [1, "software"],
+          [3, "supervision"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; and N.Z. Methodology, Software, Q.L.",
+        [
+          [0, "conceptualization"],
+          [1, "conceptualization"],
+          [3, "methodology"],
+          [3, "software"],
+        ],
+      ],
+    ] as const) {
+      expect(pairsOf(text, AUTHORS), text).toEqual(pairs);
+    }
+    // In an author-first statement, it opens the next clause.
+    expect(pairsOf("A.P. Conceptualization; and N.Z. Methodology, Software.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "methodology"],
+      [1, "software"],
+    ]);
     // Without "and", a semicolon still ends a clause of roles.
     expect(pairsOf("Conceptualization, A.P.; N.Z.: software.", AUTHORS)).toEqual([
       [0, "conceptualization"],

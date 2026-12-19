@@ -1,6 +1,6 @@
 // Writes integrations/typst/translations.json, the role names, statement wording and name
-// particles and suffixes the Typst package reads, from the core (credit-i18n, NAME_PARTICLES,
-// NAME_SUFFIXES). Run after a core build:
+// particles, suffixes, credentials and titles the Typst package reads, from the core (credit-i18n,
+// NAME_PARTICLES, NAME_SUFFIXES, ...). Run after a core build:
 //   pnpm --filter credit-matrix build && node scripts/build-typst-translations.mjs
 // integrations/typst/credit-matrix.test.ts fails when the file is stale.
 
@@ -26,8 +26,8 @@ function listSeparators(locale) {
 
 /**
  * The file's text. `i18n` is the core's `credit-matrix/i18n` module, `roles` its CREDIT_ROLES and
- * `names` its NAME_PARTICLES, NAME_SUFFIXES and NAME_GIVEN_ENDS (for lib.typ's initials), passed in so the test can
- * hand over the source and the script the build.
+ * `names` its NAME_PARTICLES, NAME_SUFFIXES, NAME_GIVEN_ENDS, NAME_CREDENTIALS and NAME_TITLES (for
+ * lib.typ's initials), passed in so the test can hand over the source and the script the build.
  */
 export async function renderTypstTranslations(i18n, roles, names) {
   const slug = (role) => role.url.split("/").at(-2);
@@ -45,6 +45,8 @@ export async function renderTypstTranslations(i18n, roles, names) {
     particles: names.NAME_PARTICLES,
     suffixes: names.NAME_SUFFIXES,
     given_name_ends: names.NAME_GIVEN_ENDS,
+    credentials: names.NAME_CREDENTIALS,
+    titles: names.NAME_TITLES,
     locales,
   };
   return `${JSON.stringify(data, null, 2)}\n`;

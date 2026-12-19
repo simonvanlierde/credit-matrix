@@ -651,6 +651,8 @@ interface Lookup {
 
 const SEMICOLON_AND_RE = /;\s*and\s+/y;
 const LIST_END_RE = /\s*(?:[;.]|$)/y;
+const CLAUSE_STOP_RE = /[;.]/;
+const SPACE_RE = /\s+/y;
 // "Writing, review, and editing" or "writing review editing" without a dash: review and editing, plus the
 // original draft unless the statement names someone for it. Stands in for the slug until the end of a parse.
 const EITHER = "writing";
@@ -673,9 +675,21 @@ function joins(lookup: Lookup, start: number, pos: number): boolean {
     // "methodology, Y.-C.Z.; and Y.D.;": "and" adds one last name to the list. Not "; and Y.D., software" or
     // "; and Y.D. wrote", which open a clause.
     SEMICOLON_AND_RE.lastIndex = pos;
-    LIST_END_RE.lastIndex = following[1];
-    if (SEMICOLON_AND_RE.test(text) && SEMICOLON_AND_RE.lastIndex === following[0] && LIST_END_RE.test(text)) {
-      return true;
+    if (SEMICOLON_AND_RE.test(text) && SEMICOLON_AND_RE.lastIndex === following[0]) {
+      const end = following[1];
+      LIST_END_RE.lastIndex = end;
+      if (LIST_END_RE.test(text)) return true;
+      // In a role-first statement, a dotted name also ends it before a new clause ("; and N.Z. Methodology,
+      // K.I."), but not before more names or "; and W.Z. Visualization.", which reads author first.
+      SPACE_RE.lastIndex = end;
+      if (
+        ordered[0]?.[2] === "R" &&
+        text[end - 1] === "." &&
+        SPACE_RE.test(text) &&
+        opensClause(lookup, SPACE_RE.lastIndex)
+      ) {
+        return true;
+      }
     }
     return onlyAuthors(lookup, start ? start + 1 : 0, pos);
   }
@@ -710,6 +724,24 @@ function joins(lookup: Lookup, start: number, pos: number): boolean {
     if ((value as number) < 0 || !lookup.initialsOnly.test(text.slice(s, e))) return false;
   }
   return true;
+}
+
+/**
+ * Whether a clause of a role-first statement opens at `pos`: roles before their names ("Methodology, K.I.",
+ * "Supervision: F.D.", "Methodology, Software, K.I.") or a sentence about all authors. Roles with no name
+ * before the next semicolon or full stop ("Methodology, Software.") are the last author's own.
+ */
+function opensClause({ text, ordered, starts }: Lookup, pos: number): boolean {
+  if (text.startsWith("All ", pos)) return true;
+  const first = bisectLeft(starts, pos);
+  if (starts[first] !== pos) return false;
+  let i = first;
+  while (ordered[i]?.[2] === "R") {
+    const next = ordered[i + 1];
+    if (!next || CLAUSE_STOP_RE.test(text.slice((ordered[i] as Mention)[1], next[0]))) return false;
+    i += 1;
+  }
+  return i > first && ordered[i]?.[2] === "A";
 }
 
 /**
