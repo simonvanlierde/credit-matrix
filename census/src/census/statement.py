@@ -434,6 +434,7 @@ def _joins(
                 return True
             # In a role-first statement, a dotted name also ends it before a new clause ("; and N.Z. Methodology,
             # K.I."), but not before more names or "; and W.Z. Visualization.", which reads author first.
+            # Spaces, not a colon, which takes the roles as the name's own; a blanked approval sentence leaves many.
             space = _SPACE_RE.match(text, end)
             if (
                 ordered[0][2] == "R"

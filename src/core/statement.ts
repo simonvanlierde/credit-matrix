@@ -681,6 +681,7 @@ function joins(lookup: Lookup, start: number, pos: number): boolean {
       if (LIST_END_RE.test(text)) return true;
       // In a role-first statement, a dotted name also ends it before a new clause ("; and N.Z. Methodology,
       // K.I."), but not before more names or "; and W.Z. Visualization.", which reads author first.
+      // Spaces, not a colon, which takes the roles as the name's own; a blanked approval sentence leaves many.
       SPACE_RE.lastIndex = end;
       if (
         (ordered[0] as Mention)[2] === "R" &&
@@ -733,16 +734,16 @@ function joins(lookup: Lookup, start: number, pos: number): boolean {
  */
 function opensClause({ text, ordered, starts }: Lookup, pos: number): boolean {
   if (text.startsWith("All ", pos)) return true;
-  const first = bisectLeft(starts, pos);
-  if (starts[first] !== pos) return false;
-  let i = first;
+  const at = bisectLeft(starts, pos);
+  if (starts[at] !== pos) return false;
+  let i = at;
   while ((ordered[i] as Mention)[2] === "R") {
     const next = ordered[i + 1];
     if (!next || CLAUSE_STOP_RE.test(text.slice((ordered[i] as Mention)[1], next[0]))) return false;
     i += 1;
   }
   // The loop stops at an author, the only other kind of mention.
-  return i > first;
+  return i > at;
 }
 
 /**

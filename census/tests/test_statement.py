@@ -121,6 +121,10 @@ def test_semicolon_and_continues_a_name_list():
     assert parsed.assignments == {(0, "conceptualization")}
     parsed = parse_statement("Conceptualization, A.P.; and N.Z.:software.", AUTHORS)
     assert parsed.assignments == {(0, "conceptualization"), (1, "software")}
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z.:Methodology, K.I.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "methodology")}
+    text = "Conceptualization, A.P.; and N.Z. All authors have read the manuscript. All authors certify it."
+    assert parse_statement(text, AUTHORS).assignments == {(0, "conceptualization"), (1, "conceptualization")}
     # In a role-first statement, a dotted name ends the list before a role label or an "All authors" sentence,
     # not before a bare role ("and N.Z. Methodology.") or more names.
     parsed = parse_statement("Conceptualization, A.P.; and N.Z. Methodology, A.P.", AUTHORS)

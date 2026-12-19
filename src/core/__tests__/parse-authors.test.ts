@@ -256,6 +256,8 @@ describe("titles and credentials", () => {
     ["Dr.", { firstName: "Dr", middleName: "", surname: "" }],
     // A name with neither comes back as written.
     ["van  der Maas, Anne", { firstName: "Anne", middleName: "", surname: "van  der Maas" }],
+    // The credential pass reads the words, so their spacing goes.
+    ["van  der Maas, Anne, M.D.", { firstName: "Anne", middleName: "", surname: "van der Maas" }],
     ["van der Waals, Johannes M.D.", { firstName: "Johannes", middleName: "M", surname: "van der Waals" }],
   ])("reads %s whole", (name, parts) => {
     expect(parseNameParts(name)).toEqual(parts);

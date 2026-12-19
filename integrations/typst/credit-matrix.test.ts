@@ -404,6 +404,7 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "Jun Ma",
       "Ada Lovelace, Ma",
       "van  der Maas, Anne",
+      "van  der Maas, Anne, M.D.",
       "van der Waals, Johannes M.D.",
       "Ada Lovelace MD, PhD",
       "PhD",

@@ -242,6 +242,15 @@ describe("parseStatement", () => {
       [0, "conceptualization"],
       [1, "software"],
     ]);
+    expect(pairsOf("Conceptualization, A.P.; and N.Z.:Methodology, K.I.", AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "methodology"],
+    ]);
+    const approved = "Conceptualization, A.P.; and N.Z. All authors have read the manuscript. All authors certify it.";
+    expect(pairsOf(approved, AUTHORS)).toEqual([
+      [0, "conceptualization"],
+      [1, "conceptualization"],
+    ]);
     // In a role-first statement, a dotted name ends the list before a role label or an "All authors" sentence,
     // not before a bare role ("and N.Z. Methodology.") or more names.
     expect(pairsOf("Conceptualization, A.P.; and N.Z. Methodology, A.P.", AUTHORS)).toEqual([
