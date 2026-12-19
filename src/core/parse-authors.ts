@@ -130,14 +130,14 @@ export const NAME_TITLES: readonly string[] = ["dr", "prof"];
 const TITLES = new Set(NAME_TITLES);
 
 /**
- * A credential after a name: one with dots ("M.D.") or a capital inside ("PhD", "MSc") anywhere, and
- * any form after a comma ("Ada Lovelace, MD"). Capitals alone stay, as "Lovelace MD" may be initials and
- * "Jun Ma" a surname.
+ * A credential after a name: one with dots ("M.D.") or a capital inside ("PhD", "MSc") anywhere, and one
+ * in capitals after a comma ("Ada Lovelace, MD"). Capitals alone stay, as "Lovelace MD" may be initials,
+ * and so does a capitalised word, a name in "Jun Ma" and "Li Wei, Ma, Chen Jing".
  */
 function isCredential(word: string, afterComma = false): boolean {
   const bare = word.replaceAll(".", "");
   if (!CREDENTIALS.has(bare.toLowerCase())) return false;
-  return afterComma || word.includes(".") || (bare !== bare.toUpperCase() && /\p{Lu}/u.test(bare.slice(1)));
+  return word.includes(".") || (/\p{Lu}/u.test(bare.slice(1)) && (afterComma || bare !== bare.toUpperCase()));
 }
 
 /** A title before a name, unless in capitals without a dot ("DR van Leeuwenhoek" has initials). */

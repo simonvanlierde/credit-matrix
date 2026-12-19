@@ -227,6 +227,20 @@ describe("titles and credentials", () => {
     expect(splitNameList(`${name}; Grace Hopper`)).toEqual([name.trim(), "Grace Hopper"]);
   });
 
+  it.each([
+    ["Li Wei, Ma, Chen Jing", ["Li Wei", "Ma", "Chen Jing"]],
+    ["Li Wei, Ba, Chen Jing", ["Li Wei", "Ba", "Chen Jing"]],
+    ["Ada Lovelace, Ms, Grace Hopper", ["Ada Lovelace", "Ms", "Grace Hopper"]],
+    ["Ada Lovelace, MD, Grace Hopper", ["Ada Lovelace, MD", "Grace Hopper"]],
+    ["Ada Lovelace, PhD, Grace Hopper", ["Ada Lovelace, PhD", "Grace Hopper"]],
+  ])("reads a capitalised word in %s as a name, not a credential", (list, names) => {
+    expect(splitNameList(list)).toEqual(names);
+  });
+
+  it("keeps a capitalised word after a comma in one name", () => {
+    expect(parseNameParts("Ada Lovelace, Ma")).toEqual({ firstName: "Ada", middleName: "Lovelace", surname: "Ma" });
+  });
+
   it("keeps a credential after a comma with the name in a list", () => {
     expect(splitNameList("Ada Lovelace, MD, Grace Hopper, Ph.D.")).toEqual(["Ada Lovelace, MD", "Grace Hopper, Ph.D."]);
     expect(splitNameList("King, Martin, Jr., M.D.")).toEqual(["King, Martin, Jr., M.D."]);

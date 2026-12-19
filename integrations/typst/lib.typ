@@ -87,11 +87,11 @@
   words.len() > 0 and words.len() <= 3 and words.all(w => w.match(regex("^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|\p{L}\.(?:-?\p{L}\.?)*)$")) != none)
 }
 
-// core's isCredential: dotted ("M.D."), a capital inside ("PhD"), or any form after a comma.
+// core's isCredential: dotted ("M.D."), a capital inside ("PhD"), or in capitals after a comma; never "Ma".
 #let _is-credential(word, after-comma) = {
   let bare = word.replace(".", "")
   if lower(bare) not in _data.credentials { return false }
-  after-comma or word.contains(".") or (upper(bare) != bare and bare.slice(1).match(regex("\p{Lu}")) != none)
+  word.contains(".") or (bare.slice(1).match(regex("\p{Lu}")) != none and (after-comma or upper(bare) != bare))
 }
 
 // core's isTitle: "Dr." and "Dr", but not "DR", which may be initials.
