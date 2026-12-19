@@ -105,6 +105,22 @@ def test_fetch_asks_each_doi_once_and_keeps_the_key_out_of_messages(api, tmp_pat
     assert "api_key=secret-key" in stopped.urls[0] and "secret" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [
+        TimeoutError("https://api.openalex.org/works?api_key=secret-key took over 900 s"),  # net's deadline text
+        urllib.error.URLError("https://api.openalex.org/works?api_key=secret-key unreachable"),
+    ],
+)
+def test_fetch_keeps_the_key_out_of_transport_failures(api, tmp_path, failure):
+    # net.get retries these, then raises them with the keyed URL in their text.
+    fake = api({}, *[failure] * 5)
+    with pytest.raises(openalex.Stopped, match="an OpenAlex request failed after 1 requests") as error:
+        openalex.fetch(["10.1/new"], tmp_path / "roles.jsonl", key="secret-key")
+    assert len(fake.urls) == 5 and "secret" not in str(error.value)
+    assert error.value.__suppress_context__  # a traceback does not print the keyed cause
+
+
 def test_fetch_waits_out_a_few_throttles_then_stops(api, tmp_path, sleeps):
     cache = tmp_path / "roles.jsonl"
     fake = api(WORKS, http_error(429, Retry_After="7"), http_error(429))
