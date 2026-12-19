@@ -683,7 +683,7 @@ function joins(lookup: Lookup, start: number, pos: number): boolean {
       // K.I."), but not before more names or "; and W.Z. Visualization.", which reads author first.
       SPACE_RE.lastIndex = end;
       if (
-        ordered[0]?.[2] === "R" &&
+        (ordered[0] as Mention)[2] === "R" &&
         text[end - 1] === "." &&
         SPACE_RE.test(text) &&
         opensClause(lookup, SPACE_RE.lastIndex)
@@ -736,12 +736,13 @@ function opensClause({ text, ordered, starts }: Lookup, pos: number): boolean {
   const first = bisectLeft(starts, pos);
   if (starts[first] !== pos) return false;
   let i = first;
-  while (ordered[i]?.[2] === "R") {
+  while ((ordered[i] as Mention)[2] === "R") {
     const next = ordered[i + 1];
     if (!next || CLAUSE_STOP_RE.test(text.slice((ordered[i] as Mention)[1], next[0]))) return false;
     i += 1;
   }
-  return i > first && ordered[i]?.[2] === "A";
+  // The loop stops at an author, the only other kind of mention.
+  return i > first;
 }
 
 /**

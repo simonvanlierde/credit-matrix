@@ -160,6 +160,20 @@ def test_semicolon_and_continues_a_name_list():
         ),
     ]:
         assert parse_statement(text, AUTHORS).assignments == pairs, text
+    # Only dotted initials end the list there, only at roles that start right after them, and only before a
+    # full stop: as in main, these read the old way.
+    for text, pairs in [
+        (
+            "Conceptualization, A.P.; and N.Z. Methodology, Software. Q.L. wrote it.",
+            {(0, "conceptualization"), (1, "methodology"), (1, "software")},
+        ),
+        ("Conceptualization, A.P.; and N.Z. Lab methodology, Q.L.", {(3, "methodology"), (0, "conceptualization")}),
+        ("A.P. Conceptualization; and N.Z. All authors read it.", {(1, "conceptualization")}),
+        ("Conceptualization, A.P.; and NZ Methodology, Q.L.", {(0, "conceptualization"), (1, "methodology")}),
+        ("A.P. Conceptualization; and N.Z. Methodology, Q.L.", {(3, "methodology"), (0, "conceptualization")}),
+        ("Conceptualization, A.P.; and N.Z. Q.L. Methodology, L.-J.Z.", {(0, "conceptualization"), (2, "methodology")}),
+    ]:
+        assert parse_statement(text, AUTHORS).assignments == pairs, text
     # In an author-first statement, it opens the next clause.
     parsed = parse_statement("A.P. Conceptualization; and N.Z. Methodology, Software.", AUTHORS)
     assert parsed.assignments == {(0, "conceptualization"), (1, "methodology"), (1, "software")}

@@ -495,7 +495,8 @@ def _opens_clause(text: str, ordered: Mentions, starts: list[int], pos: int) -> 
         if i + 1 == len(ordered) or _CLAUSE_STOP_RE.search(text, ordered[i][1], ordered[i + 1][0]):
             return False
         i += 1
-    return i > first and ordered[i][2] == "A"
+    # The loop stops at an author, the only other kind of mention.
+    return i > first
 
 
 def _only_authors(text: str, ordered: Mentions, starts: list[int], start: int, stop: int) -> bool:

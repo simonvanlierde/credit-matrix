@@ -313,6 +313,49 @@ describe("parseStatement", () => {
     ] as const) {
       expect(pairsOf(text, AUTHORS), text).toEqual(pairs);
     }
+    // Only dotted initials end the list there, only at roles that start right after them, and only before a
+    // full stop: as in main, these read the old way.
+    for (const [text, pairs] of [
+      [
+        "Conceptualization, A.P.; and N.Z. Methodology, Software. Q.L. wrote it.",
+        [
+          [0, "conceptualization"],
+          [1, "methodology"],
+          [1, "software"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; and N.Z. Lab methodology, Q.L.",
+        [
+          [0, "conceptualization"],
+          [3, "methodology"],
+        ],
+      ],
+      ["A.P. Conceptualization; and N.Z. All authors read it.", [[1, "conceptualization"]]],
+      [
+        "Conceptualization, A.P.; and NZ Methodology, Q.L.",
+        [
+          [0, "conceptualization"],
+          [1, "methodology"],
+        ],
+      ],
+      [
+        "A.P. Conceptualization; and N.Z. Methodology, Q.L.",
+        [
+          [0, "conceptualization"],
+          [3, "methodology"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; and N.Z. Q.L. Methodology, L.-J.Z.",
+        [
+          [0, "conceptualization"],
+          [2, "methodology"],
+        ],
+      ],
+    ] as const) {
+      expect(pairsOf(text, AUTHORS), text).toEqual(pairs);
+    }
     // In an author-first statement, it opens the next clause.
     expect(pairsOf("A.P. Conceptualization; and N.Z. Methodology, Software.", AUTHORS)).toEqual([
       [0, "conceptualization"],
