@@ -97,7 +97,8 @@
 // core's isTitle: "Dr." and "Dr", but not "DR", which may be initials.
 #let _is-title(word) = lower(word.replace(regex("\.$"), "")) in _data.titles and (word.ends-with(".") or upper(word) != word)
 
-// core's withoutTitles: "Dr. Ada Lovelace, M.D., Ph.D." is "Ada Lovelace"; two words and more than a bare surname stay.
+// core's withoutTitles: "Dr. Ada Lovelace, M.D., Ph.D." is "Ada Lovelace"; two words and more than a bare surname
+// stay, and in an inverted name a credential needs its own comma ("Curie, Marie M.S." ends in initials).
 #let _drop-titles(name) = {
   let words = _words(name)
   let listed = false
@@ -105,7 +106,8 @@
     let last = words.last().replace(regex(",$"), "")
     let before = words.at(-2).replace(regex(",$"), "")
     let after-comma = before != words.at(-2)
-    if not _is-credential(last, after-comma or listed) or _is-surname-part((words.slice(0, -2) + (before,)).join(" ")) { break }
+    let inverted = not (after-comma or listed) and words.slice(0, -2).any(w => w.ends-with(","))
+    if inverted or not _is-credential(last, after-comma or listed) or _is-surname-part((words.slice(0, -2) + (before,)).join(" ")) { break }
     listed = after-comma
     words = words.slice(0, -2) + (before,)
   }

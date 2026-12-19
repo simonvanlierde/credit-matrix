@@ -392,6 +392,8 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "Ada Lovelace MD",
       "Ada Lovelace MD, PhD",
       "Lovelace, Ada, M.D.",
+      "Lovelace, Ada M.D.",
+      "Curie, Marie M.S.",
       "Lovelace, M.D.",
       "de Lovelace, MD",
       "Martin Luther King, Jr., Ph.D.",

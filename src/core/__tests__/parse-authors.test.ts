@@ -200,7 +200,10 @@ describe("titles and credentials", () => {
     ["Ada Lovelace MD, PhD", ada],
     ["de Lovelace, MD", { firstName: "MD", middleName: "", surname: "de Lovelace" }],
     ["Lovelace, Ada, M.D.", ada],
-    ["Lovelace, Ada M.D.", ada],
+    // An inverted name needs a comma before a credential: "M.S." here may be initials.
+    ["Lovelace, Ada M.D.", { ...ada, middleName: "M" }],
+    ["Curie, Marie M.S.", { firstName: "Marie", middleName: "M", surname: "Curie" }],
+    ["Lovelace, A. M.A.", { firstName: "A", middleName: "M", surname: "Lovelace" }],
     ["Dr. Ada Lovelace", ada],
     ["Dr Ada Lovelace", ada],
     ["Prof. Dr. Ada Lovelace, Ph.D.", ada],

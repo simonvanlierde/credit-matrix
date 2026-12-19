@@ -148,7 +148,9 @@ function isTitle(word: string): boolean {
 /**
  * The name without the titles before it and the credentials after it ("Dr. Ada Lovelace, M.D., Ph.D." is
  * "Ada Lovelace"), keeping at least two words and more than a bare surname, so "Dr. Lovelace" stays whole and
- * "Lovelace, M.D." and "de Lovelace, MD" keep their initials.
+ * "Lovelace, M.D." and "de Lovelace, MD" keep their initials. In a name already inverted, a credential needs
+ * a comma of its own ("Lovelace, Ada, M.D."), as "Curie, Marie M.S." ends in initials. Two words before a
+ * comma read as a name, so "Santos Silva, M.A." and "Zhang Wei, M.D." lose what may be initials.
  */
 function withoutTitles(name: string): string {
   const words = name.trim().split(/\s+/);
@@ -158,7 +160,13 @@ function withoutTitles(name: string): string {
     const last = (words.at(-1) ?? "").replace(/,$/, "");
     const before = (words.at(-2) ?? "").replace(/,$/, "");
     const afterComma = before !== words.at(-2);
-    if (!isCredential(last, afterComma || listed) || isSurnamePart(words.slice(0, -2).concat(before).join(" "))) break;
+    const inverted = !(afterComma || listed) && words.slice(0, -2).some((word) => word.endsWith(","));
+    if (
+      inverted ||
+      !isCredential(last, afterComma || listed) ||
+      isSurnamePart(words.slice(0, -2).concat(before).join(" "))
+    )
+      break;
     listed = afterComma;
     words.pop();
     words[words.length - 1] = before;
