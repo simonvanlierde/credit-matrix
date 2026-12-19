@@ -305,6 +305,8 @@ def export(run: Path, out: Path) -> dict[str, int]:
     config = json.loads((run / "config.json").read_text(encoding="utf-8"))
     if config["init"]:  # the run it started from, by name: a local path means nothing on the Hub
         config["init"] = Path(config["init"]).parent.name
+    if Path(config["model"]).is_dir():  # a local base model by its folder name, not this host's path
+        config["model"] = Path(config["model"]).name
     (out / "run.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     seq = AutoModelForSequenceClassification.from_pretrained(run / "checkpoint", attn_implementation="eager")
     model = _model(torch, seq).eval()
