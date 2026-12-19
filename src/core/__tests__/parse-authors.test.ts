@@ -7,7 +7,9 @@ import {
   createAuthor,
   deduplicateAuthorInitials,
   isSuffix,
+  NAME_CREDENTIALS,
   NAME_GIVEN_ENDS,
+  NAME_TITLES,
   nameWords,
   normalizeRoster,
   parseAuthorText,
@@ -241,9 +243,28 @@ describe("titles and credentials", () => {
     expect(parseNameParts("Ada Lovelace, Ma")).toEqual({ firstName: "Ada", middleName: "Lovelace", surname: "Ma" });
   });
 
+  it.each(NAME_CREDENTIALS)("drops the credential %s after a comma", (credential) => {
+    expect(parseNameParts(`Ada Lovelace, ${credential.toUpperCase()}`)).toEqual(ada);
+  });
+
+  it.each(NAME_TITLES)("drops the title %s before a name", (title) => {
+    expect(parseNameParts(`${title[0]?.toUpperCase()}${title.slice(1)}. Ada Lovelace`)).toEqual(ada);
+  });
+
+  it.each([
+    ["PhD", { firstName: "PhD", middleName: "", surname: "" }],
+    ["Dr.", { firstName: "Dr", middleName: "", surname: "" }],
+    // A name with neither comes back as written.
+    ["van  der Maas, Anne", { firstName: "Anne", middleName: "", surname: "van  der Maas" }],
+    ["van der Waals, Johannes M.D.", { firstName: "Johannes", middleName: "M", surname: "van der Waals" }],
+  ])("reads %s whole", (name, parts) => {
+    expect(parseNameParts(name)).toEqual(parts);
+  });
+
   it("keeps a credential after a comma with the name in a list", () => {
     expect(splitNameList("Ada Lovelace, MD, Grace Hopper, Ph.D.")).toEqual(["Ada Lovelace, MD", "Grace Hopper, Ph.D."]);
     expect(splitNameList("King, Martin, Jr., M.D.")).toEqual(["King, Martin, Jr., M.D."]);
+    expect(splitNameList("King, Martin, Jr., MD")).toEqual(["King, Martin, Jr., MD"]);
     expect(parseAuthorText("Lovelace, Ada, M.D.\nHopper, Grace").map((a) => a.initials)).toEqual(["AL", "GH"]);
   });
 });

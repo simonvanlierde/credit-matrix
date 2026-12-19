@@ -95,23 +95,27 @@
 }
 
 // core's isTitle: "Dr." and "Dr", but not "DR", which may be initials.
-#let _is-title(word) = lower(word.replace(regex("\.$"), "")) in _data.titles and (word.ends-with(".") or upper(word) != word)
+#let _is-title(word) = word.match(regex("(?i)^(?:" + _data.titles.join("|") + ")\\.?$")) != none and (word.ends-with(".") or upper(word) != word)
 
-// core's withoutTitles: "Dr. Ada Lovelace, M.D., Ph.D." is "Ada Lovelace"; two words and more than a bare surname
-// stay, and in an inverted name a credential needs its own comma ("Curie, Marie M.S." ends in initials).
+// core's CREDENTIAL_END_RE and TITLE_START_RE: a name with neither comes back as written.
+#let _credential-end = regex("(?i)(?:" + _data.credentials.map(c => c.clusters().join("\\.*")).join("|") + ")\\.*,?[\\s\\x{FEFF}]*$")
+#let _title-start = regex("(?i)^[\\s\\x{FEFF}]*(?:" + _data.titles.join("|") + ")(?:[\\s.]|$)")
+
+// core's withoutTitles: "Dr. Ada Lovelace, M.D., Ph.D." is "Ada Lovelace"; more than a bare surname stays,
+// and in an inverted name a credential needs its own comma ("Curie, Marie M.S." ends in initials).
 #let _drop-titles(name) = {
+  if name.match(_credential-end) == none and name.match(_title-start) == none { return name }
   let words = _words(name)
   let listed = false
-  while words.len() > 2 {
-    let last = words.last().replace(regex(",$"), "")
-    let before = words.at(-2).replace(regex(",$"), "")
-    let after-comma = before != words.at(-2)
-    let inverted = not (after-comma or listed) and words.slice(0, -2).any(w => w.ends-with(","))
-    if inverted or not _is-credential(last, after-comma or listed) or _is-surname-part((words.slice(0, -2) + (before,)).join(" ")) { break }
+  while words.len() > 1 {
+    let before = words.at(-2)
+    let after-comma = before.ends-with(",")
+    let inverted = not (after-comma or listed) and words.any(w => w.ends-with(","))
+    if inverted or not _is-credential(words.last(), after-comma or listed) or _is-surname-part(words.slice(0, -1).join(" ")) { break }
     listed = after-comma
-    words = words.slice(0, -2) + (before,)
+    words = words.slice(0, -2) + (if after-comma { before.slice(0, -1) } else { before },)
   }
-  while words.len() > 2 and _is-title(words.first()) and not _is-surname-part(words.slice(1).join(" ")) {
+  while words.len() > 1 and _is-title(words.first()) and not _is-surname-part(words.slice(1).join(" ")) {
     words = words.slice(1)
   }
   words.join(" ", default: "")

@@ -127,14 +127,20 @@ const CREDENTIALS = new Set(NAME_CREDENTIALS);
 
 /** Titles written before a name ("Dr.", "Prof."), lower case without the dot. */
 export const NAME_TITLES: readonly string[] = ["dr", "prof"];
-const TITLES = new Set(NAME_TITLES);
+const TITLE_RE = new RegExp(`^(?:${NAME_TITLES.join("|")})\\.?$`, "iu");
+// Names that may end in a credential or start with a title. Wider than either: `withoutTitles` decides.
+const CREDENTIAL_END_RE = new RegExp(
+  `(?:${NAME_CREDENTIALS.map((c) => [...c].join("\\.*")).join("|")})\\.*,?\\s*$`,
+  "iu",
+);
+const TITLE_START_RE = new RegExp(`^\\s*(?:${NAME_TITLES.join("|")})(?:[\\s.]|$)`, "iu");
 
 /**
  * A credential after a name: one with dots ("M.D.") or a capital inside ("PhD", "MSc") anywhere, and one
  * in capitals after a comma ("Ada Lovelace, MD"). Capitals alone stay, as "Lovelace MD" may be initials,
  * and so does a capitalised word, a name in "Jun Ma" and "Li Wei, Ma, Chen Jing".
  */
-function isCredential(word: string, afterComma = false): boolean {
+function isCredential(word: string, afterComma: boolean): boolean {
   const bare = word.replaceAll(".", "");
   if (!CREDENTIALS.has(bare.toLowerCase())) return false;
   return word.includes(".") || (/\p{Lu}/u.test(bare.slice(1)) && (afterComma || bare !== bare.toUpperCase()));
@@ -142,65 +148,39 @@ function isCredential(word: string, afterComma = false): boolean {
 
 /** A title before a name, unless in capitals without a dot ("DR van Leeuwenhoek" has initials). */
 function isTitle(word: string): boolean {
-  return TITLES.has(word.replace(/\.$/, "").toLowerCase()) && (word.endsWith(".") || word !== word.toUpperCase());
+  return TITLE_RE.test(word) && (word.endsWith(".") || word !== word.toUpperCase());
 }
 
 /**
  * The name without the titles before it and the credentials after it ("Dr. Ada Lovelace, M.D., Ph.D." is
- * "Ada Lovelace"), keeping at least two words and more than a bare surname, so "Dr. Lovelace" stays whole and
- * "Lovelace, M.D." and "de Lovelace, MD" keep their initials. In a name already inverted, a credential needs
- * a comma of its own ("Lovelace, Ada, M.D."), as "Curie, Marie M.S." ends in initials. Two words before a
- * comma read as a name, so "Santos Silva, M.A." and "Zhang Wei, M.D." lose what may be initials.
+ * "Ada Lovelace"), keeping more than a bare surname, so "Dr. Lovelace" stays whole and "Lovelace, M.D."
+ * and "de Lovelace, MD" keep their initials. In a name already inverted, a credential needs a comma of its
+ * own ("Lovelace, Ada, M.D."), as "Curie, Marie M.S." ends in initials. Two words before a comma read as a
+ * name, so "Santos Silva, M.A." and "Zhang Wei, M.D." lose what may be initials. A name with neither comes
+ * back as written.
  */
 function withoutTitles(name: string): string {
-  // Most names have neither: skip the word split for them, as share links parse every name.
-  if (
-    !(CREDENTIALS.has(lastWord(name).replaceAll(".", "").toLowerCase()) || TITLES.has(firstWord(name).toLowerCase()))
-  ) {
-    return name;
-  }
+  // Share links parse every name, and most have neither: skip the word split for them.
+  if (!(CREDENTIAL_END_RE.test(name) || TITLE_START_RE.test(name))) return name;
   const words = name.trim().split(/\s+/);
   // A word before ", PhD" is a credential in any form ("Lovelace MD, PhD").
   let listed = false;
-  while (words.length > 2) {
-    const last = (words.at(-1) ?? "").replace(/,$/, "");
-    const before = (words.at(-2) ?? "").replace(/,$/, "");
-    const afterComma = before !== words.at(-2);
-    const inverted = !(afterComma || listed) && words.slice(0, -2).some((word) => word.endsWith(","));
+  while (words.length > 1) {
+    const before = words.at(-2) as string;
+    const afterComma = before.endsWith(",");
+    const inverted = !(afterComma || listed) && words.some((word) => word.endsWith(","));
     if (
       inverted ||
-      !isCredential(last, afterComma || listed) ||
-      isSurnamePart(words.slice(0, -2).concat(before).join(" "))
+      !isCredential(words.at(-1) as string, afterComma || listed) ||
+      isSurnamePart(words.slice(0, -1).join(" "))
     )
       break;
     listed = afterComma;
     words.pop();
-    words[words.length - 1] = before;
+    words[words.length - 1] = afterComma ? before.slice(0, -1) : before;
   }
-  while (words.length > 2 && isTitle(words[0] ?? "") && !isSurnamePart(words.slice(1).join(" "))) words.shift();
+  while (words.length > 1 && isTitle(words[0] as string) && !isSurnamePart(words.slice(1).join(" "))) words.shift();
   return words.join(" ");
-}
-
-const WORD_END_RE = /[\s,]/u;
-const SPACE_RE = /\s/u;
-const TITLE_END_RE = /[\s.]/u;
-
-/** The last word of a name, without the spaces and commas after it. */
-function lastWord(name: string): string {
-  let end = name.length;
-  while (end > 0 && WORD_END_RE.test(name[end - 1] as string)) end -= 1;
-  let start = end;
-  while (start > 0 && !WORD_END_RE.test(name[start - 1] as string)) start -= 1;
-  return name.slice(start, end);
-}
-
-/** The first word of a name, up to a space or dot. */
-function firstWord(name: string): string {
-  let start = 0;
-  while (start < name.length && SPACE_RE.test(name[start] as string)) start += 1;
-  let end = start;
-  while (end < name.length && !TITLE_END_RE.test(name[end] as string)) end += 1;
-  return name.slice(start, end);
 }
 
 /** `nameWords` of a name whose last word keeps its dots. */

@@ -403,6 +403,11 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
       "DR Ada Lovelace",
       "Jun Ma",
       "Ada Lovelace, Ma",
+      "van  der Maas, Anne",
+      "van der Waals, Johannes M.D.",
+      "Ada Lovelace MD, PhD",
+      "PhD",
+      "Dr.",
       "",
     ];
     const typ = (text: string) => JSON.stringify(text).replace(/\\u([0-9a-fA-F]{4})/g, "\\u{$1}");
