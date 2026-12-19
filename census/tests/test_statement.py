@@ -121,6 +121,24 @@ def test_semicolon_and_continues_a_name_list():
     assert parsed.assignments == {(0, "conceptualization")}
     parsed = parse_statement("Conceptualization, A.P.; and N.Z.:software.", AUTHORS)
     assert parsed.assignments == {(0, "conceptualization"), (1, "software")}
+    # In a role-first statement, a dotted name ends the list before a role label or an "All authors" sentence,
+    # not before a bare role ("and N.Z. Methodology.") or more names.
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. Methodology, A.P.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "conceptualization"), (0, "methodology")}
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. Methodology, K.I.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "conceptualization")}
+    for text in (
+        "Conceptualization, A.P.; and N.Z. methodology, L.-J.Z.",
+        "Conceptualization, A.P.; and N.Z. All authors",
+    ):
+        assert (1, "conceptualization") in parse_statement(text, AUTHORS).assignments, text
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. Methodology.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "methodology")}
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. L.-J.Z. and Q.L. gave advice.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization")}
+    # In an author-first statement, it opens the next clause.
+    parsed = parse_statement("A.P. Conceptualization; and N.Z. Methodology, Software.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "methodology"), (1, "software")}
 
 
 def test_all_authors_contributing_is_an_assignment():
