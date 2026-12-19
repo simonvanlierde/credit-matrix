@@ -87,7 +87,36 @@
   words.len() > 0 and words.len() <= 3 and words.all(w => w.match(regex("^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|\p{L}\.(?:-?\p{L}\.?)*)$")) != none)
 }
 
+// core's isCredential: dotted ("M.D."), a capital inside ("PhD"), or any form after a comma.
+#let _is-credential(word, after-comma) = {
+  let bare = word.replace(".", "")
+  if lower(bare) not in _data.credentials { return false }
+  after-comma or word.contains(".") or (upper(bare) != bare and bare.slice(1).match(regex("\p{Lu}")) != none)
+}
+
+// core's isTitle: "Dr." and "Dr", but not "DR", which may be initials.
+#let _is-title(word) = lower(word.replace(regex("\.$"), "")) in _data.titles and (word.ends-with(".") or upper(word) != word)
+
+// core's withoutTitles: "Dr. Ada Lovelace, M.D., Ph.D." is "Ada Lovelace"; two words and more than a bare surname stay.
+#let _drop-titles(name) = {
+  let words = _words(name)
+  let listed = false
+  while words.len() > 2 {
+    let last = words.last().replace(regex(",$"), "")
+    let before = words.at(-2).replace(regex(",$"), "")
+    let after-comma = before != words.at(-2)
+    if not _is-credential(last, after-comma or listed) or _is-surname-part((words.slice(0, -2) + (before,)).join(" ")) { break }
+    listed = after-comma
+    words = words.slice(0, -2) + (before,)
+  }
+  while words.len() > 2 and _is-title(words.first()) and not _is-surname-part(words.slice(1).join(" ")) {
+    words = words.slice(1)
+  }
+  words.join(" ", default: "")
+}
+
 #let _name-parts(name) = {
+  let name = _drop-titles(name)
   let halves = _drop-comma-suffix(name).split(",").map(p => p.trim()).filter(p => p != "")
   if halves.len() == 2 and _is-surname-part(halves.at(0)) and _is-given-part(halves.at(1)) {
     let given = _name-words(halves.at(1))

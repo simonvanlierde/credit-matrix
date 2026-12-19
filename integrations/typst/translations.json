@@ -128,6 +128,33 @@
     "rosario",
     "socorro"
   ],
+  "credentials": [
+    "ba",
+    "bs",
+    "bsc",
+    "dds",
+    "dmd",
+    "dphil",
+    "dvm",
+    "edd",
+    "ma",
+    "mba",
+    "mbbs",
+    "mbchb",
+    "md",
+    "mph",
+    "mphil",
+    "ms",
+    "msc",
+    "pharmd",
+    "phd",
+    "pt",
+    "rn"
+  ],
+  "titles": [
+    "dr",
+    "prof"
+  ],
   "locales": {
     "en": {
       "roles": {

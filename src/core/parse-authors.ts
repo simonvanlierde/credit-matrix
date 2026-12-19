@@ -37,8 +37,10 @@ import { CREDIT_ROLES } from "./credit-roles";
  *    devotional given-name end (`NAME_GIVEN_ENDS`: "Maria de Fátima Silva")
  *  - A trailing suffix (`NAME_SUFFIXES`, any accent: "Jr.", "Júnior") ends the
  *    name, not the surname
+ *  - Titles before the name and credentials after it (`withoutTitles`: "Dr.",
+ *    "Ada Lovelace, M.D., Ph.D.") are not name parts
  *  - Run-together initials split ("J.R.R." → "J", "R", "R"), but the last word
- *    keeps its dots, so a credential ("M.D.") stays one word
+ *    keeps its dots
  *
  * A single-token name (e.g. "Madonna") yields a firstName with empty
  * middleName and surname. That is intentional, not an error.
@@ -48,6 +50,7 @@ export function parseNameParts(name: string): {
   middleName: string;
   surname: string;
 } {
+  name = withoutTitles(name);
   const commaParts = splitCommaSuffix(name)[0]
     .split(",")
     .map((part) => part.trim())
@@ -64,7 +67,7 @@ export function parseNameParts(name: string): {
 
   // Keep the straight apostrophe plus the typographic (U+2019) and modifier
   // (U+02BC) variants that iOS/Word autocorrect emit, so "O'Brien" survives.
-  // The last word keeps its dots together: a credential ("M.D.", "Ph.D.") is one word, not initials.
+  // The last word keeps its dots together: an unknown credential is one word, not initials.
   const parts = name.includes(".") ? lastWordWhole(name) : nameWords(name);
 
   // Where the surname starts: the last token, pulled back over particles,
@@ -91,6 +94,77 @@ export function parseNameParts(name: string): {
   const middleName = surnameStart > 1 ? (parts[1] ?? "") : "";
 
   return { firstName, middleName, surname };
+}
+
+/**
+ * Degrees and licences written after a name ("Ph.D.", "MD"), lower case without dots. Exported so
+ * integrations that cannot run this code (the Typst package) read the same list.
+ */
+export const NAME_CREDENTIALS: readonly string[] = [
+  "ba",
+  "bs",
+  "bsc",
+  "dds",
+  "dmd",
+  "dphil",
+  "dvm",
+  "edd",
+  "ma",
+  "mba",
+  "mbbs",
+  "mbchb",
+  "md",
+  "mph",
+  "mphil",
+  "ms",
+  "msc",
+  "pharmd",
+  "phd",
+  "pt",
+  "rn",
+];
+const CREDENTIALS = new Set(NAME_CREDENTIALS);
+
+/** Titles written before a name ("Dr.", "Prof."), lower case without the dot. */
+export const NAME_TITLES: readonly string[] = ["dr", "prof"];
+const TITLES = new Set(NAME_TITLES);
+
+/**
+ * A credential after a name: one with dots ("M.D.") or a capital inside ("PhD", "MSc") anywhere, and
+ * any form after a comma ("Ada Lovelace, MD"). Capitals alone stay, as "Lovelace MD" may be initials and
+ * "Jun Ma" a surname.
+ */
+function isCredential(word: string, afterComma = false): boolean {
+  const bare = word.replaceAll(".", "");
+  if (!CREDENTIALS.has(bare.toLowerCase())) return false;
+  return afterComma || word.includes(".") || (bare !== bare.toUpperCase() && /\p{Lu}/u.test(bare.slice(1)));
+}
+
+/** A title before a name, unless in capitals without a dot ("DR van Leeuwenhoek" has initials). */
+function isTitle(word: string): boolean {
+  return TITLES.has(word.replace(/\.$/, "").toLowerCase()) && (word.endsWith(".") || word !== word.toUpperCase());
+}
+
+/**
+ * The name without the titles before it and the credentials after it ("Dr. Ada Lovelace, M.D., Ph.D." is
+ * "Ada Lovelace"), keeping at least two words and more than a bare surname, so "Dr. Lovelace" stays whole and
+ * "Lovelace, M.D." and "de Lovelace, MD" keep their initials.
+ */
+function withoutTitles(name: string): string {
+  const words = name.trim().split(/\s+/);
+  // A word before ", PhD" is a credential in any form ("Lovelace MD, PhD").
+  let listed = false;
+  while (words.length > 2) {
+    const last = (words.at(-1) ?? "").replace(/,$/, "");
+    const before = (words.at(-2) ?? "").replace(/,$/, "");
+    const afterComma = before !== words.at(-2);
+    if (!isCredential(last, afterComma || listed) || isSurnamePart(words.slice(0, -2).concat(before).join(" "))) break;
+    listed = afterComma;
+    words.pop();
+    words[words.length - 1] = before;
+  }
+  while (words.length > 2 && isTitle(words[0] ?? "") && !isSurnamePart(words.slice(1).join(" "))) words.shift();
+  return words.join(" ");
 }
 
 /** `nameWords` of a name whose last word keeps its dots. */
@@ -671,9 +745,9 @@ function splitCommaLine(line: string): string[] {
   // "Santos, Junior, Silva, Ana": the chunks pair up as inverted names before "Junior" can be a suffix.
   const pairs = invertedPairs(chunks);
   if (pairs) return pairs;
-  // A suffix after a comma stays with the name before it ("Martin Luther King, Jr.").
+  // A suffix or credential after a comma stays with the name before it ("Martin Luther King, Jr.", "Ada Lovelace, MD").
   const merged = chunks.reduce<string[]>((kept, chunk) => {
-    if (kept.length > 0 && isSuffix(chunk)) kept.push(`${kept.pop()}, ${chunk}`);
+    if (kept.length > 0 && (isSuffix(chunk) || isCredential(chunk, true))) kept.push(`${kept.pop()}, ${chunk}`);
     else kept.push(chunk);
     return kept;
   }, []);
@@ -696,6 +770,8 @@ function invertedPairs(chunks: string[]): string[] | undefined {
   for (let i = 0; i < parts.length; i += 2) {
     const surname = parts[i] ?? "";
     const given = parts[i + 1] ?? "";
+    // "King, Martin, Jr., M.D.": a suffix and a credential are no name.
+    if (isSuffix(surname) && isCredential(given, true)) return undefined;
     if (!isSurnamePart(surname) || !isGivenNamePart(given.split(",")[0] ?? "")) return undefined;
     pairs.push(`${surname}, ${given}`);
   }
