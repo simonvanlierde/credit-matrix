@@ -52,13 +52,6 @@
       matchPackageNames: ["tsdown"],
       allowedVersions: "<=0.23.0",
     },
-    // Playwright 1.65.x ships Firefox build 1572, which crashes the page ("frame.evaluate: Page crashed")
-    // when axe reads ariaLabelledByElements (microsoft/playwright#44135, Mozilla bug 2090055). Build 1578
-    // in the 1.66 alphas passes. Drop this rule once a 1.66 release is merged.
-    {
-      matchPackageNames: ["@playwright/test"],
-      allowedVersions: "!/^1\\.65\\./",
-    },
     // Core and the Vitest runner must move together.
     {
       matchPackageNames: ["/^@stryker-mutator\\//"],
