@@ -266,6 +266,53 @@ describe("parseStatement", () => {
     expect(pairsOf("Conceptualization, A.P.; and N.Z. L.-J.Z. and Q.L. gave advice.", AUTHORS)).toEqual([
       [0, "conceptualization"],
     ]);
+    // Roles with no name before the full stop are the last author's own, in any statement.
+    for (const [text, pairs] of [
+      [
+        "Conceptualization, A.P.; and N.Z. Methodology, Software.",
+        [
+          [0, "conceptualization"],
+          [1, "methodology"],
+          [1, "software"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; and N.Z. Methodology: Software.",
+        [
+          [0, "conceptualization"],
+          [1, "methodology"],
+          [1, "software"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; and N.Z. Writing – original draft, Writing – review & editing.",
+        [
+          [0, "conceptualization"],
+          [1, "writing-original-draft"],
+          [1, "writing-review-editing"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; Supervision, Q.L.; and N.Z. Methodology, Software.",
+        [
+          [0, "conceptualization"],
+          [1, "methodology"],
+          [1, "software"],
+          [3, "supervision"],
+        ],
+      ],
+      [
+        "Conceptualization, A.P.; and N.Z. Methodology, Software, Q.L.",
+        [
+          [0, "conceptualization"],
+          [1, "conceptualization"],
+          [3, "methodology"],
+          [3, "software"],
+        ],
+      ],
+    ] as const) {
+      expect(pairsOf(text, AUTHORS), text).toEqual(pairs);
+    }
     // In an author-first statement, it opens the next clause.
     expect(pairsOf("A.P. Conceptualization; and N.Z. Methodology, Software.", AUTHORS)).toEqual([
       [0, "conceptualization"],

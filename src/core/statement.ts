@@ -651,7 +651,7 @@ interface Lookup {
 
 const SEMICOLON_AND_RE = /;\s*and\s+/y;
 const LIST_END_RE = /\s*(?:[;.]|$)/y;
-const LABEL_END_RE = /\s*[,:]/y;
+const CLAUSE_STOP_RE = /[;.]/;
 const SPACE_RE = /\s+/y;
 // "Writing, review, and editing" or "writing review editing" without a dash: review and editing, plus the
 // original draft unless the statement names someone for it. Stands in for the slug until the end of a parse.
@@ -727,14 +727,21 @@ function joins(lookup: Lookup, start: number, pos: number): boolean {
 }
 
 /**
- * Whether a clause of a role-first statement opens at `pos`: a role before its names ("Methodology, K.I.",
- * "Supervision: F.D.") or a sentence about all authors.
+ * Whether a clause of a role-first statement opens at `pos`: roles before their names ("Methodology, K.I.",
+ * "Supervision: F.D.", "Methodology, Software, K.I.") or a sentence about all authors. Roles with no name
+ * before the next semicolon or full stop ("Methodology, Software.") are the last author's own.
  */
 function opensClause({ text, ordered, starts }: Lookup, pos: number): boolean {
   if (text.startsWith("All ", pos)) return true;
-  const next = ordered[bisectLeft(starts, pos)];
-  LABEL_END_RE.lastIndex = next?.[1] ?? 0;
-  return next?.[0] === pos && next[2] === "R" && LABEL_END_RE.test(text);
+  const first = bisectLeft(starts, pos);
+  if (starts[first] !== pos) return false;
+  let i = first;
+  while (ordered[i]?.[2] === "R") {
+    const next = ordered[i + 1];
+    if (!next || CLAUSE_STOP_RE.test(text.slice((ordered[i] as Mention)[1], next[0]))) return false;
+    i += 1;
+  }
+  return i > first && ordered[i]?.[2] === "A";
 }
 
 /**
