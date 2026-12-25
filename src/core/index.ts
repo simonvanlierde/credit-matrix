@@ -85,9 +85,11 @@ export {
   createAuthor,
   createGroup,
   groupInitials,
+  NAME_CREDENTIALS,
   NAME_GIVEN_ENDS,
   NAME_PARTICLES,
   NAME_SUFFIXES,
+  NAME_TITLES,
   normalizeRoster,
   parseAuthorText,
 } from "./parse-authors";

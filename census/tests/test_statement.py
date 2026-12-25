@@ -121,6 +121,66 @@ def test_semicolon_and_continues_a_name_list():
     assert parsed.assignments == {(0, "conceptualization")}
     parsed = parse_statement("Conceptualization, A.P.; and N.Z.:software.", AUTHORS)
     assert parsed.assignments == {(0, "conceptualization"), (1, "software")}
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z.:Methodology, K.I.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "methodology")}
+    text = "Conceptualization, A.P.; and N.Z. All authors have read the manuscript. All authors certify it."
+    assert parse_statement(text, AUTHORS).assignments == {(0, "conceptualization"), (1, "conceptualization")}
+    # In a role-first statement, a dotted name ends the list before a role label or an "All authors" sentence,
+    # not before a bare role ("and N.Z. Methodology.") or more names.
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. Methodology, A.P.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "conceptualization"), (0, "methodology")}
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. Methodology, K.I.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "conceptualization")}
+    for text in (
+        "Conceptualization, A.P.; and N.Z. methodology, L.-J.Z.",
+        "Conceptualization, A.P.; and N.Z. All authors",
+    ):
+        assert (1, "conceptualization") in parse_statement(text, AUTHORS).assignments, text
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. Methodology.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "methodology")}
+    parsed = parse_statement("Conceptualization, A.P.; and N.Z. L.-J.Z. and Q.L. gave advice.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization")}
+    # Roles with no name before the full stop are the last author's own, in any statement.
+    for text, pairs in [
+        (
+            "Conceptualization, A.P.; and N.Z. Methodology, Software.",
+            {(0, "conceptualization"), (1, "methodology"), (1, "software")},
+        ),
+        (
+            "Conceptualization, A.P.; and N.Z. Methodology: Software.",
+            {(0, "conceptualization"), (1, "methodology"), (1, "software")},
+        ),
+        (
+            "Conceptualization, A.P.; and N.Z. Writing – original draft, Writing – review & editing.",
+            {(0, "conceptualization"), (1, "writing-original-draft"), (1, "writing-review-editing")},
+        ),
+        (
+            "Conceptualization, A.P.; Supervision, Q.L.; and N.Z. Methodology, Software.",
+            {(0, "conceptualization"), (3, "supervision"), (1, "methodology"), (1, "software")},
+        ),
+        (
+            "Conceptualization, A.P.; and N.Z. Methodology, Software, Q.L.",
+            {(0, "conceptualization"), (1, "conceptualization"), (3, "methodology"), (3, "software")},
+        ),
+    ]:
+        assert parse_statement(text, AUTHORS).assignments == pairs, text
+    # Only dotted initials end the list there, only at roles that start right after them, and only before a
+    # full stop: as in main, these read the old way.
+    for text, pairs in [
+        (
+            "Conceptualization, A.P.; and N.Z. Methodology, Software. Q.L. wrote it.",
+            {(0, "conceptualization"), (1, "methodology"), (1, "software")},
+        ),
+        ("Conceptualization, A.P.; and N.Z. Lab methodology, Q.L.", {(3, "methodology"), (0, "conceptualization")}),
+        ("A.P. Conceptualization; and N.Z. All authors read it.", {(1, "conceptualization")}),
+        ("Conceptualization, A.P.; and NZ Methodology, Q.L.", {(0, "conceptualization"), (1, "methodology")}),
+        ("A.P. Conceptualization; and N.Z. Methodology, Q.L.", {(3, "methodology"), (0, "conceptualization")}),
+        ("Conceptualization, A.P.; and N.Z. Q.L. Methodology, L.-J.Z.", {(0, "conceptualization"), (2, "methodology")}),
+    ]:
+        assert parse_statement(text, AUTHORS).assignments == pairs, text
+    # In an author-first statement, it opens the next clause.
+    parsed = parse_statement("A.P. Conceptualization; and N.Z. Methodology, Software.", AUTHORS)
+    assert parsed.assignments == {(0, "conceptualization"), (1, "methodology"), (1, "software")}
 
 
 def test_all_authors_contributing_is_an_assignment():

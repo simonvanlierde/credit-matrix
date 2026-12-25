@@ -7,7 +7,9 @@ import {
   createAuthor,
   deduplicateAuthorInitials,
   isSuffix,
+  NAME_CREDENTIALS,
   NAME_GIVEN_ENDS,
+  NAME_TITLES,
   nameWords,
   normalizeRoster,
   parseAuthorText,
@@ -180,6 +182,92 @@ describe("parseNameParts", () => {
       middleName: "",
       surname: "",
     });
+  });
+});
+
+describe("titles and credentials", () => {
+  const ada = { firstName: "Ada", middleName: "", surname: "Lovelace" };
+  it.each([
+    ["Ada Lovelace M.D.", ada],
+    ["Ada Lovelace M.D.   ", ada],
+    ["Ada Lovelace Ph.D.", ada],
+    ["Ada Lovelace PhD", ada],
+    ["Ada Lovelace, M.D.", ada],
+    ["Ada Lovelace, MD", ada],
+    ["Ada Lovelace, M.D., Ph.D.", ada],
+    ["Ada Lovelace M.Sc.", ada],
+    ["Ada Lovelace MSc", ada],
+    ["Ada Lovelace, B.A.", ada],
+    ["Ada Lovelace, DPhil", ada],
+    ["Ada Lovelace MD, PhD", ada],
+    ["de Lovelace, MD", { firstName: "MD", middleName: "", surname: "de Lovelace" }],
+    ["Lovelace, Ada, M.D.", ada],
+    // An inverted name needs a comma before a credential: "M.S." here may be initials.
+    ["Lovelace, Ada M.D.", { ...ada, middleName: "M" }],
+    ["Curie, Marie M.S.", { firstName: "Marie", middleName: "M", surname: "Curie" }],
+    ["Lovelace, A. M.A.", { firstName: "A", middleName: "M", surname: "Lovelace" }],
+    ["Dr. Ada Lovelace", ada],
+    ["Dr Ada Lovelace", ada],
+    ["Prof. Dr. Ada Lovelace, Ph.D.", ada],
+    ["Ada B. Lovelace, MPH", { ...ada, middleName: "B" }],
+    ["Lovelace, A., Ph.D.", { ...ada, firstName: "A" }],
+    ["Martin Luther King, Jr., Ph.D.", { firstName: "Martin", middleName: "Luther", surname: "King" }],
+    ["Martin King Jr. M.D.", { firstName: "Martin", middleName: "", surname: "King" }],
+    ["King, Martin, Jr., M.D.", { firstName: "Martin", middleName: "", surname: "King" }],
+    // Two words stay a name: initials, a surname or a title with one name.
+    ["Lovelace, M.D.", { firstName: "M", middleName: "D", surname: "Lovelace" }],
+    ["Jun Ma", { firstName: "Jun", middleName: "", surname: "Ma" }],
+    ["Lovelace MD", { firstName: "Lovelace", middleName: "", surname: "MD" }],
+    ["Dr. Lovelace", { firstName: "Dr", middleName: "", surname: "Lovelace" }],
+    ["Dr. de Lovelace", { firstName: "Dr", middleName: "", surname: "de Lovelace" }],
+    ["DR Ada Lovelace", { firstName: "DR", middleName: "Ada", surname: "Lovelace" }],
+    ["DR. Ada Lovelace", ada],
+    // Capitals with no comma may be initials.
+    ["Ada Lovelace MD", { firstName: "Ada", middleName: "Lovelace", surname: "MD" }],
+  ])("reads %s without its title or credential", (name, parts) => {
+    expect(parseNameParts(name)).toEqual(parts);
+    expect(splitNameList(`${name}; Grace Hopper`)).toEqual([name.trim(), "Grace Hopper"]);
+  });
+
+  it.each([
+    ["Li Wei, Ma, Chen Jing", ["Li Wei", "Ma", "Chen Jing"]],
+    ["Li Wei, Ba, Chen Jing", ["Li Wei", "Ba", "Chen Jing"]],
+    ["Ada Lovelace, Ms, Grace Hopper", ["Ada Lovelace", "Ms", "Grace Hopper"]],
+    ["Ada Lovelace, MD, Grace Hopper", ["Ada Lovelace, MD", "Grace Hopper"]],
+    ["Ada Lovelace, PhD, Grace Hopper", ["Ada Lovelace, PhD", "Grace Hopper"]],
+  ])("reads a capitalised word in %s as a name, not a credential", (list, names) => {
+    expect(splitNameList(list)).toEqual(names);
+  });
+
+  it("keeps a capitalised word after a comma in one name", () => {
+    expect(parseNameParts("Ada Lovelace, Ma")).toEqual({ firstName: "Ada", middleName: "Lovelace", surname: "Ma" });
+  });
+
+  it.each(NAME_CREDENTIALS)("drops the credential %s after a comma", (credential) => {
+    expect(parseNameParts(`Ada Lovelace, ${credential.toUpperCase()}`)).toEqual(ada);
+  });
+
+  it.each(NAME_TITLES)("drops the title %s before a name", (title) => {
+    expect(parseNameParts(`${title[0]?.toUpperCase()}${title.slice(1)}. Ada Lovelace`)).toEqual(ada);
+  });
+
+  it.each([
+    ["PhD", { firstName: "PhD", middleName: "", surname: "" }],
+    ["Dr.", { firstName: "Dr", middleName: "", surname: "" }],
+    // A name with neither comes back as written.
+    ["van  der Maas, Anne", { firstName: "Anne", middleName: "", surname: "van  der Maas" }],
+    // The credential pass reads the words, so their spacing goes.
+    ["van  der Maas, Anne, M.D.", { firstName: "Anne", middleName: "", surname: "van der Maas" }],
+    ["van der Waals, Johannes M.D.", { firstName: "Johannes", middleName: "M", surname: "van der Waals" }],
+  ])("reads %s whole", (name, parts) => {
+    expect(parseNameParts(name)).toEqual(parts);
+  });
+
+  it("keeps a credential after a comma with the name in a list", () => {
+    expect(splitNameList("Ada Lovelace, MD, Grace Hopper, Ph.D.")).toEqual(["Ada Lovelace, MD", "Grace Hopper, Ph.D."]);
+    expect(splitNameList("King, Martin, Jr., M.D.")).toEqual(["King, Martin, Jr., M.D."]);
+    expect(splitNameList("King, Martin, Jr., MD")).toEqual(["King, Martin, Jr., MD"]);
+    expect(parseAuthorText("Lovelace, Ada, M.D.\nHopper, Grace").map((a) => a.initials)).toEqual(["AL", "GH"]);
   });
 });
 
@@ -503,11 +591,9 @@ describe("name parsing edge cases", () => {
     expect(parseNameParts("Curie, M.S.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     expect(parseNameParts("Curie, M.S")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
     expect(parseNameParts("Curie, M.S.K.")).toEqual({ firstName: "M", middleName: "S", surname: "Curie" });
-    // A dotted credential at the end stays one word, as before initials were split.
-    expect(parseNameParts("Ada Lovelace M.D.").surname).toBe("MD");
-    expect(parseNameParts("Ada Lovelace Ph.D.").surname).toBe("PhD");
-    expect(parseNameParts("Ada Lovelace, M.D.").surname).toBe("MD");
-    expect(parseNameParts("Ada Lovelace M.D.   ").surname).toBe("MD");
+    // An unknown dotted word at the end stays one word.
+    expect(parseNameParts("Ada Lovelace F.R.S.").surname).toBe("FRS");
+    expect(parseNameParts("Ada Lovelace F.R.S.   ").surname).toBe("FRS");
     expect(parseNameParts("J.R.R. 123")).toEqual({ firstName: "J", middleName: "R", surname: "R" });
     // A trailing hyphen is no initial.
     expect(parseNameParts("Smith, J.-")).toEqual({ firstName: "Smith", middleName: "", surname: "J-" });
