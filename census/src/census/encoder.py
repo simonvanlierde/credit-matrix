@@ -314,10 +314,11 @@ def predict_corpus(
             pair_rows([r["pmcid"] for r in rows], [decode(p, threshold) for p in probs], cut),
             schema=schema.with_metadata(fingerprints),
         )
-        with tempfile.NamedTemporaryFile(dir=out, suffix=".tmp") as pending:
-            pq.write_table(table, pending.name)
+        with tempfile.TemporaryDirectory(dir=out, prefix=".pending-") as stage:
+            pending = Path(stage) / part.name
+            pq.write_table(table, pending)
             try:
-                os.link(pending.name, part)
+                os.link(pending, part)
             except FileExistsError:
                 _check_part(part, fingerprints)
         done += len(rows)

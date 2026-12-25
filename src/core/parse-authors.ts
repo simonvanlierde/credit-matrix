@@ -238,12 +238,16 @@ export function groupInitials(name: string, alias?: string): string {
 }
 
 /** Group members as stored: clean names without ";", no blanks, no repeated person link. */
+export function normalizeGroupMemberName(name: string): string {
+  // CSV splits its Members cell on ";", so "Smith; J" would come back as two.
+  return cleanText(name.replaceAll(";", ",")).slice(0, MAX_AUTHOR_NAME_LENGTH).trimEnd();
+}
+
 function cleanMembers(members: readonly Member[] | undefined): Member[] {
   const linked = new Set<string>();
   const out: Member[] = [];
   for (const member of members ?? []) {
-    // CSV splits its Members cell on ";", so a name keeps none ("Smith; J" would come back as two).
-    const name = cleanText(member.name.replaceAll(";", ",")).slice(0, MAX_AUTHOR_NAME_LENGTH);
+    const name = normalizeGroupMemberName(member.name);
     if (!name || out.length >= MAX_GROUP_MEMBERS) continue;
     const personId = member.personId && !linked.has(member.personId) ? member.personId : undefined;
     if (personId) linked.add(personId);

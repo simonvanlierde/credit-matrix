@@ -117,7 +117,7 @@ def test_frame_uses_valid_doi_multi_author_and_pinned_roles():
             [
                 (2, "10.0000/example", "pinned", 2),
                 (1, "10.0000/solo", "pinned", 1),
-                (2, "10.0000/old", "old", 2),
+                (2, "10.0000/old", None, 2),  # retained for scoring, not for export
                 (2, "10.0000/different", "pinned", 3),
                 (2, "10.0000/,bad", "pinned", 2),
                 (2, "10.0000/no-local-role", "pinned", 2),

@@ -136,10 +136,7 @@
   let words = name.split(regex("\s+")).filter(_has-letter)
   let kept = if words.len() > 1 and lower(words.first()) == "the" { words.slice(1) } else { words }
   if kept.len() == 1 { return kept.first() }
-  let letters = kept.map(w => {
-    let first = w.codepoints().find(c => c.match(regex("\p{L}")) != none)
-    if upper(first).codepoints().len() == 1 { upper(first) } else { first }
-  }).join()
+  let letters = kept.map(w => upper(w.codepoints().find(c => c.match(regex("\p{L}")) != none))).join()
   if letters == none { name } else { letters }
 }
 
@@ -227,14 +224,14 @@
   let given = entry.at("initials", default: none)
   let group = entry.at("kind", default: "person") == "group"
   let alias = entry.at("alias", default: none)
-  let own = group or (type(given) == str and given.trim() != "")
+  let own = type(given) == str and given.trim() != ""
   (
     name: name,
     // What the heatmap's name mode shows: a group's alias, else the name.
     label: if group and type(alias) == str and alias.trim() != "" { alias.trim() } else { name },
-    initials: if group { _group-initials(name, alias) } else if own { given.trim() } else { _initials(name, parts) },
+    initials: if own { given.trim() } else if group { _group-initials(name, alias) } else { _initials(name, parts) },
     own-initials: own,
-    surname: parts.surname,
+    surname: if group { "" } else { parts.surname },
     ack: entry.at("contributorType", default: none) == "non-author" or entry.at("non-author", default: false),
     levels: _slugs.filter(s => scores.at(s, default: "none") != "none").map(s => (s, scores.at(s))).to-dict(),
     equal: entry.at("equalContribution", default: entry.at("equal-contribution", default: false)),
