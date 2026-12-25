@@ -34,6 +34,7 @@ test.describe("About page", () => {
       "https://simonvanlierde.com/citesync/",
     );
     await expect(page.locator("#privacy + p")).toContainText("Drafts stay in this browser's local storage");
+    await expect(article.getByText(/your browser agent can read contributor names, ORCID iDs and roles/)).toBeVisible();
     await expect(article.getByRole("link", { name: "accessibility statement" })).toHaveAttribute(
       "href",
       "/accessibility",

@@ -2053,6 +2053,9 @@ msgstr "无法在此设备上保存或加载字体。请允许网站数据后重
 msgid "aboutPrivacyFonts"
 msgstr "图表的自定义字体保存在此浏览器的 IndexedDB 中，直到你移除字体或清除网站数据。字体不会上传，也不会包含在共享草稿或 JSON 导出中。下载的图表会嵌入该字体。"
 
+msgid "aboutPrivacyWebMcp"
+msgstr "在支持 WebMCP 的浏览器中，浏览器代理可以读取当前打开的草稿中贡献者的姓名、ORCID iD 和角色。这些数据的处理方式取决于该代理。"
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "请选择小于 32 MiB 的字体。"
 

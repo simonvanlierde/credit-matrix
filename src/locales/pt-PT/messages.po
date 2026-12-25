@@ -2053,6 +2053,9 @@ msgstr "Não é possível guardar ou carregar o tipo de letra neste dispositivo.
 msgid "aboutPrivacyFonts"
 msgstr "Os tipos de letra personalizados das figuras permanecem no armazenamento IndexedDB deste navegador até os remover ou limpar os dados do site. Nunca são enviados nem incluídos em rascunhos partilhados ou exportações JSON. As figuras descarregadas incorporam o tipo de letra."
 
+msgid "aboutPrivacyWebMcp"
+msgstr "Nos navegadores que suportam WebMCP, o agente do navegador pode ler os nomes, os iDs ORCID e os papéis dos contribuidores no rascunho aberto. O tratamento desses dados depende do agente."
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "Escolha um tipo de letra com menos de 32 MiB."
 

@@ -2053,6 +2053,9 @@ msgstr "Impossible d’enregistrer ou de charger la police sur cet appareil. Aut
 msgid "aboutPrivacyFonts"
 msgstr "Les polices personnalisées des figures restent dans le stockage IndexedDB de ce navigateur jusqu’à leur suppression ou à l’effacement des données du site. Elles ne sont jamais envoyées et ne figurent pas dans les brouillons partagés ni dans les exports JSON. Les figures téléchargées intègrent la police."
 
+msgid "aboutPrivacyWebMcp"
+msgstr "Dans les navigateurs compatibles avec WebMCP, l’agent du navigateur peut lire les noms, les iD ORCID et les rôles des personnes du brouillon ouvert. Le traitement de ces données dépend de l’agent."
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "Choisissez une police de moins de 32 MiB."
 

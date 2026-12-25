@@ -2053,6 +2053,9 @@ msgstr "Die Schriftart kann auf diesem Gerät nicht gespeichert oder geladen wer
 msgid "aboutPrivacyFonts"
 msgstr "Eigene Schriftarten für Abbildungen bleiben im IndexedDB-Speicher dieses Browsers, bis du sie entfernst oder die Websitedaten löschst. Sie werden niemals hochgeladen und sind nicht in geteilten Entwürfen oder JSON-Exporten enthalten. Heruntergeladene Abbildungen betten die Schriftart ein."
 
+msgid "aboutPrivacyWebMcp"
+msgstr "In Browsern mit WebMCP kann der Browser-Agent die Namen, ORCID-iDs und Rollen der Mitwirkenden im geöffneten Entwurf lesen. Wie er diese Daten verarbeitet, hängt vom Agenten ab."
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "Wähle eine Schriftart unter 32 MiB."
 

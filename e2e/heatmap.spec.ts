@@ -549,10 +549,11 @@ test("opens the right-click level picker at the cursor on a wide window", async 
   // At this width the grid moves toward the window's centre, which must not carry the picker with it.
   await page.setViewportSize({ width: 1920, height: 1000 });
   const cell = page.locator(".contribution-cell").filter({ visible: true }).first();
+  await cell.scrollIntoViewIfNeeded();
   const box = await cell.boundingBox();
   if (!box) throw new Error("Expected a cell");
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await page.mouse.click(at.x, at.y, { button: "right" });
+  await cell.click({ button: "right" });
   const picker = await page.getByRole("dialog").boundingBox();
   if (!picker) throw new Error("Expected the picker");
   expect(Math.abs(picker.x - at.x)).toBeLessThan(12);

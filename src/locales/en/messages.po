@@ -2053,6 +2053,9 @@ msgstr "Cannot save or load the font on this device. Allow site data and try aga
 msgid "aboutPrivacyFonts"
 msgstr "Custom figure fonts stay in this browser’s IndexedDB storage until you remove them or clear site data. They are never uploaded and are not included in shared drafts or JSON exports. Downloaded figures embed the font."
 
+msgid "aboutPrivacyWebMcp"
+msgstr "In browsers with WebMCP, your browser agent can read contributor names, ORCID iDs and roles from the open draft. How it handles that data depends on the agent."
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "Choose a font smaller than 32 MiB."
 

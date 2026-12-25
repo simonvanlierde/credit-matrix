@@ -33,6 +33,7 @@ jobs, and the outside services. Attacks that need the user's device are out of
 | Boundary | What crosses it | Treatment |
 | --- | --- | --- |
 | User's browser | All app code and drafts | Trusted |
+| Browser agent (WebMCP) | Contributor names, ORCID iDs and roles from the open draft | The browser provides access to its agent. The app excludes co-author answers from tool results and shows an Undo action for changes ([WebMCP](interface.md#webmcp)) |
 | Static host (Cloudflare) | Built files, headers in [`_headers`](../public/_headers) | Trusted to serve what CI built. Runs no code of ours |
 | ORCID | An iD out, a name back; sign-in; public signing keys | Schema-checked ([`orcid-lookup.ts`](../src/core/orcid-lookup.ts), [`orcid-proof.ts`](../src/core/orcid-proof.ts)) |
 | Crossref, DataCite | A DOI out, metadata back | Schema-checked ([`doi-lookup.ts`](../src/core/doi-lookup.ts)) |
@@ -67,17 +68,17 @@ jobs, and the outside services. Attacks that need the user's device are out of
 
 | # | Weakness | Counter | Evidence |
 | --- | --- | --- | --- |
-| T1 | XSS through rendering | React escapes text. The only raw HTML is a constant script. The web element's SVG passes every name and label through `escapeXml` | [`layout.tsx`](../src/app/layout.tsx), [`element.ts`](../src/core/element.ts), [`heatmap-svg.ts`](../src/core/export/heatmap-svg.ts) |
-| T2 | Injected inline script | One CSP for the site: `default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'none'`, `frame-ancestors 'none'`, narrow `connect-src`. The build swaps `'unsafe-inline'` in `script-src` for script hashes or fails; `'wasm-unsafe-eval'` there runs only WebAssembly (HarfBuzz for figure text), never JavaScript `eval`. Also nosniff, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS | [`_headers`](../public/_headers), [`postbuild.mjs`](../scripts/postbuild.mjs) |
+| T1 | XSS through rendering | React escapes draft text. The site inserts markup from repository Markdown and build-time scripts. The web element's SVG passes every name and label through `escapeXml` | [`markdown.ts`](../src/lib/markdown.ts), [`layout.tsx`](../src/app/layout.tsx), [`element.ts`](../src/core/element.ts), [`heatmap-svg.ts`](../src/core/export/heatmap-svg.ts) |
+| T2 | Injected inline script | Pages use a CSP header and a second policy in each page that allows its inline scripts by hash. The build fails if it cannot add that policy. The citation and statement reader workers have their own CSP headers. `'wasm-unsafe-eval'` permits WebAssembly compilation without permitting JavaScript `eval` | [`_headers`](../public/_headers), [`postbuild.mjs`](../scripts/postbuild.mjs) |
 | T3 | Injection through exports | XML and SVG escape the five entities and drop characters XML cannot hold. CSV prefixes cells a spreadsheet could read as a formula | [`escape-xml.ts`](../src/core/export/escape-xml.ts), [`csv.ts`](../src/core/export/csv.ts) |
 | T4 | Oversized input | 2 MB cap on files, pasted text and the element's fetch. Names capped at 500 characters, drafts at 420 contributors | [`author.ts`](../src/core/author.ts), [`ImportModal.tsx`](../src/components/ImportModal.tsx), [`parse-authors.ts`](../src/core/parse-authors.ts) |
 | T5 | Malformed input | JSON through a Zod schema. Property tests feed random strings to `importAny` and random JSON to the share payload reader | [`json.ts`](../src/core/export/json.ts), [`properties.test.ts`](../src/core/__tests__/properties.test.ts) |
 | T6 | XML entity attacks (XXE, billion laughs) | `parseXml` refuses `<!ENTITY` and `<!ATTLIST` (any case) before `DOMParser` (app) or linkedom (CLI, after a tag-balance check) runs | [`xml-import.ts`](../src/core/export/xml-import.ts), [`cli.ts`](../src/core/cli.ts), [`xml.test.ts`](../src/core/__tests__/xml.test.ts) |
-| T7 | Malicious share link | Must match `#s=` plus base64url, with a length cap. Inflate stops at 2 MB. Payload must be version 2 with a consistent envelope. Scores clamp to 0 to 100. Failure opens the normal app | [`share-link.ts`](../src/core/share-link.ts), [`share-payload.ts`](../src/core/share-payload.ts) |
+| T7 | Malicious share link | Must match `#s=` plus base64url, with a length cap. Inflate stops at 2 MB. Payload must be version 2 or 3 with a consistent envelope. Scores clamp to 0 to 100. Failure opens the normal app | [`share-link.ts`](../src/core/share-link.ts), [`share-payload.ts`](../src/core/share-payload.ts) |
 | T8 | Reply overwrites the lead's data | An ask link holds only one co-author's row. A reply sits beside the lead's row until settled by hand in Review | [`share-payload.ts`](../src/core/share-payload.ts), [ADR 0002](adr/0002-no-accounts-or-server-side-storage.md) |
 | T9 | Forged ORCID proof | `nonce` is the SHA-256 of the reply payload. RS256 against ORCID's key set over HTTPS, issuer `https://orcid.org`, audience includes our client id. Random `state` in `sessionStorage`. The lead re-checks on arrival and on import, and keeps a proof only for the row id it signed and that answer. Details below. | [`orcid-proof.ts`](../src/core/orcid-proof.ts), [`orcid-sign-in.ts`](../src/lib/orcid-sign-in.ts), [`ask.ts`](../src/core/ask.ts), [`ReviewPanel.tsx`](../src/components/ReviewPanel.tsx) |
 | T10 | Hijacked dependency or action | Frozen `pnpm-lock.yaml` and `census/uv.lock`. pnpm refuses releases under 3 days old; Renovate and uv wait 7 days. Actions pinned by digest | [`ci.yml`](../.github/workflows/ci.yml), [`pnpm-workspace.yaml`](../pnpm-workspace.yaml), [`renovate.json5`](../renovate.json5), [`pyproject.toml`](../census/pyproject.toml) |
-| T11 | Stolen CI credentials | Default `contents: read`. Five jobs can request OIDC: `attest`, `publish`, `release` and Scorecard run no project code; CodSpeed does (residual risk). Forks get no token and no Cloudflare secrets | [`codspeed.yml`](../.github/workflows/codspeed.yml), [`scorecard.yml`](../.github/workflows/scorecard.yml), [deploy](deploy.md) |
+| T11 | Stolen CI credentials | Default `contents: read`. The site's `attest` job, npm's `publish` and `release` jobs, and Scorecard can request OIDC without running project code. Both CodSpeed jobs can request OIDC and run project code (see below). Fork PRs receive no Cloudflare secrets | [`codspeed.yml`](../.github/workflows/codspeed.yml), [`scorecard.yml`](../.github/workflows/scorecard.yml), [deploy](deploy.md) |
 | T12 | Tampered build or release | Provenance attested for each deployed file and release tarball. Release drafts include the `credit-matrix` tarball, its provenance bundle and an attested SBOM (for that tarball only). npm publishes with `--provenance` and no stored token; `credit-matrix-fonts` has npm provenance only. CLI-downloaded figure fonts from jsDelivr must match shipped SHA-256 hashes or they are refused. Scorecard runs | [`release-core.yml`](../.github/workflows/release-core.yml), [`scorecard.yml`](../.github/workflows/scorecard.yml) |
 | T13 | Data leaving the browser | No Cloudflare Worker code. Lookups send only the typed iD or DOI, plus the site's contact address as Crossref's `mailto`. Citation files convert in a browser worker from this site's own files and are never uploaded. Links use the fragment, cleared once read | [`HeaderActions.tsx`](../src/components/HeaderActions.tsx), [`doi-lookup.ts`](../src/core/doi-lookup.ts), [`_headers`](../public/_headers) |
 | T14 | Hostile census XML | lxml with `resolve_entities=False`, `no_network=True`, no comments or processing instructions. Bulk files checked against committed SHA-256 hashes. Output reaches the app only as a committed JSON file of counts and shares, no names | [`jats.py`](../census/src/census/jats.py), [`rows.py`](../census/src/census/rows.py), [`bulk.py`](../census/src/census/bulk.py), [`field-norms.ts`](../src/lib/field-norms.ts) |
@@ -90,13 +91,15 @@ The lead trusts the channel a reply arrives by (email, Slack), and the sign-in p
 
 - **Undeclared entity references** such as `&eacute;`. linkedom keeps them as text; what each
   browser's `DOMParser` does is not verified, so the app and CLI may read a name differently.
-- **Previews hold a Cloudflare token.** The `preview` job runs a same-repo pull request's `wrangler`
-  (Renovate's included) with the `preview` token, and that environment has no branch rule. What the
-  token can do beyond uploading a preview is not verified.
+- **Previews hold a Cloudflare token.** For a ready, same-repo pull request from a non-bot account, the
+  `preview` job runs that branch's `wrangler` with the `preview` token. What the token can do beyond
+  uploading a preview is not verified.
 - **Deploy holds a Cloudflare token.** Renovate automerges minor and patch updates and `main`
   deploys, so a hijacked `wrangler` or dependency could take the token. The 7-day wait is the guard.
-- **Benchmarks hold an OIDC token.** CodSpeed runs census code from same-repo branches with it. npm
-  and Cloudflare do not accept it.
+- **Benchmarks hold an OIDC token.** CodSpeed can run both the Census and TypeScript benchmarks
+  from pull requests. npm and Cloudflare do not accept the CodSpeed token.
+- **Browser agents can read draft data.** With WebMCP, the browser agent can receive names,
+  ORCID iDs and roles. Its handling of tool results depends on the agent.
 - **The CLI bundles `zod` and linkedom**, so their fixes reach CLI users only in a new release
   ([`tsdown.config.ts`](../src/core/tsdown.config.ts)). The CLI has no size cap, but reads only
   local input.

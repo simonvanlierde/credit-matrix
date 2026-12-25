@@ -2053,6 +2053,9 @@ msgstr "Het lettertype kan niet worden opgeslagen of geladen op dit apparaat. St
 msgid "aboutPrivacyFonts"
 msgstr "Aangepaste lettertypen voor figuren blijven in de IndexedDB-opslag van deze browser totdat je ze verwijdert of de sitegegevens wist. Ze worden nooit geüpload en staan niet in gedeelde concepten of JSON-exports. Gedownloade figuren bevatten het lettertype."
 
+msgid "aboutPrivacyWebMcp"
+msgstr "In browsers met WebMCP kan je browseragent de namen, ORCID-iD’s en rollen van bijdragers in het geopende concept lezen. Hoe die gegevens worden verwerkt, hangt af van de agent."
+
 msgid "heatmapCustomFontTooLarge"
 msgstr "Kies een lettertype kleiner dan 32 MiB."
 
