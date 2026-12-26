@@ -105,6 +105,14 @@ def test_fetch_asks_each_doi_once_and_keeps_the_key_out_of_messages(api, tmp_pat
     assert "api_key=secret-key" in stopped.urls[0] and "secret" not in str(error.value)
 
 
+def test_fetch_keeps_the_key_out_of_the_cache(api, tmp_path):
+    # The cache is a release input, kept and hashed beside the dataset.
+    fake = api(WORKS)
+    cache = tmp_path / "roles.jsonl"
+    assert openalex.fetch(["10.1/a", "10.1/x"], cache, key="secret-key") == 1
+    assert "api_key=secret-key" in fake.urls[0] and "secret" not in cache.read_text()
+
+
 def test_fetch_waits_out_a_few_throttles_then_stops(api, tmp_path, sleeps):
     cache = tmp_path / "roles.jsonl"
     fake = api(WORKS, http_error(429, Retry_After="7"), http_error(429))

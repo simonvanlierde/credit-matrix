@@ -111,7 +111,8 @@ def test_train_predict_and_export_on_a_tiny_model(tmp_path):
 
     out = tmp_path / "browser"
     assert set(onepass.export(run, out)) == {"fp32", "w8"}
-    assert json.loads((out / "run.json").read_text())["init"] == ""
+    shipped = json.loads((out / "run.json").read_text())
+    assert shipped["init"] == "" and shipped["model"] == "tiny"
     session = ort.InferenceSession(str(tmp_path / "browser" / "onnx" / "model.onnx"))
     assert [i.name for i in session.get_inputs()] == ["input_ids", "attention_mask", "marker_positions"]
     encoded = onepass.Encoded(AutoTokenizer.from_pretrained(run / "checkpoint"), rows[:2], 512, "[MASK]")
