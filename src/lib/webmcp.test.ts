@@ -414,6 +414,31 @@ describe("import_contributors", () => {
     expect(useContributionStore.getState().authors).toEqual([]);
   });
 
+  it.each(["add", "replace"])("refuses a %s import after switching drafts during conversion", async (mode) => {
+    const convert = Promise.withResolvers<string>();
+    const started = Promise.withResolvers<void>();
+    vi.mocked(convertCitation).mockImplementationOnce(() => {
+      started.resolve();
+      return convert.promise;
+    });
+    const first = useContributionStore.getState().activeDraftId;
+    const result = getTool("import_contributors").execute({
+      mode,
+      text: "cff-version: 1.2.0\ntitle: Engine\nauthors:\n  - given-names: Ada\n    family-names: Lovelace\n",
+    });
+
+    await started.promise;
+    const other = useContributionStore.getState().createDraft();
+    expect(other).not.toBe(first);
+    convert.resolve(JSON.stringify({ author: [{ givenName: "Ada", familyName: "Lovelace" }] }));
+
+    await expect(result).rejects.toThrow("The open draft changed during import.");
+    const state = useContributionStore.getState();
+    expect(state.activeDraftId).toBe(other);
+    expect(state.authors).toEqual([]);
+    expect(state.drafts[first]?.authors).toEqual([]);
+  });
+
   it("stops with an AbortError and leaves the draft unchanged when cancelled mid-call", async () => {
     const tool = getTool("import_contributors");
     const ada = createAuthor("Ada Lovelace");
