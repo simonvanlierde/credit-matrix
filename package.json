@@ -75,7 +75,7 @@
     "ajv": "8.20.0",
     "credit-matrix": "workspace:*",
     "fake-indexeddb": "^6.2.8",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "harfbuzzjs": "1.6.4",
     "jsdom": "^31.0.0",
     "jupyter-book": "^2.1.7",
