@@ -390,11 +390,40 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
   });
 
   it("gives each group the chip text the app gives it", () => {
-    const names = ["The COVIDSurg Collaborative", "COVIDSurg", "The Lancet", "The", "新冠协作组", "Study Group 2"];
+    const names = [
+      "The COVIDSurg Collaborative",
+      "COVIDSurg",
+      "The Lancet",
+      "The",
+      "新冠协作组",
+      "Study Group 2",
+      "ß Research",
+    ];
     const calls = names.map((name) => `_group-initials(${JSON.stringify(name)}, none)`);
     const run = typst("eval", `import "lib.typ": *; (${calls.join(", ")},)`);
     expect(run.status, run.stderr).toBe(0);
     expect(JSON.parse(run.stdout)).toEqual(names.map((name) => groupInitials(name)));
+  });
+
+  it("keeps app initials for a group that collides with a person and deduplicates inline groups the same way", () => {
+    const person = createAuthor("Grace Hopper");
+    const group = createGroup("Group Habitat");
+    const roster = normalizeRoster([person, group, createGroup("Green House")]);
+    const inline = roster.map(({ name, kind }) => `(name: ${JSON.stringify(name)}, kind: ${JSON.stringify(kind)})`);
+    const exported = roster.map(
+      ({ name, kind, initials }) =>
+        `(name: ${JSON.stringify(name)}, kind: ${JSON.stringify(kind)}, initials: ${JSON.stringify(initials)}, contributions: ())`,
+    );
+    const run = typst(
+      "eval",
+      `import "lib.typ": *; (_people((authors: (${exported.join(", ")}))).map(p => p.initials), _people((${inline.join(", ")})).map(p => p.initials))`,
+    );
+    expect(run.status, run.stderr).toBe(0);
+    expect(roster.map((row) => row.initials)).toEqual(["GH", "GH1", "GH2"]);
+    expect(JSON.parse(run.stdout)).toEqual([
+      ["GH", "GH1", "GH2"],
+      ["GH", "GH1", "GH2"],
+    ]);
   });
 
   it("takes an export's stored name parts while they fit, and a document's own initials as written", () => {
@@ -482,7 +511,7 @@ describe.skipIf(!hasTypst && !process.env.CI)("Typst package, compiled", () => {
     expect(autoStatement(file)).toBe(await appStatement1(["Ana"], "zh-Hans", false));
   });
 
-  it("names a group in the statement as the app does", async () => {
+  it("names a group in the statement as the app does", () => {
     mkdirSync(new URL("out", import.meta.url), { recursive: true });
     const file = "out/group.typ";
     writeFileSync(

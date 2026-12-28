@@ -564,8 +564,11 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     if (width < 768) await page.getByRole("tab", { name: "Statement", exact: true }).click();
     await page.getByRole("button", { name: "Heatmap", exact: true }).click();
-    await page.getByRole("button", { name: "Figure settings", exact: true }).click();
-    const settings = page.getByRole("region", { name: "Figure settings", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Heatmap", exact: true });
+    // The first preview grows the anchored popover upward and moves the settings button.
+    await expect(dialog.getByRole("img")).toBeVisible();
+    await dialog.getByRole("button", { name: "Figure settings", exact: true }).click();
+    const settings = dialog.getByRole("region", { name: "Figure settings", exact: true });
     const swatch = settings.getByRole("button", { name: "Per contributor", exact: true });
     await expect(swatch).toHaveAttribute("aria-pressed", "true");
     const clip = await settings.boundingBox();

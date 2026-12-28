@@ -2,7 +2,7 @@
   "@context": "https://w3id.org/codemeta/3.0",
   "@type": "SoftwareSourceCode",
   "name": "CRediT Matrix",
-  "description": "CRediT Matrix helps research teams write the “who did what” statement for a paper using the 14 roles of the Contributor Roles Taxonomy (CRediT). Assign roles, ask each co-author to check their row by link, and copy the statement or export a contribution heatmap. Drafts stay in the browser. The app exports data for manuscript and journal workflows, including JATS4R, Crossref and Quarto. The npm package includes a command-line tool and a web component. The separate CRediT census shows how open-access articles in Europe PMC report author contributions.",
+  "description": "CRediT Matrix helps research teams write the “who did what” statement for a paper using the 14 roles of the Contributor Roles Taxonomy (CRediT). Assign roles, ask each co-author to check their row by link, and copy the statement or export a contribution heatmap. A consortium can have its own row alongside individuals. The app stores drafts and reads pasted statements in the browser. It exports data for writing and submission workflows, including JATS4R, Crossref and Quarto. The npm package includes a command-line tool and a web component. The separate CRediT census shows how open-access articles in Europe PMC report author contributions.",
   "version": "0.13.0",
   "datePublished": "2026-11-16",
   "identifier": "https://doi.org/10.5281/zenodo.21213659",

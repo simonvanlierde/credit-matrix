@@ -403,12 +403,11 @@ def cmd_openalex(args: argparse.Namespace) -> None:
             }
     try:
         sent = openalex.fetch((d for d, _ in articles.values() if d), args.cache, os.environ.get("OPENALEX_API_KEY"))
-    except openalex.Stopped as error:
-        raise Unfinished(f"{error}; rerun to resume from {args.cache}") from None
-    # Like `model apply`, this updates the comparison table and its metadata without checking parser pins.
-    try:
+        # Like `model apply`, this updates the comparison table and its metadata without checking parser pins.
         with duckdb.connect(str(db)) as con:
             counts = openalex.write(con, articles, args.cache, full_refresh=args.all)
+    except openalex.Stopped as error:
+        raise Unfinished(f"{error}; rerun to resume from {args.cache}") from None
     except duckdb.IOException as error:  # another process holds the database's write lock
         raise Unfinished(f"{error}; the answers are in {args.cache}, rerun once the database is free") from None
     print(

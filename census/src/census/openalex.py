@@ -41,7 +41,7 @@ Cached = dict[str, tuple[int, str, Work | None]]
 
 
 class Stopped(Exception):
-    """OpenAlex throttled the run or a request failed after its retries; the cache keeps what came back."""
+    """The cache has only part of the requested answers; rerun to resume."""
 
 
 def normal(doi: str) -> str:
@@ -63,6 +63,12 @@ def askable(doi: str) -> bool:
 
 def _work(w: dict) -> Work:
     authors = w.get("authorships") or []
+    truncated = w.get("is_authors_truncated")
+    if not isinstance(truncated, bool):
+        raise ValueError("OpenAlex did not say whether a byline was truncated")
+    if truncated:
+        # Keep the DOI as answered without treating the returned prefix as a complete byline.
+        return len(authors), []
     pairs = [
         (i, r["id"].rstrip("/").rsplit("/", 1)[-1])
         for i, a in enumerate(authors, 1)
@@ -135,7 +141,11 @@ def fetch(dois: Iterable[str], cache: Path, key: str | None = None, pause: float
     batches = [todo[start : start + BATCH] for start in range(0, len(todo), BATCH)]
     while batches:
         batch = batches.pop(0)
-        params = {"filter": "doi:" + "|".join(batch), "select": "id,doi,authorships", "per-page": BATCH}
+        params = {
+            "filter": "doi:" + "|".join(batch),
+            "select": "id,doi,authorships,is_authors_truncated",
+            "per-page": BATCH,
+        }
         if key:
             params["api_key"] = key
         if sent:
@@ -196,6 +206,57 @@ TABLE = (
 _SCHEMA = pa.schema(
     [*store._ROLE_SCHEMA, ("n_authors", pa.int32()), ("cache_sha256", pa.dictionary(pa.int8(), pa.string()))]
 )
+_EXPORT_ROWS = """
+    SELECT o.pmcid, o.author_position, o.role, o.cache_sha256
+    FROM openalex_assignments o JOIN articles a USING (pmcid)
+    WHERE a.style NOT IN ('error', 'missing', 'retry') AND o.n_authors = a.n_authors
+      AND o.cache_sha256 IS NOT NULL"""
+_LABELS_CHANGED = "openalex_roles_changed_by_labels"
+FULL_REFRESH_KEY = "openalex_roles_full_sha256"
+
+
+def use_export_rows(con: duckdb.DuckDBPyConnection, digest: str | None, *, partial: bool) -> None:
+    """Select publishable OpenAlex roles and verify that they come from the cache named in meta.
+    Unless `partial`, use the completed refresh record to distinguish an empty comparison
+    with score-only roles from a database whose legacy roles lack the cache digest."""
+    has_digest = store.one(
+        con, "SELECT 1 FROM duckdb_columns() WHERE table_name = 'openalex_assignments' AND column_name = 'cache_sha256'"
+    )
+    if not has_digest:
+        con.execute(
+            "CREATE OR REPLACE TEMP VIEW oa_rows AS"
+            " SELECT NULL::VARCHAR AS pmcid, NULL::INTEGER AS author_position, NULL::VARCHAR AS role WHERE false"
+        )
+        exists = store.one(con, "SELECT 1 FROM duckdb_tables() WHERE table_name = 'openalex_assignments'")
+        unstamped = "SELECT 1 FROM openalex_assignments LIMIT 1" if exists else "SELECT 1 WHERE false"
+    else:
+        con.execute(f"CREATE OR REPLACE TEMP VIEW oa_rows AS {_EXPORT_ROWS}")
+        if store.one(con, "SELECT 1 FROM oa_rows WHERE cache_sha256 IS DISTINCT FROM ? LIMIT 1", [digest]):
+            raise ValueError(
+                "roles come from different OpenAlex caches; rerun `census openalex --all` with the full cache"
+            )
+        unstamped = "SELECT 1 FROM openalex_assignments WHERE cache_sha256 IS NULL LIMIT 1"
+    if store.one(con, "SELECT 1 FROM meta WHERE key = ?", [_LABELS_CHANGED]):
+        raise ValueError(
+            "a label run changed the OpenAlex comparison; rerun `census openalex --all` with the full cache"
+        )
+    if (
+        not partial
+        and store.one(con, unstamped)
+        and not store.one(con, "SELECT 1 FROM oa_rows LIMIT 1")
+        and not store.one(con, "SELECT 1 FROM meta WHERE key = ? AND value = ?", [FULL_REFRESH_KEY, digest])
+    ):
+        raise ValueError(
+            "the database's OpenAlex roles carry no digest of its cache;"
+            " rerun `census openalex --all` with the full cache"
+        )
+
+
+def _label_comparison_rows(con: duckdb.DuckDBPyConnection, pmcids: list[str]) -> list[tuple[str, int, str]]:
+    return con.execute(
+        f"SELECT pmcid, author_position, role FROM ({_EXPORT_ROWS}) WHERE pmcid IN (SELECT unnest(?)) ORDER BY ALL",
+        [pmcids],
+    ).fetchall()
 
 
 def write(
@@ -207,7 +268,10 @@ def write(
 ) -> Counter[str]:
     """Replace the `openalex_assignments` rows of `articles` (id -> (DOI, author count)) with OpenAlex's
     roles from `cache`. Record the cache hash on each new row and summarize the entire cache in `meta`.
-    A full refresh keeps other caches' rows for scoring and clears their eligibility for export.
+    A full refresh with unanswered DOIs raises Stopped before changing the comparison. A complete
+    refresh keeps other rows for scoring but clears their eligibility for export. It pins the
+    comparison cache in meta until another full refresh. A label run that changes the existing
+    comparison makes it unavailable until a full refresh.
     Returns the counts of articles per outcome."""
     known, oldest, requests, digest = _read_cache(cache)
     counts: Counter[str] = Counter()
@@ -234,16 +298,27 @@ def write(
                     rows.append([pmcid, position, slug, work[0], digest])
                 else:
                     counts["pairs with a non-CRediT role (left out)"] += 1
+    if full_refresh and (missing := counts["not asked yet"]):
+        raise Stopped(f"OpenAlex answers missing for {missing} of {len(articles)} articles")
+    pmcids = list(articles)
     con.begin()
     try:
         con.execute(TABLE)
         con.execute("ALTER TABLE openalex_assignments ADD COLUMN IF NOT EXISTS n_authors INTEGER")
         con.execute("ALTER TABLE openalex_assignments ADD COLUMN IF NOT EXISTS cache_sha256 VARCHAR")
-        con.execute("DELETE FROM openalex_assignments WHERE pmcid IN (SELECT unnest(?))", [list(articles)])
+        prior = None
+        if not full_refresh and store.one(con, "SELECT 1 FROM meta WHERE key = 'openalex_roles_sha256'"):
+            prior = _label_comparison_rows(con, pmcids)
+        con.execute("DELETE FROM openalex_assignments WHERE pmcid IN (SELECT unnest(?))", [pmcids])
         if full_refresh:
-            con.execute("UPDATE openalex_assignments SET cache_sha256 = NULL WHERE cache_sha256 <> ?", [digest])
+            con.execute("UPDATE openalex_assignments SET cache_sha256 = NULL WHERE cache_sha256 IS NOT NULL")
+            con.execute("DELETE FROM meta WHERE key IN (?, ?)", [_LABELS_CHANGED, FULL_REFRESH_KEY])
+            # A complete cache can produce zero exportable rows while score-only rows remain.
+            con.execute("INSERT INTO meta VALUES (?, ?)", [FULL_REFRESH_KEY, digest])
         store._insert(con, "openalex_assignments", _SCHEMA, rows)
-        if requests:
+        if prior is not None and prior != _label_comparison_rows(con, pmcids):
+            con.execute("INSERT OR REPLACE INTO meta VALUES (?, 'true')", [_LABELS_CHANGED])
+        if full_refresh or (requests and not store.one(con, "SELECT 1 FROM meta WHERE key = ?", [FULL_REFRESH_KEY])):
             con.execute(
                 "INSERT OR REPLACE INTO meta VALUES"
                 " ('openalex_roles_fetched', ?), ('openalex_roles_requests', ?), ('openalex_roles_sha256', ?)",
