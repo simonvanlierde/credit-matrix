@@ -87,7 +87,42 @@
   words.len() > 0 and words.len() <= 3 and words.all(w => w.match(regex("^(?:\p{L}[\p{L}\p{M}'’ʼ-]*\.?|\p{L}\.(?:-?\p{L}\.?)*)$")) != none)
 }
 
+// core's isCredential: dotted ("M.D."), a capital inside ("PhD"), or in capitals after a comma; never "Ma".
+#let _is-credential(word, after-comma) = {
+  let bare = word.replace(".", "")
+  if lower(bare) not in _data.credentials { return false }
+  word.contains(".") or (bare.slice(1).match(regex("\p{Lu}")) != none and (after-comma or upper(bare) != bare))
+}
+
+// core's isTitle: "Dr." and "Dr", but not "DR", which may be initials.
+#let _is-title(word) = word.match(regex("(?i)^(?:" + _data.titles.join("|") + ")\\.?$")) != none and (word.ends-with(".") or upper(word) != word)
+
+// core's CREDENTIAL_END_RE and TITLE_START_RE: a name with neither comes back as written.
+#let _credential-end = regex("(?i)(?:" + _data.credentials.map(c => c.clusters().join("\\.*")).join("|") + ")\\.*,?[\\s\\x{FEFF}]*$")
+#let _title-start = regex("(?i)^[\\s\\x{FEFF}]*(?:" + _data.titles.join("|") + ")(?:[\\s.]|$)")
+
+// core's withoutTitles: "Dr. Ada Lovelace, M.D., Ph.D." is "Ada Lovelace"; more than a bare surname stays,
+// and in an inverted name a credential needs its own comma ("Curie, Marie M.S." ends in initials).
+#let _drop-titles(name) = {
+  if name.match(_credential-end) == none and name.match(_title-start) == none { return name }
+  let words = _words(name)
+  let listed = false
+  while words.len() > 1 {
+    let before = words.at(-2)
+    let after-comma = before.ends-with(",")
+    let inverted = not (after-comma or listed) and words.any(w => w.ends-with(","))
+    if inverted or not _is-credential(words.last(), after-comma or listed) or _is-surname-part(words.slice(0, -1).join(" ")) { break }
+    listed = after-comma
+    words = words.slice(0, -2) + (if after-comma { before.slice(0, -1) } else { before },)
+  }
+  while words.len() > 1 and _is-title(words.first()) and not _is-surname-part(words.slice(1).join(" ")) {
+    words = words.slice(1)
+  }
+  words.join(" ", default: "")
+}
+
 #let _name-parts(name) = {
+  let name = _drop-titles(name)
   let halves = _drop-comma-suffix(name).split(",").map(p => p.trim()).filter(p => p != "")
   if halves.len() == 2 and _is-surname-part(halves.at(0)) and _is-given-part(halves.at(1)) {
     let given = _name-words(halves.at(1))
